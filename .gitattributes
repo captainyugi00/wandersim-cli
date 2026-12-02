@@ -1,0 +1,5 @@
+# Normalise line endings so golden files and scripts match on every OS.
+* text=auto eol=lf
+*.golden text eol=lf
+*.png binary
+*.exe binary
