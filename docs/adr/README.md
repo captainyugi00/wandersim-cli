@@ -1,0 +1,15 @@
+# Architecture decision records
+
+`// why the code is shaped the way it is`
+
+Each record states one decision, its context and its consequences. Records
+are immutable once accepted; a later record supersedes an earlier one.
+
+| # | decision | status |
+|---|---|---|
+| [0001](0001-layering.md) | Inward layering with ports and a composition root | accepted |
+| [0002](0002-wreq-sidecar-transport.md) | All HTTP through one shared wreq-python sidecar | accepted |
+| [0003](0003-typed-config-and-embedded-data.md) | Typed config and embedded data instead of literals | accepted |
+| [0004](0004-registries.md) | Registries for every extensible set | accepted |
+
+New record: copy the newest file, take the next number, open a `docs/<issue>-adr-...` PR.

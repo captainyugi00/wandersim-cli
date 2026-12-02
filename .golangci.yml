@@ -8,6 +8,7 @@ linters:
   enable:
     - bodyclose
     - contextcheck
+    - depguard      # layering rules from docs/adr/0001
     - dupl          # no duplicated code
     - errorlint
     - exhaustive    # typed enums must be handled exhaustively
@@ -25,6 +26,117 @@ linters:
     - unparam
     - usestdlibvars
   settings:
+    depguard:
+      rules:
+        domain:
+          files:
+            - "**/internal/domain/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/ports"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/config"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/assets"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/mw"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/brand"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/commands"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/swarm"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/tui"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
+        ports:
+          files:
+            - "**/internal/ports/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/mw"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/brand"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/commands"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/swarm"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/tui"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
+        middleware:
+          files:
+            - "**/internal/mw/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/brand"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/commands"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/swarm"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/tui"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
+        adapters:
+          files:
+            - "**/internal/adapters/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/mw"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/brand"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/commands"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/swarm"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/tui"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
+        brand:
+          files:
+            - "**/internal/brand/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/mw"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/commands"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/swarm"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/tui"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
+        orchestration:
+          files:
+            - "**/internal/commands/**"
+            - "**/internal/swarm/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/tui"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
+        presentation:
+          files:
+            - "**/internal/tui/**"
+          deny:
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
+              desc: "see docs/adr/0001-layering.md"
+            - pkg: "github.com/captainyugi00/wandersim-cli/internal/app"
+              desc: "see docs/adr/0001-layering.md"
     dupl:
       threshold: 120
     exhaustive:
