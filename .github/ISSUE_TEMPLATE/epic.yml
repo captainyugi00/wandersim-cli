@@ -1,0 +1,19 @@
+name: Epic
+description: A group of related issues delivered together.
+title: "epic: "
+labels: ["epic"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal
+      description: The outcome when every sub-issue is done.
+    validations:
+      required: true
+  - type: textarea
+    id: issues
+    attributes:
+      label: Issues
+      description: Link sub-issues as they are created.
+      value: |
+        - [ ] #
