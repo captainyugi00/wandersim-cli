@@ -1,0 +1,58 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: standard
+  enable:
+    - bodyclose
+    - contextcheck
+    - dupl          # no duplicated code
+    - errorlint
+    - exhaustive    # typed enums must be handled exhaustively
+    - forcetypeassert
+    - gocritic
+    - goconst       # repeated literals belong in constants
+    - gosec
+    - misspell
+    - mnd           # magic numbers belong in typed config or named constants
+    - nolintlint
+    - noctx
+    - prealloc
+    - revive
+    - unconvert
+    - unparam
+    - usestdlibvars
+  settings:
+    dupl:
+      threshold: 120
+    exhaustive:
+      default-signifies-exhaustive: true
+    goconst:
+      min-len: 3
+      min-occurrences: 3
+    mnd:
+      ignored-numbers: ["0", "1", "2"]
+    revive:
+      rules:
+        - name: exported
+        - name: package-comments
+        - name: var-naming
+        - name: unused-parameter
+  exclusions:
+    presets:
+      - comments
+      - std-error-handling
+    rules:
+      - path: _test\.go
+        linters: [dupl, goconst, mnd, gosec, forcetypeassert]
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/captainyugi00/wandersim-cli

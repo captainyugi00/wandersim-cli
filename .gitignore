@@ -1,0 +1,22 @@
+# build output
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# python sidecar
+__pycache__/
+*.pyc
+.venv/
+.pytest_cache/
+
+# editors / os
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+
+# local agent settings
+.claude/settings.local.json
