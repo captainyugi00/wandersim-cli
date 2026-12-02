@@ -34,6 +34,13 @@ internal/buildinfo/   version metadata stamped at link time
 More packages land with their issues; see the epics on the
 [issue tracker](https://github.com/captainyugi00/wandersim-cli/issues?q=label%3Aepic).
 
+## Docs
+
+- [AGENTS.md](AGENTS.md): working rules for agents and humans
+- [CONTRIBUTING.md](CONTRIBUTING.md): GitHub flow and coding standards
+- [docs/](docs/README.md): architecture, brand, performance, commands, ADRs
+- [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+
 ## License
 
 See [LICENSE](LICENSE).
