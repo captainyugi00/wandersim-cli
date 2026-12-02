@@ -1,0 +1,26 @@
+#!/usr/bin/env bash
+# Validates PR title (Conventional Commits), branch name
+# (<type>/<issue-no>-<slug>) and that the body closes an issue.
+# Inputs come from the environment: TITLE, BRANCH, BODY.
+set -euo pipefail
+
+TYPES='feat|fix|chore|docs|test|ci|perf|refactor|build|style|revert'
+fail=0
+
+if [[ ! "${TITLE}" =~ ^(${TYPES})(\([a-z0-9/-]+\))?!?:\ [a-z].+ ]]; then
+  echo "::error::PR title must follow Conventional Commits: '<type>(<scope>): <lowercase subject>' (got: ${TITLE})"
+  fail=1
+fi
+
+if [[ ! "${BRANCH}" =~ ^(${TYPES})/([0-9]+)-[a-z0-9-]+$ ]]; then
+  echo "::error::Branch must be '<type>/<issue-no>-<slug>' (got: ${BRANCH})"
+  fail=1
+else
+  issue="${BASH_REMATCH[2]}"
+  if ! grep -Eiq "(close[sd]?|fix(e[sd])?|resolve[sd]?) #${issue}\b" <<<"${BODY}"; then
+    echo "::error::PR body must close the branch's issue: 'Closes #${issue}'"
+    fail=1
+  fi
+fi
+
+exit "${fail}"
