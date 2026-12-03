@@ -66,5 +66,20 @@
       "hint": "↑↓ previews · enter keeps · esc reverts",
       "set": "theme · %s"
     }
+  },
+  "rename": {
+    "description": "rename the session",
+    "args": [
+      {
+        "name": "name",
+        "kind": "text",
+        "required": true,
+        "description": "the new name"
+      }
+    ],
+    "messages": {
+      "set": "session · %s",
+      "empty": "a name needs at least one visible character"
+    }
   }
 }

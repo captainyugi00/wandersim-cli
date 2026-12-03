@@ -180,6 +180,8 @@ func TestCatalogueMessages(t *testing.T) {
 	want := map[Name][]string{
 		ModelName:  {"title", "hint", "set", "empty", "more", "price"},
 		EffortName: {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
+		ColorName:  {"title", "hint", "set"},
+		RenameName: {"set", "empty"},
 	}
 	for name, keys := range want {
 		for _, k := range keys {

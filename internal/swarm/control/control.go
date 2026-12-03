@@ -45,6 +45,7 @@ type Controller struct {
 
 	mu        sync.Mutex
 	settings  chat.Settings
+	name      string
 	lastInput int64
 }
 
@@ -61,6 +62,24 @@ func (c *Controller) Settings() chat.Settings {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.settings
+}
+
+// Name returns the session's display name.
+func (c *Controller) Name() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.name
+}
+
+// Rename sets the session's display name and stores it.
+func (c *Controller) Rename(ctx context.Context, name string) error {
+	if err := c.store.Update(ctx, ports.MetaPatch{Name: &name}); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.name = name
+	c.mu.Unlock()
+	return nil
 }
 
 // Effort returns the current reasoning effort.
