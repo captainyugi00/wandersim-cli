@@ -20,7 +20,8 @@
     "bar": { "full": "█", "empty": "░" },
     "rule": "-",
     "box": { "top_left": "╭", "top_right": "╮", "bottom_left": "╰", "bottom_right": "╯", "horizontal": "─", "vertical": "│", "tee_left": "├", "tee_right": "┤" },
-    "scramble": "@#$%&8*+=-:."
+    "ramp_dense": "@#$%&8",
+    "ramp_light": "*+=-:."
   },
   "ascii": {
     "caret": "_",
@@ -43,6 +44,7 @@
     "bar": { "full": "#", "empty": "." },
     "rule": "-",
     "box": { "top_left": "+", "top_right": "+", "bottom_left": "+", "bottom_right": "+", "horizontal": "-", "vertical": "|", "tee_left": "+", "tee_right": "+" },
-    "scramble": "@#$%&8*+=-:."
+    "ramp_dense": "@#$%&8",
+    "ramp_light": "*+=-:."
   }
 }
