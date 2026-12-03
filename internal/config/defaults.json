@@ -135,7 +135,13 @@
     "check_timeout": "10s",
     "releases": 20,
     "max_metadata": "2MiB",
-    "max_redirects": 5
+    "max_redirects": 5,
+    "archive": "wandersim_{version}_{os}_{arch}",
+    "formats": {"windows": "zip", "default": "tar.gz"},
+    "binary": "wandersim",
+    "checksums": "checksums.txt",
+    "max_download": "256MiB",
+    "download_timeout": "10m"
   },
   "retry": {
     "attempts": 6,

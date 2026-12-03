@@ -3,6 +3,7 @@ package update
 import (
 	"context"
 	"errors"
+	"io"
 	"path/filepath"
 	"testing"
 	"testing/fstest"
@@ -85,6 +86,10 @@ type fakeSource struct {
 func (f *fakeSource) Releases(context.Context) ([]ports.Release, error) {
 	f.calls++
 	return f.rels, f.err
+}
+
+func (*fakeSource) Open(context.Context, ports.ReleaseAsset) (io.ReadCloser, error) {
+	return nil, errors.New("no assets")
 }
 
 type memCache struct{ s Stamp }

@@ -1,0 +1,6 @@
+// update (live · esc closes, the update keeps going)
+check github releases                                       done
+download                                                 waiting
+verify sha-256                                           waiting
+install                                                  waiting
+already on the newest release

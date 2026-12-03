@@ -2,6 +2,7 @@ package ports
 
 import (
 	"context"
+	"io"
 	"time"
 )
 
@@ -30,4 +31,6 @@ type ReleaseSource interface {
 	// Releases returns recent releases, newest first. Drafts are never
 	// included.
 	Releases(ctx context.Context) ([]Release, error)
+	// Open downloads an asset. The caller closes the stream.
+	Open(ctx context.Context, asset ReleaseAsset) (io.ReadCloser, error)
 }

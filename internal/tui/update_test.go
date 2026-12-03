@@ -20,4 +20,8 @@ func TestUpdateHintInStatusBar(t *testing.T) {
 	}
 	m.Update(UpdateMsg{Version: "v0.2.0"})
 	golden.Assert(t, "status_update", screen(m))
+	m.Update(UpdateMsg{Version: "v0.2.0", Installed: true})
+	if !strings.Contains(screen(m), "v0.2.0 installed") {
+		t.Fatalf("installed hint missing:\n%s", screen(m))
+	}
 }

@@ -24,6 +24,7 @@ type Text struct {
 	StatusTokens  string `json:"status_tokens"`
 	StatusContext string `json:"status_context"`
 	StatusUpdate  string `json:"status_update"`
+	StatusUpdated string `json:"status_updated"`
 	ScrollMore    string `json:"scroll_more"`
 	Thinking      string `json:"thinking"`
 	Welcome       string `json:"welcome"`

@@ -1,0 +1,7 @@
+// update (live · esc closes, the update keeps going)
+release                                                   v0.2.0
+check github releases                                       done
+download                                                    done
+verify sha-256                                            failed
+install                                                  waiting
+update failed, nothing changed: update: checksum mismatch

@@ -22,6 +22,7 @@
 | `/rewind` | roll back conversation and file edits | #39 |
 | `/help` | list commands, or describe one | #23 |
 | `/world` | watch the swarm work as a pixel-art world | #45 |
+| `/update` | install the newest release, with live progress | #69 |
 
 ## The palette
 
