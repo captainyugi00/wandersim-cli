@@ -55,6 +55,9 @@ type Options struct {
 	Prompts *Prompts
 	// Now is the clock for motion; nil means time.Now.
 	Now func() time.Time
+	// After delivers msg after d; nil means tea.Tick. Tests make it
+	// immediate.
+	After func(d time.Duration, msg tea.Msg) tea.Cmd
 }
 
 func (o Options) context() context.Context {
@@ -69,6 +72,13 @@ func (o Options) now() time.Time {
 		return time.Now()
 	}
 	return o.Now()
+}
+
+func (o Options) after(d time.Duration, msg tea.Msg) tea.Cmd {
+	if o.After != nil {
+		return o.After(d, msg)
+	}
+	return tea.Tick(d, func(time.Time) tea.Msg { return msg })
 }
 
 // Model is the shell's root Bubble Tea model.
@@ -96,7 +106,10 @@ type Model struct {
 	turn         *turn
 	turnSeq      int
 	// failed is the stream that last failed, for retry.
-	failed   source
+	failed source
+	// loop is the running /loop, if any; loopGen numbers loops.
+	loop     *loop
+	loopGen  int
 	animated []*LiveEntry
 	ticking  bool
 	animGen  int
@@ -157,6 +170,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onAsk(msg)
 	case animTick:
 		return m, m.onAnim(msg)
+	case loopMsg:
+		return m, m.onLoop(msg)
 	case tea.MouseClickMsg:
 		return m, m.click(msg.Mouse())
 	case tea.PasteMsg:
@@ -397,6 +412,9 @@ func (m *Model) footerLines() []string {
 	above := m.viewLines()
 	if above == nil {
 		above = m.paletteLines()
+	}
+	if line := m.loopLine(); line != "" {
+		above = append(above, line)
 	}
 	return append(above, m.promptLines()...)
 }

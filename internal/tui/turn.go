@@ -92,15 +92,15 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 	switch {
 	case !msg.more:
 		m.endTurn(stateDone, "")
-		return nil
+		return m.afterLoopRun(stateDone)
 	case msg.err != nil:
 		if t.interrupted && errors.Is(msg.err, context.Canceled) {
 			m.endTurn(stateInterrupted, "")
-		} else {
-			m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, msg.err, m.retryKey()))
-			m.failed = t.src
+			return m.afterLoopRun(stateInterrupted)
 		}
-		return nil
+		m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, msg.err, m.retryKey()))
+		m.failed = t.src
+		return m.afterLoopRun(stateFailed)
 	}
 	t.entry.apply(msg.chunk, m.opts.now())
 	return t.pull()

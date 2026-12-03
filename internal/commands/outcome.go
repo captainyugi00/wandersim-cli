@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"iter"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -55,20 +56,36 @@ type Replay struct {
 	Messages []domain.Message
 }
 
+// Loop runs Prompt now and again until stopped: every Every from the
+// start of the previous run, or, with Every zero, Gap after each run
+// ends. It stops after MaxRuns runs, or when a run fails or is
+// interrupted.
+type Loop struct {
+	Prompt  string
+	Every   time.Duration
+	Gap     time.Duration
+	MaxRuns int
+}
+
+// LoopStop ends the running loop.
+type LoopStop struct{}
+
 // Reset empties the transcript on screen and shows the welcome again.
 type Reset struct{}
 
 // Batch applies several outcomes in order.
 type Batch []Outcome
 
-func (Notice) isOutcome()  {}
-func (Listing) isOutcome() {}
-func (Submit) isOutcome()  {}
-func (Quit) isOutcome()    {}
-func (None) isOutcome()    {}
-func (Open) isOutcome()    {}
-func (Restyle) isOutcome() {}
-func (Batch) isOutcome()   {}
-func (Reset) isOutcome()   {}
-func (Stream) isOutcome()  {}
-func (Replay) isOutcome()  {}
+func (Notice) isOutcome()   {}
+func (Listing) isOutcome()  {}
+func (Submit) isOutcome()   {}
+func (Quit) isOutcome()     {}
+func (None) isOutcome()     {}
+func (Open) isOutcome()     {}
+func (Restyle) isOutcome()  {}
+func (Batch) isOutcome()    {}
+func (Reset) isOutcome()    {}
+func (Stream) isOutcome()   {}
+func (Replay) isOutcome()   {}
+func (Loop) isOutcome()     {}
+func (LoopStop) isOutcome() {}

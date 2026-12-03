@@ -59,9 +59,11 @@ func (k *Kit) Rule(width int) string {
 // any segment falling back to the terminal's default color.
 func (k *Kit) Join(t Tone, parts ...string) string {
 	style := k.tone(t)
-	styled := make([]string, len(parts))
-	for i, p := range parts {
-		styled[i] = style.Render(p)
+	styled := make([]string, 0, len(parts))
+	for _, p := range parts {
+		if p != "" {
+			styled = append(styled, style.Render(p))
+		}
 	}
 	return strings.Join(styled, style.Render(" ")+k.s.muted.Render(k.g.Separator)+style.Render(" "))
 }

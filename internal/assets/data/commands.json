@@ -169,5 +169,21 @@
       "untitled": "untitled session",
       "resumed": "resumed · %s"
     }
+  },
+  "loop": {
+    "description": "run a prompt on an interval, or self-paced",
+    "args": [
+      {
+        "name": "prompt",
+        "kind": "text",
+        "required": true,
+        "description": "an optional interval like 5m, then the prompt; or stop"
+      }
+    ],
+    "messages": {
+      "stop": "stop",
+      "too_fast": "loops run at most every %s",
+      "empty": "a loop needs a prompt after the interval"
+    }
   }
 }

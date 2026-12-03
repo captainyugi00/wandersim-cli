@@ -179,6 +179,10 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 			return m.stream(o.Run)
 		}
 		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Busy, Tone: kit.ToneMuted})
+	case commands.Loop:
+		return m.startLoop(o)
+	case commands.LoopStop:
+		m.stopLoop(m.opts.Text.LoopStopped)
 	case commands.Replay:
 		m.replay(o.Messages)
 	case commands.Reset:
