@@ -82,11 +82,17 @@ func set(t *testing.T, dir string, br *fsbroker.Broker, cfg config.Tools) *Set {
 	return s
 }
 
-// everyTool is the full toolset over br, with the runtime faked.
+// everyTool is the full toolset over br, with the runtime faked and a
+// fake browser.
 func everyTool(t *testing.T, br *fsbroker.Broker, dir string, cfg config.Tools) []Tool {
 	t.Helper()
 	rt, _, _, _ := selfRuntime(t)
-	return append(append(Files(br, cfg), Shell(dir, free{}, cfg)), Self(rt)...)
+	scripts, err := LoadBrowserScripts(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	browser := Browser(BrowserOptions{Browser: newFakeBrowser(scripts), Slots: free{}, Scripts: scripts, Config: config.Defaults().Browser})
+	return append(append(append(Files(br, cfg), Shell(dir, free{}, cfg)), Self(rt)...), browser...)
 }
 
 func call(t *testing.T, s *Set, name domain.ToolName, args any) domain.ToolResult {
@@ -224,7 +230,7 @@ func TestSetPairsCatalogue(t *testing.T) {
 		t.Fatal(err)
 	}
 	specs := s.For("a").Specs()
-	if len(specs) != len(cat) || specs[0].Name != "edit_file" {
+	if len(specs) != len(cat) || specs[0].Name != "browser_click" {
 		t.Fatalf("specs sorted by name: %+v", specs)
 	}
 	for _, sp := range specs {

@@ -233,6 +233,27 @@ any address that is not loopback and sends the start's bearer token.
 - Tests run against a fake CDP server. `WANDERSIM_OBSCURA_IT=1` also
   runs one test against a real obscura on `PATH`.
 
+Agents use it through twelve `browser_*` tools in `swarm/tools`, all
+with the `net` effect, so each call passes the permission gate and
+holds a governor net slot:
+
+| tool | does |
+|---|---|
+| `browser_tabs` | lists, opens, closes or switches tabs |
+| `browser_navigate` | loads a URL and waits for the document |
+| `browser_read_page` | an outline of the page, each element with a `[ref]` |
+| `browser_find` | elements by text, label or CSS selector |
+| `browser_click`, `browser_type`, `browser_key`, `browser_scroll` | input, by ref or point |
+| `browser_screenshot` | captures the visible page |
+| `browser_eval` | a JavaScript expression's JSON value |
+| `browser_console`, `browser_network` | the tab's recent console messages and requests |
+
+Every agent has its own current tab. The page-side scripts live in
+`assets/data/browser/`, and they tag elements with a ref attribute
+instead of returning DOM handles. Results are capped at
+`browser.max_result`. The read and find limits, the call timeout and
+the scroll step come from the `browser` config section.
+
 ## Swarm (`internal/swarm`)
 
 A task becomes a **plan**: ordered **layers** of **steps**, each with a

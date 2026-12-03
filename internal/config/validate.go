@@ -117,6 +117,13 @@ func (c Config) Validate() error {
 	v.positive("introspection.event_history", c.Introspection.EventHistory)
 	v.positive("introspection.max_events", c.Introspection.MaxEvents)
 	v.positiveSize("introspection.max_event_size", c.Introspection.MaxEventSize)
+	v.positiveDur("browser.call_timeout", c.Browser.CallTimeout)
+	v.positiveSize("browser.max_result", c.Browser.MaxResult)
+	v.positive("browser.read_max_nodes", c.Browser.ReadMaxNodes)
+	v.positive("browser.read_max_text", c.Browser.ReadMaxText)
+	v.positive("browser.read_max_depth", c.Browser.ReadMaxDepth)
+	v.positive("browser.find_max_matches", c.Browser.FindMaxMatches)
+	v.positive("browser.scroll_step", c.Browser.ScrollStep)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
