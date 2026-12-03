@@ -95,10 +95,11 @@ type Model struct {
 	showThinking bool
 	turn         *turn
 	turnSeq      int
-	failedPrompt string
-	animated     []*LiveEntry
-	ticking      bool
-	animGen      int
+	// failed is the stream that last failed, for retry.
+	failed   source
+	animated []*LiveEntry
+	ticking  bool
+	animGen  int
 }
 
 // Fixed rows around the transcript: header, rule, rule, status bar.
@@ -220,8 +221,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case ActSubmit:
 		return m.submit()
 	case ActRetry:
-		if m.turn == nil && m.failedPrompt != "" {
-			return m.startTurn(m.failedPrompt)
+		if m.turn == nil && m.failed != nil {
+			return m.stream(m.failed)
 		}
 		return nil
 	case ActToggleThinking:

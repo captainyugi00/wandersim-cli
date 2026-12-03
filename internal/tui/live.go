@@ -45,6 +45,8 @@ const (
 	blockThinking blockKind = iota
 	blockText
 	blockTool
+	// blockNote is a quiet line about the turn, such as a compaction.
+	blockNote
 	blockAsk
 )
 
@@ -139,6 +141,14 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 		}
 	case domain.Reconnecting:
 		e.state, e.reconnect = stateReconnecting, c
+	case domain.Compacted:
+		format := e.text.Compacted
+		if c.Auto {
+			format = e.text.AutoCompacted
+		}
+		b := &block{kind: blockNote}
+		fmt.Fprintf(&b.text, format, kit.Count(c.Before), kit.Count(c.After))
+		e.blocks = append(e.blocks, b)
 	case domain.UsageChunk, domain.DoneChunk, domain.Resumed:
 	}
 	e.touch()
@@ -234,6 +244,8 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, e.card(k, b.card, width))
 		case blockAsk:
 			out = append(out, e.askLines(k, b.ask, width, len(out))...)
+		case blockNote:
+			out = append(out, k.Truncate(k.Paint(kit.TonePrimary, k.Glyphs().Section)+" "+k.Paint(kit.ToneMuted, b.text.String()), width))
 		}
 	}
 	if status := e.statusLine(k); status != "" {

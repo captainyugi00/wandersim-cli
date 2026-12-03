@@ -1,6 +1,12 @@
 package commands
 
-import "github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+import (
+	"context"
+	"iter"
+
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+)
 
 // Outcome is what a command asks the shell to do. It is a sealed sum.
 type Outcome interface{ isOutcome() }
@@ -37,6 +43,12 @@ type Open struct{ View View }
 // Restyle repaints the shell with another kit, for a theme change.
 type Restyle struct{ Kit *kit.Kit }
 
+// Stream runs like a turn: its chunks stream into the transcript, esc
+// interrupts it, and a failure can be retried.
+type Stream struct {
+	Run func(ctx context.Context) iter.Seq2[domain.Chunk, error]
+}
+
 // Reset empties the transcript on screen and shows the welcome again.
 type Reset struct{}
 
@@ -52,3 +64,4 @@ func (Open) isOutcome()    {}
 func (Restyle) isOutcome() {}
 func (Batch) isOutcome()   {}
 func (Reset) isOutcome()   {}
+func (Stream) isOutcome()  {}

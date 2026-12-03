@@ -1,6 +1,7 @@
 package control
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"iter"
@@ -31,25 +32,48 @@ func (s *store) Update(_ context.Context, p ports.MetaPatch) error {
 	return nil
 }
 
-// echo records the settings each turn saw and the marks appended.
+// echo records the settings each turn saw, the marks appended and the
+// summaries asked for. Its context shrinks to the summary once compacted.
 type echo struct {
-	seen  []chat.Settings
-	marks []domain.Mark
+	seen         []chat.Settings
+	marks        []domain.Mark
+	stored       []string
+	instructions []string
+	// summary is what Summarize streams, in two deltas.
+	summary string
+	// input is what each turn reports as its input tokens.
+	input int64
 }
 
 func (e *echo) Footprint(context.Context, chat.Settings) (domain.Footprint, error) {
-	return domain.Footprint{Messages: 1}, nil
+	if len(e.stored) > 0 {
+		return domain.Footprint{Messages: int64(len(e.stored[len(e.stored)-1]))}, nil
+	}
+	return domain.Footprint{Messages: 900}, nil
 }
 
-func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, _ string) error {
+func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, summary string, _ domain.Usage) error {
 	e.marks = append(e.marks, m)
+	if m == domain.MarkCompact {
+		e.stored = append(e.stored, summary)
+	}
 	return nil
+}
+
+func (e *echo) Summarize(_ context.Context, _ chat.Settings, instruction string) iter.Seq2[domain.Chunk, error] {
+	e.instructions = append(e.instructions, instruction)
+	return func(yield func(domain.Chunk, error) bool) {
+		half := len(e.summary) / 2
+		if yield(domain.TextDelta{Text: e.summary[:half]}, nil) {
+			yield(domain.TextDelta{Text: e.summary[half:]}, nil)
+		}
+	}
 }
 
 func (e *echo) Send(_ context.Context, s chat.Settings, _ string) iter.Seq2[domain.Chunk, error] {
 	e.seen = append(e.seen, s)
 	return func(yield func(domain.Chunk, error) bool) {
-		yield(domain.UsageChunk{Usage: domain.Usage{InputTokens: 250}}, nil)
+		yield(domain.UsageChunk{Usage: domain.Usage{InputTokens: cmp.Or(e.input, 250)}}, nil)
 	}
 }
 
@@ -57,7 +81,7 @@ var models = []domain.Model{{ID: "a", ContextTokens: 1000}, {ID: "b", ContextTok
 
 func TestSettingsReachTurnsAndPersist(t *testing.T) {
 	conv, sl, st := &echo{}, &slots{}, &store{}
-	c := New(conv, sl, st, models, chat.Settings{Model: models[0], Effort: domain.EffortMedium})
+	c := New(conv, sl, st, models, chat.Settings{Model: models[0], Effort: domain.EffortMedium}, Options{})
 	drain := func() {
 		for _, err := range c.Send(context.Background(), "x") {
 			if err != nil {
@@ -96,7 +120,7 @@ func TestSettingsReachTurnsAndPersist(t *testing.T) {
 
 func TestRename(t *testing.T) {
 	st := &store{}
-	c := New(&echo{}, &slots{}, st, models, chat.Settings{Model: models[0]})
+	c := New(&echo{}, &slots{}, st, models, chat.Settings{Model: models[0]}, Options{})
 	if err := c.Rename(context.Background(), "auth refactor"); err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +131,7 @@ func TestRename(t *testing.T) {
 
 func TestClear(t *testing.T) {
 	conv := &echo{}
-	c := New(conv, &slots{}, &store{}, models, chat.Settings{Model: models[0]})
+	c := New(conv, &slots{}, &store{}, models, chat.Settings{Model: models[0]}, Options{})
 	for _, err := range c.Send(context.Background(), "x") {
 		if err != nil {
 			t.Fatal(err)
@@ -118,5 +142,77 @@ func TestClear(t *testing.T) {
 	}
 	if len(conv.marks) != 1 || conv.marks[0] != domain.MarkClear || c.ContextUsed() != 0 {
 		t.Fatalf("marks %v context %v", conv.marks, c.ContextUsed())
+	}
+}
+
+func compactCtl(conv *echo, auto float64) *Controller {
+	return New(conv, &slots{}, &store{}, models, chat.Settings{Model: models[0]}, Options{AutoCompactAt: auto, CompactPrompt: "summarize"})
+}
+
+func drain(t *testing.T, seq iter.Seq2[domain.Chunk, error]) ([]domain.Chunk, error) {
+	t.Helper()
+	var out []domain.Chunk
+	for ch, err := range seq {
+		if err != nil {
+			return out, err
+		}
+		out = append(out, ch)
+	}
+	return out, nil
+}
+
+func TestCompact(t *testing.T) {
+	conv := &echo{summary: "goals and files"}
+	c := compactCtl(conv, 0)
+	out, err := drain(t, c.Compact(context.Background(), "keep the auth plan"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(conv.stored) != 1 || conv.stored[0] != "goals and files" {
+		t.Fatalf("the whole summary is stored: %q", conv.stored)
+	}
+	if conv.instructions[0] != "summarize\n\nkeep the auth plan" {
+		t.Fatalf("focus follows the prompt: %q", conv.instructions[0])
+	}
+	done, ok := out[len(out)-1].(domain.Compacted)
+	if !ok || done.Before != 900 || done.After != 15 || done.Auto {
+		t.Fatalf("ends with the result: %+v", out)
+	}
+	if c.ContextUsed() != 15.0/1000 {
+		t.Fatalf("context fill follows the summary: %v", c.ContextUsed())
+	}
+}
+
+func TestEmptySummaryKeepsContext(t *testing.T) {
+	conv := &echo{summary: "  "}
+	if _, err := drain(t, compactCtl(conv, 0).Compact(context.Background(), "")); !errors.Is(err, ErrEmptySummary) {
+		t.Fatalf("err %v", err)
+	}
+	if len(conv.marks) != 0 {
+		t.Fatal("nothing is marked")
+	}
+}
+
+func TestAutoCompact(t *testing.T) {
+	tests := []struct {
+		name  string
+		input int64
+		auto  float64
+		want  bool
+	}{
+		{"below the threshold", 500, 0.85, false},
+		{"at the threshold", 850, 0.85, true},
+		{"off", 990, 0, false},
+	}
+	for _, tt := range tests {
+		conv := &echo{summary: "notes", input: tt.input}
+		out, err := drain(t, compactCtl(conv, tt.auto).Send(context.Background(), "x"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		last, compacted := out[len(out)-1].(domain.Compacted)
+		if compacted != tt.want || (compacted && !last.Auto) {
+			t.Errorf("%s: %+v", tt.name, out)
+		}
 	}
 }

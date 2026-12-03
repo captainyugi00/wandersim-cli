@@ -96,7 +96,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
 	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
-	ctl := control.New(conv, rt.gov, sess, rt.models, settings)
+	builtin, err := chat.LoadPrompts(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	ctl := control.New(conv, rt.gov, sess, rt.models, settings, control.Options{
+		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact,
+	})
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
 		set := ctl.Settings()
@@ -150,6 +156,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Color(th),
 		commands.Rename(ctl),
 		commands.Clear(ctl),
+		commands.Compact(ctl),
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
 		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, commands.Panel{
 			Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std(),

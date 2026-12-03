@@ -117,5 +117,15 @@
       "free": "free",
       "window": "%s · %s of %s tokens"
     }
+  },
+  "compact": {
+    "description": "summarize the context to free space",
+    "args": [
+      {
+        "name": "focus",
+        "kind": "text",
+        "description": "what the summary should keep"
+      }
+    ]
   }
 }
