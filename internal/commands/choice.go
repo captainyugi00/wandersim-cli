@@ -22,11 +22,17 @@ type choiceView struct {
 	current string
 	list    list
 	pick    func(ctx context.Context, value string) Outcome
+	// preview, if set, shows a value before it is picked.
+	preview func(value string) Outcome
 }
 
 // Choose opens a choice view titled by the spec's "title" and "hint"
 // messages, with the cursor on current. pick runs on enter.
 func Choose(spec Spec, choices []Choice, current string, pick func(ctx context.Context, value string) Outcome) View {
+	return newChoiceView(spec, choices, current, pick)
+}
+
+func newChoiceView(spec Spec, choices []Choice, current string, pick func(ctx context.Context, value string) Outcome) *choiceView {
 	v := &choiceView{spec: spec, all: choices, current: current, pick: pick}
 	v.refilter()
 	for i, c := range v.shown {
@@ -35,6 +41,31 @@ func Choose(spec Spec, choices []Choice, current string, pick func(ctx context.C
 		}
 	}
 	return v
+}
+
+// ChooseLive is Choose with a live preview: preview runs for the option
+// under the cursor as it moves, and for current again on cancel.
+func ChooseLive(spec Spec, choices []Choice, current string, pick func(ctx context.Context, value string) Outcome, preview func(value string) Outcome) View {
+	v := newChoiceView(spec, choices, current, pick)
+	v.preview = preview
+	return livePreview{v}
+}
+
+// livePreview exposes Preview only on views that have one.
+type livePreview struct{ *choiceView }
+
+func (l livePreview) Preview() Outcome {
+	if len(l.shown) == 0 {
+		return None{}
+	}
+	return l.preview(l.shown[l.list.sel].Value)
+}
+
+func (l livePreview) Nav(ctx context.Context, n Nav) (Outcome, bool) {
+	if n == NavCancel {
+		return l.preview(l.current), true
+	}
+	return l.choiceView.Nav(ctx, n)
 }
 
 func (v *choiceView) refilter() {

@@ -34,9 +34,17 @@ type None struct{}
 // Open shows an interactive view above the prompt until it closes.
 type Open struct{ View View }
 
+// Restyle repaints the shell with another kit, for a theme change.
+type Restyle struct{ Kit *kit.Kit }
+
+// Batch applies several outcomes in order.
+type Batch []Outcome
+
 func (Notice) isOutcome()  {}
 func (Listing) isOutcome() {}
 func (Submit) isOutcome()  {}
 func (Quit) isOutcome()    {}
 func (None) isOutcome()    {}
 func (Open) isOutcome()    {}
+func (Restyle) isOutcome() {}
+func (Batch) isOutcome()   {}

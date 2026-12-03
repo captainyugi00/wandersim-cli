@@ -23,12 +23,24 @@ func (m *Model) viewKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, b
 	}
 	if nav, ok := navFor[act]; ok && bound {
 		out, done := m.panel.Nav(m.opts.context(), nav)
-		return m.closeView(out, done), true
+		if done {
+			return m.closeView(out, done), true
+		}
+		return m.preview(), true
 	}
 	if !bound && msg.Text != "" {
 		m.panel.Type(msg.Text)
+		return m.preview(), true
 	}
 	return nil, true
+}
+
+// preview applies a live view's preview of the option under its cursor.
+func (m *Model) preview() tea.Cmd {
+	if p, ok := m.panel.(commands.Previewer); ok {
+		return m.apply(p.Preview())
+	}
+	return nil
 }
 
 // closeView applies a view's final outcome.

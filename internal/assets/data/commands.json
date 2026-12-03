@@ -51,5 +51,20 @@
       "detail_high": "think it through",
       "detail_max": "think as long as it takes"
     }
+  },
+  "color": {
+    "description": "switch the theme",
+    "args": [
+      {
+        "name": "theme",
+        "kind": "text",
+        "description": "theme name; leave out to preview them live"
+      }
+    ],
+    "messages": {
+      "title": "theme",
+      "hint": "↑↓ previews · enter keeps · esc reverts",
+      "set": "theme · %s"
+    }
   }
 }

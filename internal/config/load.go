@@ -116,7 +116,7 @@ func (e Env) Read() ([]byte, error) {
 		if !ok || path == "" {
 			continue
 		}
-		if err := setPath(root, strings.Split(strings.ToLower(path), envPathSep), envValue(val)); err != nil {
+		if err := setPath(root, strings.Split(strings.ToLower(path), envPathSep), envValue(val), false); err != nil {
 			return nil, fmt.Errorf("%s: %w", key, err)
 		}
 	}
@@ -138,7 +138,9 @@ func envValue(v string) json.RawMessage {
 // path is an object or a value.
 var ErrEnvConflict = errors.New("conflicts with another variable")
 
-func setPath(node map[string]any, path []string, val json.RawMessage) error {
+// setPath sets path in node to val. A value already there conflicts
+// unless replace is set.
+func setPath(node map[string]any, path []string, val json.RawMessage, replace bool) error {
 	for _, seg := range path[:len(path)-1] {
 		next, ok := node[seg]
 		if !ok {
@@ -154,7 +156,7 @@ func setPath(node map[string]any, path []string, val json.RawMessage) error {
 		node = child
 	}
 	leaf := path[len(path)-1]
-	if _, exists := node[leaf]; exists {
+	if _, exists := node[leaf]; exists && !replace {
 		return ErrEnvConflict
 	}
 	node[leaf] = val
