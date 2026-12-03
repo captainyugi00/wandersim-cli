@@ -28,7 +28,8 @@
     "subscriber_buffer": 1024
   },
   "state": {
-    "dir": "~/.wandersim"
+    "dir": "~/.wandersim",
+    "preview_length": 80
   },
   "transport": {
     "python": "python",

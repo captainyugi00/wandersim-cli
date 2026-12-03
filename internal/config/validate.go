@@ -44,6 +44,7 @@ func (c Config) Validate() error {
 	v.positive("files.write_lock_stripes", c.Files.WriteLockStripes)
 	v.positive("bus.subscriber_buffer", c.Bus.SubscriberBuffer)
 	v.nonEmpty("state.dir", c.State.Dir)
+	v.positive("state.preview_length", c.State.PreviewLength)
 
 	v.nonEmpty("transport.python", c.Transport.Python)
 	v.nonEmpty("transport.module", c.Transport.Module)

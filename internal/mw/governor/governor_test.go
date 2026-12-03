@@ -157,6 +157,11 @@ func TestPoolBoundsWorkers(t *testing.T) {
 		}
 	}
 	wg.Wait()
+	// wg.Done runs inside the task; the pool counts it as done just after.
+	deadline := time.Now().Add(time.Second)
+	for pool.Stats().Done != tasks && time.Now().Before(deadline) {
+		time.Sleep(time.Millisecond)
+	}
 	if m := p.max.Load(); m > testWorkers {
 		t.Fatalf("peak %d > %d workers", m, testWorkers)
 	}
