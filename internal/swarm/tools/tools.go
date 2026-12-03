@@ -41,6 +41,8 @@ type Entry struct {
 	Effect      domain.ToolEffect `json:"effect"`
 	Description string            `json:"description"`
 	Schema      json.RawMessage   `json:"schema"`
+	// PerSite tools are asked about per site, not per tool.
+	PerSite bool `json:"per_site"`
 }
 
 // Catalogue maps tool names to their entries.
@@ -99,7 +101,7 @@ func NewSet(cat Catalogue, impls ...Tool) (*Set, error) {
 		if err := s.reg.Register(t.Name(), t); err != nil {
 			return nil, err
 		}
-		s.specs = append(s.specs, domain.ToolSpec{Name: t.Name(), Description: e.Description, Schema: e.Schema, Effect: e.Effect})
+		s.specs = append(s.specs, domain.ToolSpec{Name: t.Name(), Description: e.Description, Schema: e.Schema, Effect: e.Effect, PerSite: e.PerSite})
 	}
 	for name := range cat {
 		if !s.reg.Has(name) {
@@ -118,10 +120,46 @@ func (s *Set) In(session domain.SessionID, agent domain.AgentID) chat.Tools {
 	return agentTools{set: s, session: session, agent: agent}
 }
 
+// Consenting is In with the session's consent, which the browser tools
+// ask before acting on a site or doing something sensitive. Without it
+// they refuse to act.
+func (s *Set) Consenting(session domain.SessionID, agent domain.AgentID, c Consent) chat.Tools {
+	return agentTools{set: s, session: session, agent: agent, consent: c}
+}
+
+// Consent puts browser questions to the user; permission.Gate
+// implements it. Each returns nil when the action may go ahead.
+type Consent interface {
+	// Site settles whether the agent may act on a site, asking the
+	// first time unless a rule or an earlier answer decides.
+	Site(ctx context.Context, agent domain.AgentID, call domain.ToolCall, site string) error
+	// Confirm asks before a sensitive action, every time.
+	Confirm(ctx context.Context, agent domain.AgentID, call domain.ToolCall, site, note string) error
+}
+
+type consentKey struct{}
+
+// consentCall is the consent a call runs under, with the call itself
+// for the question card.
+type consentCall struct {
+	c    Consent
+	call domain.ToolCall
+}
+
+func withConsent(ctx context.Context, c Consent, call domain.ToolCall) context.Context {
+	return context.WithValue(ctx, consentKey{}, consentCall{c: c, call: call})
+}
+
+func consentFrom(ctx context.Context) (consentCall, bool) {
+	cc, ok := ctx.Value(consentKey{}).(consentCall)
+	return cc, ok
+}
+
 type agentTools struct {
 	set     *Set
 	session domain.SessionID
 	agent   domain.AgentID
+	consent Consent
 }
 
 func (a agentTools) Specs() []domain.ToolSpec { return a.set.specs }
@@ -132,6 +170,9 @@ func (a agentTools) Run(ctx context.Context, call domain.ToolCall) domain.ToolRe
 	if !ok {
 		res.Content, res.IsError = fmt.Sprintf("%v: %s", ErrUnknown, call.Name), true
 		return res
+	}
+	if a.consent != nil {
+		ctx = withConsent(ctx, a.consent, call)
 	}
 	out, err := t.Run(ctx, Call{Session: a.session, Agent: a.agent, Args: call.Args})
 	res.Content = out

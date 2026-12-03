@@ -53,10 +53,31 @@ func (p *permissions) Access() []commands.ToolAccess {
 	for _, t := range p.tools {
 		out = append(out, commands.ToolAccess{
 			Name: t.Name, Effect: t.Effect, Rule: p.rules.Rule(t.Name), Asks: p.rules.Asks(t.Effect),
-			Granted: g != nil && g.Granted(t.Name),
+			Granted: g != nil && g.Granted(t.Name), PerSite: t.PerSite,
 		})
 	}
 	return out
+}
+
+// Sites implements commands.PermissionHost.
+func (p *permissions) Sites() []commands.SiteAccess {
+	rules := p.rules.SiteRules()
+	out := make([]commands.SiteAccess, 0, len(rules))
+	for site, r := range rules {
+		out = append(out, commands.SiteAccess{Site: site, Rule: r})
+	}
+	slices.SortFunc(out, func(a, b commands.SiteAccess) int { return cmp.Compare(a.Site, b.Site) })
+	return out
+}
+
+// SetSite implements commands.PermissionHost, rolling back like SetRule.
+func (p *permissions) SetSite(site string, r permission.Rule) error {
+	was := p.rules.SiteRules()[site]
+	if err := p.file.Patch(permissionsKey, p.rules.SetSite(site, r)); err != nil {
+		p.rules.SetSite(site, was)
+		return err
+	}
+	return nil
 }
 
 // SetRule implements commands.PermissionHost. The rule applies at once;

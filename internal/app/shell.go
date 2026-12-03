@@ -126,7 +126,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		cps.Bind(sess.ID())
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
-			Prompts: builtin, Tools: permission.Guard(toolset.In(sess.ID(), mainAgent), gate, mainAgent),
+			Prompts: builtin, Tools: permission.Guard(toolset.Consenting(sess.ID(), mainAgent, gate), gate, mainAgent),
 		}
 		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
 	}
@@ -196,7 +196,12 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 		_ = br.Close()
 		return nil, nil, err
 	}
-	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Config: cfg.Browser})
+	safety, err := tools.LoadBrowserSafety(assets.FS())
+	if err != nil {
+		_ = br.Close()
+		return nil, nil, err
+	}
+	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Safety: safety, Config: cfg.Browser})
 	all := append(append(append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools)), self...), browser...)
 	set, err := tools.NewSet(cat, all...)
 	if err != nil {

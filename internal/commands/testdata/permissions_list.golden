@@ -1,5 +1,7 @@
 // permissions (enter cycles default → allow → deny · backspace revokes…
-› read_file   read   runs without asking                                
-  write_file  write  asks first  ✓ allowed for this session
-  shell       exec   always denied
+› read_file         read   runs without asking                          
+  write_file        write  asks first  ✓ allowed for this session
+  shell             exec   always denied
+  browser_click     net    asks per site
+  site:example.com  net    always allowed
   rules apply to every session and are saved to the settings file

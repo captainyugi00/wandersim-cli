@@ -189,6 +189,10 @@ type Permissions struct {
 	Ask   []domain.ToolEffect `json:"ask"`
 	Allow []domain.ToolName   `json:"allow"`
 	Deny  []domain.ToolName   `json:"deny"`
+	// AllowSites and DenySites are sites the browser tools may act on
+	// without asking, or never. A site covers its subdomains.
+	AllowSites []string `json:"allow_sites"`
+	DenySites  []string `json:"deny_sites"`
 }
 
 // Model configures which model answers and how hard it thinks.

@@ -6,8 +6,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net/url"
+	"path"
+	"slices"
 	"strings"
 	"sync"
+	"unicode"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -20,6 +24,11 @@ var (
 	ErrNoTab    = errors.New("no tab is open; navigate to a page first")
 	ErrNoRef    = errors.New("no element with that ref; read the page again for fresh refs")
 	ErrNoTarget = errors.New("give either a ref or x and y")
+	// ErrNoConsent: the call runs where nobody can be asked, so the
+	// browser tools refuse rather than act unapproved.
+	ErrNoConsent = errors.New("browsing needs a session that can ask the user")
+	// ErrSensitive: the field takes a password or payment data.
+	ErrSensitive = errors.New("refused")
 )
 
 // BrowserScripts are the page scripts the browser tools run, each a
@@ -30,11 +39,12 @@ type BrowserScripts struct {
 	Locate   string
 }
 
-// Browser script files, relative to the asset root.
+// Browser asset files, relative to the asset root.
 const (
 	scriptReadPage = "browser/read_page.js"
 	scriptFind     = "browser/find.js"
 	scriptLocate   = "browser/locate.js"
+	safetyFile     = "browser/safety.json"
 )
 
 // LoadBrowserScripts reads the page scripts from the assets.
@@ -50,16 +60,52 @@ func LoadBrowserScripts(fsys fs.FS) (BrowserScripts, error) {
 	return s, nil
 }
 
+// BrowserSafety is what the browser tools guard against: fields they
+// never type into, clicks and pages they confirm first, and how page
+// content is fenced off as data.
+type BrowserSafety struct {
+	SensitiveTypes        []string `json:"sensitive_types"`
+	SensitiveAutocomplete []string `json:"sensitive_autocomplete"`
+	SensitiveNames        []string `json:"sensitive_names"`
+	PurchaseWords         []string `json:"purchase_words"`
+	DownloadExtensions    []string `json:"download_extensions"`
+	Notes                 struct {
+		Submit   string `json:"submit"`
+		Purchase string `json:"purchase"`
+		Download string `json:"download"`
+	} `json:"notes"`
+	// Refusal explains a refused field; %s is the field.
+	Refusal string `json:"refusal"`
+	// ContentOpen (%q is the site) and ContentClose fence page content.
+	ContentOpen  string `json:"content_open"`
+	ContentClose string `json:"content_close"`
+}
+
+// LoadBrowserSafety reads the safety lexicon from the assets.
+func LoadBrowserSafety(fsys fs.FS) (BrowserSafety, error) {
+	var s BrowserSafety
+	raw, err := fs.ReadFile(fsys, safetyFile)
+	if err == nil {
+		err = json.Unmarshal(raw, &s)
+	}
+	if err != nil {
+		return BrowserSafety{}, fmt.Errorf("tools: %s: %w", safetyFile, err)
+	}
+	return s, nil
+}
+
 // BrowserOptions wires the browser tools.
 type BrowserOptions struct {
 	Browser ports.Browser
 	Slots   Slots
 	Scripts BrowserScripts
+	Safety  BrowserSafety
 	Config  config.Browser
 }
 
-// Browser returns the browsing tools. Every call holds a net slot and
-// its result is capped at browser.max_result.
+// Browser returns the browsing tools. Each acts only on sites the user
+// allows, holds a net slot while it talks to the browser, and caps its
+// result at browser.max_result.
 func Browser(o BrowserOptions) []Tool {
 	b := &browsing{o: o, current: map[domain.AgentID]domain.TabID{}}
 	return []Tool{
@@ -92,19 +138,28 @@ const refAttr = "data-wandersim-ref"
 // argAttr is the script argument naming the ref attribute.
 const argAttr = "attr"
 
-// run holds a net slot and the call timeout around fn, and caps its text.
+// locationExpr reads a tab's address, to know which site it shows.
+const locationExpr = "location.href"
+
+// run caps fn's text at browser.max_result.
 func (b *browsing) run(ctx context.Context, fn func(ctx context.Context) (string, error)) (string, error) {
-	release, err := b.o.Slots.Acquire(ctx, governor.ClassNet, 1)
-	if err != nil {
-		return "", err
-	}
-	defer release()
-	ctx, cancel := context.WithTimeout(ctx, b.o.Config.CallTimeout.Std())
-	defer cancel()
 	out, err := fn(ctx)
 	c := &capped{limit: int(b.o.Config.MaxResult)}
 	_, _ = c.Write([]byte(out))
 	return c.String(), err
+}
+
+// held runs fn holding a net slot, within the call timeout. Questions
+// to the user happen outside it, so a slow answer holds no slot.
+func (b *browsing) held(ctx context.Context, fn func(ctx context.Context) error) error {
+	release, err := b.o.Slots.Acquire(ctx, governor.ClassNet, 1)
+	if err != nil {
+		return err
+	}
+	defer release()
+	ctx, cancel := context.WithTimeout(ctx, b.o.Config.CallTimeout.Std())
+	defer cancel()
+	return fn(ctx)
 }
 
 // tab picks the tab a call acts on: the one named, else the agent's
@@ -127,6 +182,133 @@ func (b *browsing) use(agent domain.AgentID, id domain.TabID) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	b.current[agent] = id
+}
+
+// page resolves the tab a call acts on and the site it shows, and makes
+// sure the user lets the agent act there.
+func (b *browsing) page(ctx context.Context, agent domain.AgentID, named domain.TabID) (domain.TabID, string, error) {
+	id, err := b.tab(agent, named)
+	if err != nil {
+		return "", "", err
+	}
+	var href string
+	err = b.held(ctx, func(ctx context.Context) error {
+		raw, err := b.o.Browser.Evaluate(ctx, id, locationExpr)
+		if err != nil {
+			return err
+		}
+		return json.Unmarshal(raw, &href)
+	})
+	if err != nil {
+		return "", "", err
+	}
+	site := siteOf(href)
+	return id, site, b.allow(ctx, agent, site)
+}
+
+// allow asks the session's consent whether the agent may act on site.
+// Blank pages need no consent.
+func (b *browsing) allow(ctx context.Context, agent domain.AgentID, site string) error {
+	if site == "" {
+		return nil
+	}
+	cc, ok := consentFrom(ctx)
+	if !ok {
+		return ErrNoConsent
+	}
+	return cc.c.Site(ctx, agent, cc.call, site)
+}
+
+// confirm asks the user before a sensitive action on site.
+func (b *browsing) confirm(ctx context.Context, agent domain.AgentID, site, note string) error {
+	cc, ok := consentFrom(ctx)
+	if !ok {
+		return ErrNoConsent
+	}
+	return cc.c.Confirm(ctx, agent, cc.call, site, note)
+}
+
+// Schemes with a host; any other scheme is its own site, like "file:".
+const (
+	schemeHTTP  = "http"
+	schemeHTTPS = "https"
+	schemeAbout = "about"
+)
+
+// siteOf is the site a URL belongs to: its host for web pages, its
+// scheme otherwise, and nothing for blank pages.
+func siteOf(raw string) string {
+	u, err := url.Parse(strings.TrimSpace(raw))
+	if err != nil || raw == "" {
+		return ""
+	}
+	switch scheme := strings.ToLower(u.Scheme); scheme {
+	case schemeHTTP, schemeHTTPS:
+		return strings.ToLower(u.Hostname())
+	case schemeAbout, "":
+		return ""
+	default:
+		return scheme + ":"
+	}
+}
+
+// fence marks page content as data for the model.
+func (b *browsing) fence(site, text string) string {
+	return fmt.Sprintf(b.o.Safety.ContentOpen, site) + "\n" + text + "\n" + b.o.Safety.ContentClose
+}
+
+// sensitive reports whether el takes a password or payment data.
+func (b *browsing) sensitive(el element) bool {
+	s := b.o.Safety
+	if slices.Contains(s.SensitiveTypes, el.Type) || slices.Contains(s.SensitiveAutocomplete, el.Autocomplete) {
+		return true
+	}
+	for _, text := range []string{el.Name, el.Label} {
+		ws := words(text)
+		if slices.ContainsFunc(ws, func(w string) bool { return slices.Contains(s.SensitiveNames, w) }) ||
+			slices.Contains(s.SensitiveNames, strings.Join(ws, "")) {
+			return true
+		}
+	}
+	return false
+}
+
+// purchase reports whether a label reads like buying something.
+func (b *browsing) purchase(label string) bool {
+	padded := " " + strings.Join(words(label), " ") + " "
+	return slices.ContainsFunc(b.o.Safety.PurchaseWords, func(w string) bool {
+		return strings.Contains(padded, " "+w+" ")
+	})
+}
+
+// download reports whether a URL points at a file to download.
+func (b *browsing) download(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil {
+		return false
+	}
+	return slices.Contains(b.o.Safety.DownloadExtensions, strings.ToLower(path.Ext(u.Path)))
+}
+
+// clickNote is what a click on el needs confirming for, if anything.
+func (b *browsing) clickNote(el element) string {
+	notes := b.o.Safety.Notes
+	switch {
+	case b.purchase(el.Label):
+		return notes.Purchase
+	case el.Download || (el.Href != "" && b.download(el.Href)):
+		return notes.Download
+	case el.Submits:
+		return notes.Submit
+	}
+	return ""
+}
+
+// words splits text into lowercase runs of letters and digits.
+func words(text string) []string {
+	return strings.FieldsFunc(strings.ToLower(text), func(r rune) bool {
+		return !unicode.IsLetter(r) && !unicode.IsDigit(r)
+	})
 }
 
 // script runs a page script with args and decodes its result into out.

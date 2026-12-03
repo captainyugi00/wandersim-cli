@@ -255,7 +255,7 @@
       {
         "name": "tool",
         "kind": "text",
-        "description": "a tool, like write_file"
+        "description": "a tool, like write_file, or a site, like site:example.com"
       }
     ],
     "messages": {
@@ -265,6 +265,9 @@
       "rule_allow": "always allowed",
       "rule_deny": "always denied",
       "asks": "asks first",
+      "per_site": "asks per site",
+      "site_prefix": "site:",
+      "bad_site": "a site is a host, like site:example.com",
       "auto": "runs without asking",
       "granted": "allowed for this session",
       "saved": "%s · %s · saved for every session",

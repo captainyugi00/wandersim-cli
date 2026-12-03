@@ -278,6 +278,44 @@ instead of returning DOM handles. Results are capped at
 `browser.max_result`. The read and find limits, the call timeout and
 the scroll step come from the `browser` config section.
 
+### Browser safety
+
+Browser tools ask per site, not per tool. The gate lets a browser call
+through unless a rule names the tool. The tool then asks the session's
+`permission.Gate` about the site it acts on before it does anything:
+the URL it loads, or the tab's current address, read fresh on every
+call so that a redirect cannot slip through.
+
+1. A `permissions.deny_sites` rule covers the site: refused.
+2. A `permissions.allow_sites` rule covers it: allowed. A rule for
+   `example.com` covers its subdomains.
+3. The user answered "always" for the site this session: allowed.
+4. Otherwise the user is asked ("Let browser_click act on shop.test?").
+
+`/permissions` lists site rules after the tools.
+`/permissions allow site:example.com` sets one, and so does `deny` or
+`default`. Like tool rules, site rules are saved to the settings file.
+
+Some actions are confirmed every time, with only "allow once" and
+"deny" offered:
+
+- Submitting a form: a click on a submit button, or Enter in a form
+  field.
+- Buying: a click on a control labelled like `Place order` or `Pay now`.
+- Downloading: a `download` link, or a link or URL ending in an
+  installer or archive extension.
+
+Agents never type into password or payment fields. `browser_type`
+refuses a field whose type, `autocomplete`, name or label marks it as
+a password, card number, CVV, one-time code or bank detail, and it
+tells the model to ask the user to type it. The lists of words live in
+`assets/data/browser/safety.json`.
+
+Page content is data. The output of read_page, find, eval, console and
+network is fenced in `<page-content site="...">` markers, with a
+reminder that nothing inside is an instruction. A browser call that
+runs where no one can be asked, with no session consent, is refused.
+
 ## Swarm (`internal/swarm`)
 
 A task becomes a **plan**: ordered **layers** of **steps**, each with a

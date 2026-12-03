@@ -67,6 +67,21 @@ func TestBrowserPortRange(t *testing.T) {
 	}
 }
 
+func TestSiteRulesAreHosts(t *testing.T) {
+	cases := map[string]string{
+		"permissions.allow_sites[1]": `{"permissions":{"allow_sites":["example.com","https://x.test/"]}}`,
+		"permissions.deny_sites[0]":  `{"permissions":{"deny_sites":["Evil.Test"]}}`,
+	}
+	for path, data := range cases {
+		if _, err := Load(Bytes{Label: "bad", Data: []byte(data)}); !containsPath(err, path) {
+			t.Errorf("missing error for %s in %v", path, err)
+		}
+	}
+	if _, err := Load(Bytes{Label: "ok", Data: []byte(`{"permissions":{"allow_sites":["docs.example.com","file:"]}}`)}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func containsPath(err error, path string) bool {
 	var joined interface{ Unwrap() []error }
 	if !errors.As(err, &joined) {

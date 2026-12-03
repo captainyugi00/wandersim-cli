@@ -32,6 +32,8 @@
   "compacted": "context compacted · %s → %s tokens",
   "auto_compacted": "context was nearly full, compacted automatically · %s → %s tokens",
   "permission_question": "Allow %s?",
+  "site_question": "Let %s act on %s?",
+  "confirm_question": "%s on %s will %s. Go ahead?",
   "permission_hint": "↑↓ enter · 1-3 · esc denies",
   "allow_once": "allow once",
   "allow_always": "always allow %s this session",

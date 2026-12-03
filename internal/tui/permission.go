@@ -111,7 +111,7 @@ func (m *Model) answer(d domain.Decision) tea.Cmd {
 // key belonged to the question.
 func (m *Model) askKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, bool) {
 	card := m.turn.asking.card
-	options := domain.Decisions()
+	options := card.req.Choices()
 	if n, err := strconv.Atoi(msg.Text); err == nil && n >= 1 && n <= len(options) {
 		return m.answer(options[n-1]), true
 	}
@@ -141,7 +141,7 @@ func (m *Model) clickAsk(e Entry, line int) (tea.Cmd, bool) {
 		return nil, false
 	}
 	i := line - t.asking.card.first
-	if options := domain.Decisions(); i >= 0 && i < len(options) {
+	if options := t.asking.card.req.Choices(); i >= 0 && i < len(options) {
 		return m.answer(options[i]), true
 	}
 	return nil, false
@@ -166,12 +166,19 @@ func (e *LiveEntry) askLines(k *kit.Kit, c *askCard, width, at int) []string {
 		}
 		return []string{k.Truncate(k.Paint(tone, mark)+" "+k.Paint(kit.ToneStrong, name)+" "+k.Paint(kit.ToneMuted, label), width)}
 	}
+	question, subject := fmt.Sprintf(e.text.PermissionQuestion, name), name
+	switch {
+	case c.req.Note != "":
+		question = fmt.Sprintf(e.text.ConfirmQuestion, name, c.req.Site, c.req.Note)
+	case c.req.Site != "":
+		question, subject = fmt.Sprintf(e.text.SiteQuestion, name, c.req.Site), c.req.Site
+	}
 	out := []string{k.Truncate(k.Paint(kit.TonePrimary, g.Question)+" "+
-		k.Paint(kit.ToneStrong, fmt.Sprintf(e.text.PermissionQuestion, name))+" "+
+		k.Paint(kit.ToneStrong, question)+" "+
 		k.Paint(kit.ToneMuted, compactArgs(c.req.Call.Args)), width)}
 	c.first = at + len(out)
-	for i, d := range domain.Decisions() {
-		label := e.decisionLabel(d, name)
+	for i, d := range c.req.Choices() {
+		label := e.decisionLabel(d, subject)
 		prefix, tone := "  ", kit.ToneMuted
 		if i == c.choice {
 			prefix, tone = g.Select+" ", kit.ToneText
@@ -182,12 +189,14 @@ func (e *LiveEntry) askLines(k *kit.Kit, c *askCard, width, at int) []string {
 	return append(out, k.Truncate("  "+k.Paint(kit.ToneDim, e.text.PermissionHint), width))
 }
 
-func (e *LiveEntry) decisionLabel(d domain.Decision, tool string) string {
+// decisionLabel names an answer; subject is the tool or site "always"
+// covers.
+func (e *LiveEntry) decisionLabel(d domain.Decision, subject string) string {
 	switch d {
 	case domain.AllowOnce:
 		return e.text.AllowOnce
 	case domain.AllowAlways:
-		return fmt.Sprintf(e.text.AllowAlways, tool)
+		return fmt.Sprintf(e.text.AllowAlways, subject)
 	case domain.Deny:
 		return e.text.Deny
 	}

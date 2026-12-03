@@ -25,18 +25,13 @@ func (b *browsing) tabs(ctx context.Context, agent domain.AgentID, a tabsArgs) (
 		case tabsList, "":
 			return b.listTabs(ctx, agent)
 		case tabsNew:
-			t, err := b.o.Browser.NewTab(ctx, a.URL)
-			if err != nil {
-				return "", err
-			}
-			b.use(agent, t.ID)
-			return describe(t), nil
+			return b.open(ctx, agent, a.URL)
 		case tabsClose:
 			id, err := b.tab(agent, a.Tab)
 			if err != nil {
 				return "", err
 			}
-			if err := b.o.Browser.CloseTab(ctx, id); err != nil {
+			if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.CloseTab(ctx, id) }); err != nil {
 				return "", err
 			}
 			b.mu.Lock()
@@ -60,7 +55,11 @@ func (b *browsing) tabs(ctx context.Context, agent domain.AgentID, a tabsArgs) (
 }
 
 func (b *browsing) listTabs(ctx context.Context, agent domain.AgentID) (string, error) {
-	tabs, err := b.o.Browser.Tabs(ctx)
+	var tabs []ports.Tab
+	err := b.held(ctx, func(ctx context.Context) (err error) {
+		tabs, err = b.o.Browser.Tabs(ctx)
+		return err
+	})
 	if err != nil {
 		return "", err
 	}
@@ -79,6 +78,35 @@ func (b *browsing) listTabs(ctx context.Context, agent domain.AgentID) (string, 
 	return strings.TrimRight(sb.String(), "\n"), nil
 }
 
+// approveURL asks before an agent loads a URL: the site, and a download
+// if the URL is one.
+func (b *browsing) approveURL(ctx context.Context, agent domain.AgentID, raw string) error {
+	site := siteOf(raw)
+	if err := b.allow(ctx, agent, site); err != nil {
+		return err
+	}
+	if b.download(raw) {
+		return b.confirm(ctx, agent, site, b.o.Safety.Notes.Download)
+	}
+	return nil
+}
+
+// open loads a URL in a new tab, which becomes the agent's current one.
+func (b *browsing) open(ctx context.Context, agent domain.AgentID, raw string) (string, error) {
+	if err := b.approveURL(ctx, agent, raw); err != nil {
+		return "", err
+	}
+	var t ports.Tab
+	err := b.held(ctx, func(ctx context.Context) (err error) {
+		t, err = b.o.Browser.NewTab(ctx, raw)
+		return err
+	})
+	if t.ID != "" {
+		b.use(agent, t.ID)
+	}
+	return describe(t), err
+}
+
 func (b *browsing) navigate(ctx context.Context, agent domain.AgentID, a navigateArgs) (string, error) {
 	if strings.TrimSpace(a.URL) == "" {
 		return "", fmt.Errorf("%w: url is empty", ErrBadArgs)
@@ -86,13 +114,16 @@ func (b *browsing) navigate(ctx context.Context, agent domain.AgentID, a navigat
 	return b.run(ctx, func(ctx context.Context) (string, error) {
 		id, err := b.tab(agent, a.Tab)
 		if a.NewTab || err != nil {
-			t, err := b.o.Browser.NewTab(ctx, a.URL)
-			if t.ID != "" {
-				b.use(agent, t.ID)
-			}
-			return describe(t), err
+			return b.open(ctx, agent, a.URL)
 		}
-		t, err := b.o.Browser.Navigate(ctx, id, a.URL)
+		if err := b.approveURL(ctx, agent, a.URL); err != nil {
+			return "", err
+		}
+		var t ports.Tab
+		err = b.held(ctx, func(ctx context.Context) (err error) {
+			t, err = b.o.Browser.Navigate(ctx, id, a.URL)
+			return err
+		})
 		return describe(t), err
 	})
 }
@@ -121,7 +152,7 @@ func (b *browsing) readPage(ctx context.Context, agent domain.AgentID, a readPag
 		return "", fmt.Errorf("%w: filter must be all or interactive", ErrBadArgs)
 	}
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
@@ -130,16 +161,17 @@ func (b *browsing) readPage(ctx context.Context, agent domain.AgentID, a readPag
 			argAttr: refAttr, "filter": filter, "maxNodes": b.o.Config.ReadMaxNodes,
 			"maxText": b.o.Config.ReadMaxText, "maxDepth": b.o.Config.ReadMaxDepth,
 		}
-		if err := b.script(ctx, id, b.o.Scripts.ReadPage, args, &page); err != nil {
+		if err := b.held(ctx, func(ctx context.Context) error { return b.script(ctx, id, b.o.Scripts.ReadPage, args, &page) }); err != nil {
 			return "", err
 		}
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "%s\n%s\n\n", page.Title, page.URL)
 		sb.WriteString(strings.Join(page.Lines, "\n"))
+		out := b.fence(site, sb.String())
 		if page.Truncated {
-			fmt.Fprintf(&sb, "\n(page cut at %d nodes; use browser_find to look for something specific)", b.o.Config.ReadMaxNodes)
+			out += fmt.Sprintf("\n(page cut at %d nodes; use browser_find to look for something specific)", b.o.Config.ReadMaxNodes)
 		}
-		return sb.String(), nil
+		return out, nil
 	})
 }
 
@@ -148,7 +180,7 @@ func (b *browsing) find(ctx context.Context, agent domain.AgentID, a findArgs) (
 		return "", fmt.Errorf("%w: query is empty", ErrBadArgs)
 	}
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
@@ -157,13 +189,13 @@ func (b *browsing) find(ctx context.Context, agent domain.AgentID, a findArgs) (
 			Total   int      `json:"total"`
 		}
 		args := map[string]any{argAttr: refAttr, "query": a.Query, "max": b.o.Config.FindMaxMatches, "maxText": b.o.Config.ReadMaxText}
-		if err := b.script(ctx, id, b.o.Scripts.Find, args, &res); err != nil {
+		if err := b.held(ctx, func(ctx context.Context) error { return b.script(ctx, id, b.o.Scripts.Find, args, &res) }); err != nil {
 			return "", err
 		}
 		if len(res.Matches) == 0 {
 			return "no matches", nil
 		}
-		out := strings.Join(res.Matches, "\n")
+		out := b.fence(site, strings.Join(res.Matches, "\n"))
 		if res.Total > len(res.Matches) {
 			out += fmt.Sprintf("\n(%d of %d matches)", len(res.Matches), res.Total)
 		}
@@ -171,7 +203,7 @@ func (b *browsing) find(ctx context.Context, agent domain.AgentID, a findArgs) (
 	})
 }
 
-// element is what the locate script reports about a ref.
+// element is what the locate script reports about an element.
 type element struct {
 	Found        bool    `json:"found"`
 	X            float64 `json:"x"`
@@ -182,18 +214,33 @@ type element struct {
 	Name         string  `json:"name"`
 	Label        string  `json:"label"`
 	Submits      bool    `json:"submits"`
+	InForm       bool    `json:"in_form"`
 	Download     bool    `json:"download"`
 	Href         string  `json:"href"`
 }
 
-// locate scrolls a ref into view (focusing it if asked) and reports it.
-func (b *browsing) locate(ctx context.Context, id domain.TabID, ref string, focus bool) (element, error) {
+// target says which element locate looks at: a ref (scrolled into
+// view), the element at a point, or with neither the focused element.
+type target struct {
+	ref   string
+	point *ports.Point
+	focus bool
+}
+
+// locate reports the element a target names. A missing ref is an error;
+// a point or focus with no element is just not found.
+func (b *browsing) locate(ctx context.Context, id domain.TabID, t target) (element, error) {
 	var el element
-	if err := b.script(ctx, id, b.o.Scripts.Locate, map[string]any{argAttr: refAttr, "ref": ref, "focus": focus}, &el); err != nil {
+	args := map[string]any{argAttr: refAttr, "ref": t.ref, "focus": t.focus}
+	if t.point != nil {
+		args["point"] = t.point
+	}
+	err := b.held(ctx, func(ctx context.Context) error { return b.script(ctx, id, b.o.Scripts.Locate, args, &el) })
+	if err != nil {
 		return el, err
 	}
-	if !el.Found {
-		return el, fmt.Errorf("%w: %s", ErrNoRef, ref)
+	if !el.Found && t.ref != "" {
+		return el, fmt.Errorf("%w: %s", ErrNoRef, t.ref)
 	}
 	return el, nil
 }
@@ -203,22 +250,31 @@ func (b *browsing) click(ctx context.Context, agent domain.AgentID, a pointArgs)
 		return "", fmt.Errorf("%w: %w", ErrBadArgs, ErrNoTarget)
 	}
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		var p ports.Point
-		what := ""
-		if a.Ref != "" {
-			el, err := b.locate(ctx, id, a.Ref, false)
-			if err != nil {
+		t := target{ref: a.Ref}
+		if a.Ref == "" {
+			t.point = &ports.Point{X: *a.X, Y: *a.Y}
+		}
+		el, err := b.locate(ctx, id, t)
+		if err != nil {
+			return "", err
+		}
+		if note := b.clickNote(el); note != "" {
+			if err := b.confirm(ctx, agent, site, note); err != nil {
 				return "", err
 			}
-			p, what = ports.Point{X: el.X, Y: el.Y}, fmt.Sprintf(" %s %q", el.Tag, el.Label)
-		} else {
-			p = ports.Point{X: *a.X, Y: *a.Y}
 		}
-		if err := b.o.Browser.Click(ctx, id, p); err != nil {
+		p, what := ports.Point{X: el.X, Y: el.Y}, fmt.Sprintf(" %s %q", el.Tag, el.Label)
+		if t.point != nil {
+			p = *t.point
+		}
+		if !el.Found {
+			what = ""
+		}
+		if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.Click(ctx, id, p) }); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("clicked%s at (%.0f, %.0f)", what, p.X, p.Y), nil
@@ -227,36 +283,71 @@ func (b *browsing) click(ctx context.Context, agent domain.AgentID, a pointArgs)
 
 func (b *browsing) typeText(ctx context.Context, agent domain.AgentID, a typeArgs) (string, error) {
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, _, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		if a.Ref != "" {
-			if _, err := b.locate(ctx, id, a.Ref, true); err != nil {
-				return "", err
-			}
+		el, err := b.locate(ctx, id, target{ref: a.Ref, focus: a.Ref != ""})
+		if err != nil {
+			return "", err
 		}
-		if err := b.o.Browser.Type(ctx, id, a.Text); err != nil {
+		if el.Found && b.sensitive(el) {
+			field := fmt.Sprintf("%q", cmp.Or(el.Label, el.Name, el.Tag))
+			return "", fmt.Errorf("%w: %s", ErrSensitive, fmt.Sprintf(b.o.Safety.Refusal, field))
+		}
+		if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.Type(ctx, id, a.Text) }); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("typed %d characters", len([]rune(a.Text))), nil
 	})
 }
 
+// keyEnter submits the focused form field.
+const keyEnter = "Enter"
+
 func (b *browsing) key(ctx context.Context, agent domain.AgentID, a keyArgs) (string, error) {
 	if a.Key == "" {
 		return "", fmt.Errorf("%w: key is empty", ErrBadArgs)
 	}
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		if err := b.o.Browser.Key(ctx, id, a.Key); err != nil {
+		if a.Key == keyEnter {
+			el, err := b.locate(ctx, id, target{})
+			if err != nil {
+				return "", err
+			}
+			if note := b.enterNote(el); note != "" {
+				if err := b.confirm(ctx, agent, site, note); err != nil {
+					return "", err
+				}
+			}
+		}
+		if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.Key(ctx, id, a.Key) }); err != nil {
 			return "", err
 		}
 		return "pressed " + a.Key, nil
 	})
+}
+
+// inputTag is the tag of form fields Enter submits from.
+const inputTag = "input"
+
+// enterNote is what pressing Enter on the focused element needs
+// confirming for: a form it submits, or a button's own action.
+func (b *browsing) enterNote(el element) string {
+	switch {
+	case !el.Found:
+		return ""
+	case el.Tag == inputTag && el.InForm:
+		if b.purchase(el.Label) {
+			return b.o.Safety.Notes.Purchase
+		}
+		return b.o.Safety.Notes.Submit
+	}
+	return b.clickNote(el)
 }
 
 // Scroll directions.
@@ -271,44 +362,47 @@ const (
 const viewportCenterExpr = "({x: innerWidth / 2, y: innerHeight / 2})"
 
 func (b *browsing) scroll(ctx context.Context, agent domain.AgentID, a scrollArgs) (string, error) {
+	amount := a.Amount
+	if amount <= 0 {
+		amount = float64(b.o.Config.ScrollStep)
+	}
+	var delta ports.Point
+	switch a.Direction {
+	case scrollDown, "":
+		delta.Y = amount
+	case scrollUp:
+		delta.Y = -amount
+	case scrollRight:
+		delta.X = amount
+	case scrollLeft:
+		delta.X = -amount
+	default:
+		return "", fmt.Errorf("%w: direction must be up, down, left or right", ErrBadArgs)
+	}
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, _, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
 		if a.Ref != "" {
-			el, err := b.locate(ctx, id, a.Ref, false)
+			el, err := b.locate(ctx, id, target{ref: a.Ref})
 			if err != nil {
 				return "", err
 			}
 			return fmt.Sprintf("scrolled %s %q into view", el.Tag, el.Label), nil
 		}
-		amount := a.Amount
-		if amount <= 0 {
-			amount = float64(b.o.Config.ScrollStep)
-		}
-		var delta ports.Point
-		switch a.Direction {
-		case scrollDown, "":
-			delta.Y = amount
-		case scrollUp:
-			delta.Y = -amount
-		case scrollRight:
-			delta.X = amount
-		case scrollLeft:
-			delta.X = -amount
-		default:
-			return "", fmt.Errorf("%w: direction must be up, down, left or right", ErrBadArgs)
-		}
-		var center ports.Point
-		raw, err := b.o.Browser.Evaluate(ctx, id, viewportCenterExpr)
+		err = b.held(ctx, func(ctx context.Context) error {
+			var center ports.Point
+			raw, err := b.o.Browser.Evaluate(ctx, id, viewportCenterExpr)
+			if err != nil {
+				return err
+			}
+			if err := json.Unmarshal(raw, &center); err != nil {
+				return err
+			}
+			return b.o.Browser.Scroll(ctx, id, center, delta)
+		})
 		if err != nil {
-			return "", err
-		}
-		if err := json.Unmarshal(raw, &center); err != nil {
-			return "", err
-		}
-		if err := b.o.Browser.Scroll(ctx, id, center, delta); err != nil {
 			return "", err
 		}
 		return fmt.Sprintf("scrolled %s by %.0f px", cmp.Or(a.Direction, scrollDown), amount), nil
@@ -317,11 +411,15 @@ func (b *browsing) scroll(ctx context.Context, agent domain.AgentID, a scrollArg
 
 func (b *browsing) screenshot(ctx context.Context, agent domain.AgentID, a tabArgs) (string, error) {
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, _, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		png, err := b.o.Browser.Screenshot(ctx, id)
+		var png []byte
+		err = b.held(ctx, func(ctx context.Context) (err error) {
+			png, err = b.o.Browser.Screenshot(ctx, id)
+			return err
+		})
 		if err != nil {
 			return "", err
 		}
@@ -334,22 +432,33 @@ func (b *browsing) eval(ctx context.Context, agent domain.AgentID, a evalArgs) (
 		return "", fmt.Errorf("%w: expression is empty", ErrBadArgs)
 	}
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		v, err := b.o.Browser.Evaluate(ctx, id, a.Expression)
-		return string(v), err
+		var v json.RawMessage
+		err = b.held(ctx, func(ctx context.Context) (err error) {
+			v, err = b.o.Browser.Evaluate(ctx, id, a.Expression)
+			return err
+		})
+		if err != nil {
+			return "", err
+		}
+		return b.fence(site, string(v)), nil
 	})
 }
 
 func (b *browsing) console(ctx context.Context, agent domain.AgentID, a tabArgs) (string, error) {
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		entries, err := b.o.Browser.Console(ctx, id)
+		var entries []ports.ConsoleEntry
+		err = b.held(ctx, func(ctx context.Context) (err error) {
+			entries, err = b.o.Browser.Console(ctx, id)
+			return err
+		})
 		if err != nil || len(entries) == 0 {
 			return "(no console messages)", err
 		}
@@ -357,17 +466,21 @@ func (b *browsing) console(ctx context.Context, agent domain.AgentID, a tabArgs)
 		for _, e := range entries {
 			lines = append(lines, e.Level+": "+e.Text)
 		}
-		return strings.Join(lines, "\n"), nil
+		return b.fence(site, strings.Join(lines, "\n")), nil
 	})
 }
 
 func (b *browsing) network(ctx context.Context, agent domain.AgentID, a tabArgs) (string, error) {
 	return b.run(ctx, func(ctx context.Context) (string, error) {
-		id, err := b.tab(agent, a.Tab)
+		id, site, err := b.page(ctx, agent, a.Tab)
 		if err != nil {
 			return "", err
 		}
-		entries, err := b.o.Browser.Network(ctx, id)
+		var entries []ports.NetworkEntry
+		err = b.held(ctx, func(ctx context.Context) (err error) {
+			entries, err = b.o.Browser.Network(ctx, id)
+			return err
+		})
 		if err != nil || len(entries) == 0 {
 			return "(no requests)", err
 		}
@@ -382,6 +495,6 @@ func (b *browsing) network(ctx context.Context, agent domain.AgentID, a tabArgs)
 			}
 			lines = append(lines, fmt.Sprintf("%s %s %s (%s)", e.Method, e.URL, status, e.Type))
 		}
-		return strings.Join(lines, "\n"), nil
+		return b.fence(site, strings.Join(lines, "\n")), nil
 	})
 }
