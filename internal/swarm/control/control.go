@@ -195,6 +195,14 @@ func (c *Controller) SetGoal(ctx context.Context, goal string) error {
 	return nil
 }
 
+// SetSystem sets the system prompt later turns start with, such as the
+// runtime manual. It is not stored with the session.
+func (c *Controller) SetSystem(system string) {
+	c.mu.Lock()
+	c.settings.System = system
+	c.mu.Unlock()
+}
+
 // Effort returns the current reasoning effort.
 func (c *Controller) Effort() domain.Effort { return c.Settings().Effort }
 

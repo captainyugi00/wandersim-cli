@@ -16,6 +16,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/journal"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
@@ -47,6 +48,8 @@ type stack struct {
 	obscura *obscura.Manager
 	// browser drives pages in obscura over CDP.
 	browser ports.Browser
+	// journal keeps recent events for agents to read.
+	journal *journal.Journal
 	clock   ports.Clock
 	ids     ports.IDSource
 }
@@ -81,6 +84,19 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	live.Follow(beats.C())
 	m := meter.New()
 	browserProc := obscura.New(obscura.FromConfig(cfg.Browser, m))
+	// The journal keeps recent events for read_events, without the
+	// token-by-token stream.
+	recent, err := events.Subscribe(cfg.Bus.SubscriberBuffer, func(e domain.Event) bool {
+		_, stream := e.(domain.AgentStreamed)
+		return !stream
+	})
+	if err != nil {
+		live.Close()
+		_ = store.Close()
+		return nil, err
+	}
+	jour := journal.New(cfg.Introspection.EventHistory)
+	jour.Follow(recent.C())
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
 		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
@@ -93,6 +109,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,
 			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
 		}),
+		journal: jour,
 	}, nil
 }
 
@@ -101,6 +118,7 @@ func (r *stack) close() {
 	r.live.Close()
 	_ = r.browser.Close()
 	_ = r.obscura.Close()
+	r.journal.Close()
 	r.gov.Close()
 	r.events.Close()
 	_ = r.store.Close()

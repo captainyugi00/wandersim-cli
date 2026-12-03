@@ -139,6 +139,15 @@ func TestRename(t *testing.T) {
 	}
 }
 
+func TestSetSystem(t *testing.T) {
+	st := &store{}
+	c := New(Binding{Conv: &echo{}, Store: st}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})
+	c.SetSystem("manual")
+	if c.Settings().System != "manual" || len(st.patches) != 0 {
+		t.Fatalf("system %q patches %+v", c.Settings().System, st.patches)
+	}
+}
+
 func TestClear(t *testing.T) {
 	conv := &echo{}
 	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})

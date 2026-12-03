@@ -122,6 +122,22 @@ func (b *Bus[E]) Close() {
 	}
 }
 
+// Drain calls fn with each event from c until c closes or done closes.
+// Consumers run it on their own goroutine.
+func Drain[E any](c <-chan E, done <-chan struct{}, fn func(E)) {
+	for {
+		select {
+		case e, ok := <-c:
+			if !ok {
+				return
+			}
+			fn(e)
+		case <-done:
+			return
+		}
+	}
+}
+
 // Stats is a point-in-time view of the bus.
 type Stats struct {
 	Subscribers int

@@ -114,6 +114,9 @@ func (c Config) Validate() error {
 	v.positiveSize("browser.max_message", c.Browser.MaxMessage)
 	v.positive("browser.console_buffer", c.Browser.ConsoleBuffer)
 	v.positive("browser.network_buffer", c.Browser.NetworkBuffer)
+	v.positive("introspection.event_history", c.Introspection.EventHistory)
+	v.positive("introspection.max_events", c.Introspection.MaxEvents)
+	v.positiveSize("introspection.max_event_size", c.Introspection.MaxEventSize)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)

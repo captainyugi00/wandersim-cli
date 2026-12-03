@@ -75,11 +75,18 @@ func set(t *testing.T, dir string, br *fsbroker.Broker, cfg config.Tools) *Set {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSet(cat, append(Files(br, cfg), Shell(dir, free{}, cfg))...)
+	s, err := NewSet(cat, everyTool(t, br, dir, cfg)...)
 	if err != nil {
 		t.Fatal(err)
 	}
 	return s
+}
+
+// everyTool is the full toolset over br, with the runtime faked.
+func everyTool(t *testing.T, br *fsbroker.Broker, dir string, cfg config.Tools) []Tool {
+	t.Helper()
+	rt, _, _, _ := selfRuntime(t)
+	return append(append(Files(br, cfg), Shell(dir, free{}, cfg)), Self(rt)...)
 }
 
 func call(t *testing.T, s *Set, name domain.ToolName, args any) domain.ToolResult {
@@ -212,7 +219,7 @@ func TestSetPairsCatalogue(t *testing.T) {
 		t.Fatalf("tools need entries: %v", err)
 	}
 	_, br := workspace(t, nil)
-	s, err := NewSet(cat, append(Files(br, config.Defaults().Tools), Shell(".", free{}, config.Defaults().Tools))...)
+	s, err := NewSet(cat, everyTool(t, br, ".", config.Defaults().Tools)...)
 	if err != nil {
 		t.Fatal(err)
 	}

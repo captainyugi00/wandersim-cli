@@ -202,8 +202,11 @@ func (c *Conversation) runTools(ctx context.Context, s Settings, calls []domain.
 	for _, call := range calls {
 		res := domain.ToolResult{CallID: call.ID, Content: errNoTools, IsError: true}
 		if c.Tools != nil {
+			started := c.Clock.Now()
+			c.emit(domain.ToolStarted{Meta: c.meta(), Call: call})
 			res = c.Tools.Run(ctx, call)
 			res.CallID = call.ID
+			c.emit(domain.ToolFinished{Meta: c.meta(), Result: res, Took: c.Clock.Now().Sub(started)})
 		}
 		msg := c.message(domain.RoleTool)
 		msg.ToolResult = &res
@@ -226,11 +229,16 @@ func (c *Conversation) message(role domain.Role) domain.Message {
 }
 
 func (c *Conversation) publish(chunk domain.Chunk) {
-	if c.Events == nil {
-		return
+	c.emit(domain.AgentStreamed{Meta: c.meta(), Chunk: chunk})
+}
+
+// emit publishes e, if events are wired.
+func (c *Conversation) emit(e domain.Event) {
+	if c.Events != nil {
+		c.Events.Publish(e)
 	}
-	c.Events.Publish(domain.AgentStreamed{
-		Meta:  domain.Meta{At: c.Clock.Now(), Session: c.Session.ID(), Agent: c.Agent},
-		Chunk: chunk,
-	})
+}
+
+func (c *Conversation) meta() domain.Meta {
+	return domain.Meta{At: c.Clock.Now(), Session: c.Session.ID(), Agent: c.Agent}
 }

@@ -45,12 +45,17 @@ func (s *memStore) Load(context.Context, domain.SessionID) (ports.SessionMeta, [
 func (s *memStore) List(context.Context) ([]ports.SessionMeta, error)               { return nil, nil }
 func (s *memStore) Update(context.Context, domain.SessionID, ports.MetaPatch) error { return nil }
 
-type events struct{ n, usage int }
+type events struct{ n, usage, started, finished int }
 
 func (e *events) Publish(ev domain.Event) int {
 	e.n++
-	if _, ok := ev.(domain.UsageRecorded); ok {
+	switch ev.(type) {
+	case domain.UsageRecorded:
 		e.usage++
+	case domain.ToolStarted:
+		e.started++
+	case domain.ToolFinished:
+		e.finished++
 	}
 	return 1
 }
@@ -142,14 +147,19 @@ func TestToolRoundTrip(t *testing.T) {
 		name    string
 		tools   Tools
 		isError bool
-	}{{"runner", echoTools{}, false}, {"no runner", nil, true}} {
+		// toolEvents is how many ToolStarted and ToolFinished each.
+		toolEvents int
+	}{{"runner", echoTools{}, false, 1}, {"no runner", nil, true, 0}} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := &scripted{scripts: [][]domain.Chunk{
 				{domain.ToolCallChunk{Call: call}, domain.DoneChunk{Reason: domain.StopToolUse}},
 				{domain.TextDelta{Text: "done"}, domain.DoneChunk{}},
 			}}
-			c, store, _ := newConv(t, p, tc.tools)
+			c, store, ev := newConv(t, p, tc.tools)
 			chunks, err := collect(c.Send(context.Background(), settings(), "read a"))
+			if ev.started != tc.toolEvents || ev.finished != tc.toolEvents {
+				t.Fatalf("tool events: %d started, %d finished", ev.started, ev.finished)
+			}
 			if err != nil {
 				t.Fatal(err)
 			}

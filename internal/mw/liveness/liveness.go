@@ -25,6 +25,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
@@ -137,19 +138,7 @@ func (t *Tracker) Observe(e domain.Event) {
 // tracker closes. Subscribe it to the bus so agent activity is a
 // heartbeat without agents calling Beat.
 func (t *Tracker) Follow(events <-chan domain.Event) {
-	t.wg.Go(func() {
-		for {
-			select {
-			case e, ok := <-events:
-				if !ok {
-					return
-				}
-				t.Observe(e)
-			case <-t.ctx.Done():
-				return
-			}
-		}
-	})
+	t.wg.Go(func() { bus.Drain(events, t.ctx.Done(), t.Observe) })
 }
 
 // Status is one tracked agent's liveness.
@@ -308,8 +297,10 @@ func (l *Lease) Hold() (release func()) {
 	var once sync.Once
 	return func() {
 		once.Do(func() {
-			l.held.Add(-1)
+			// Beat before letting go, so a sweep in between never sees
+			// the silence the hold covered.
 			l.Beat()
+			l.held.Add(-1)
 		})
 	}
 }

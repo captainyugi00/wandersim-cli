@@ -48,6 +48,7 @@ app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports �
 | session | stateless sessions: immutable config + append-only transcript on disk |
 | resilience | wraps the provider: retries with backoff and full jitter, honours `Retry-After`, cuts off stalled tries, resumes broken answers without repeated or missing text |
 | liveness | heartbeats per agent; marks silent agents stale, then reaps them: context cancelled, release hooks run |
+| journal | bounded ring of recent events, read by `read_events` |
 
 ## Liveness
 
@@ -135,7 +136,38 @@ implementation without an entry, or an entry without an
 implementation. File tools go through `mw/fsbroker`: they cannot leave
 the workspace, reads are rationed, and writes are atomic and published
 as `FileWritten`. Their limits come from the `tools` config section, as
-does the shell command line for each OS.
+does the shell command line for each OS. Every tool call publishes
+`ToolStarted` and `ToolFinished` (with how long it took).
+
+## Self-awareness
+
+Agents know the CLI they run in. Two parts:
+
+**Runtime manual.** `swarm/manual` renders `assets/data/manual.md`, a
+`text/template`, into every agent's system prompt. The prose lives in
+the template; every list and number comes from its input: the toolset's
+specs, the command registry's specs and the config (slots, budgets,
+liveness timeouts, tool limits, permission effects). Nothing in it is
+maintained by hand; adding a tool or command adds it to the manual.
+`app.runtimeManual` builds it; swarm agents get theirs the same way.
+
+**Self-awareness tools** (`swarm/tools/self.go`, all `read`). Each call
+holds a CPU slot from the governor; the report tools publish the event
+the UI renders.
+
+| tool | does |
+|---|---|
+| `report_status` | publishes `AgentStatusChanged` (terminal statuses are the runtime's to set) |
+| `report_progress` | publishes `AgentProgressed{Done, Total, Note}` |
+| `send_message` | publishes `AgentSaid{To, Text}`; mailboxes deliver it when they land |
+| `list_agents` | liveness of every tracked agent, marking the caller |
+| `read_events` | recent events of the caller's session from `mw/journal`, with a cursor |
+| `runtime_status` | governor slots in use and waiting, pool, memory, goroutines, heap, handles, tokens, cost |
+
+`mw/journal` is a fixed ring (`introspection.event_history`) fed from
+the bus, without the token stream. `read_events` returns at most
+`introspection.max_events` per call and summarises events larger than
+`introspection.max_event_size`.
 
 ## Browser (obscura)
 
