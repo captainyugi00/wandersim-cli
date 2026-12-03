@@ -1,0 +1,57 @@
+# GoReleaser builds the release archives for a tag that release-please
+# created. See CONTRIBUTING.md, "Releases".
+version: 2
+
+project_name: wandersim
+
+before:
+  hooks:
+    - go mod download
+
+builds:
+  - id: wandersim
+    main: ./cmd/wandersim
+    binary: wandersim
+    env:
+      - CGO_ENABLED=0
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    # Same symbols as the Makefile; the version is the tag (vX.Y.Z), so
+    # `wandersim --version` prints exactly what was released.
+    ldflags:
+      - -s -w
+      - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.version={{ .Tag }}
+      - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.commit={{ .ShortCommit }}
+      - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.date={{ .Date }}
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  - id: wandersim
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    # wandersim_<version>_<os>_<arch>: the self-updater picks its asset by
+    # this name, so change both together.
+    name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
+    files:
+      - LICENSE
+      - README.md
+      - CHANGELOG.md
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+# release-please writes the notes and creates the release; GoReleaser
+# only attaches the archives and checksums to it.
+changelog:
+  disable: true
+
+release:
+  mode: keep-existing
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-snapshot"

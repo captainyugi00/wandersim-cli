@@ -90,6 +90,54 @@ make check   # lint + race tests: run before every push
 make bench   # resource numbers
 ```
 
+## Releases
+
+Releases are cut from `main` by the `release` workflow; nobody tags by
+hand.
+
+```
+squash merges ──► release PR (release-please) ──► merge ──► tag vX.Y.Z
+                                                         ──► GitHub Release
+                                                         ──► GoReleaser assets
+```
+
+1. **release-please** watches `main` and keeps one release PR open,
+   titled `chore(main): release X.Y.Z`. It bumps the version in
+   `.release-please-manifest.json` and prepends the commits since the last
+   release to `CHANGELOG.md`.
+2. **Versions** follow [SemVer](https://semver.org/) from the commit
+   types. While the version is below 1.0.0: `feat` bumps the minor
+   version, `fix`, `perf`, `refactor` and `revert` bump the patch, and a breaking change
+   (`feat!:` or a `BREAKING CHANGE:` footer) also bumps the minor and is
+   listed under its own heading. From 1.0.0 on, breaking changes bump the
+   major. `docs`, `test`, `ci`, `build`, `chore` and `style` release
+   nothing on their own and are hidden from the changelog.
+3. **Merging the release PR** tags `vX.Y.Z` and publishes the GitHub
+   Release with the generated notes. In the same run, GoReleaser builds
+   `wandersim_<version>_<os>_<arch>` archives (`.tar.gz`, `.zip` on
+   Windows) for linux, darwin and windows on amd64 and arm64, uploads them
+   with `checksums.txt` (SHA-256), and the run attests build provenance
+   for every archive (`gh attestation verify <archive> -R
+   captainyugi00/wandersim-cli`).
+4. **Version stamping:** GoReleaser links the tag into
+   `internal/buildinfo` with `-ldflags -X`, as `make build` does with
+   `git describe`. `wandersim --version` on a released binary prints the
+   tag.
+
+Configuration: `release-please-config.json`,
+`.release-please-manifest.json`, `.goreleaser.yaml` and
+`.github/workflows/release.yml`. CI's `release config` job builds a
+GoReleaser snapshot on every PR and checks the stamped version. To rebuild
+the assets of an existing tag, run the `release` workflow by hand with
+that tag.
+
+The workflow uses only the default `GITHUB_TOKEN`. For release-please to
+open its PR, the repository setting *Actions → General → Allow GitHub
+Actions to create and approve pull requests* must be on. PRs opened with
+`GITHUB_TOKEN` do not trigger CI; close and reopen the release PR (or push
+to it) to run checks before merging. The flow check skips
+`release-please--*` branches.
+
 ## Reporting security issues
 
 See [SECURITY.md](SECURITY.md). Do not open public issues for

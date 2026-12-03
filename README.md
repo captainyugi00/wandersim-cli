@@ -13,6 +13,13 @@ slice a task into small, self-verified steps.
 > Status: the shell and middleware run end to end. Answers come from a
 > scripted mock provider until the wandersim API is wired in.
 
+## Install
+
+Download the archive for your OS and architecture from
+[GitHub Releases](https://github.com/captainyugi00/wandersim-cli/releases),
+check it against `checksums.txt`, and put `wandersim` on your `PATH`.
+`wandersim --version` prints the release tag.
+
 ## Build
 
 ```sh
