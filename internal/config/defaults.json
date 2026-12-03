@@ -150,5 +150,13 @@
       "interval": "900ms",
       "seed": 45
     }
+  },
+  "worktree": {
+    "dir": "worktrees",
+    "branch_prefix": "wandersim",
+    "git": "git",
+    "git_timeout": "30s",
+    "max_active": 32,
+    "cleanup": "if_clean"
   }
 }

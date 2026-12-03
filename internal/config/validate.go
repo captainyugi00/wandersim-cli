@@ -130,6 +130,15 @@ func (c Config) Validate() error {
 		v.fail("retry.min_overlap", "must not exceed retry.overlap_window")
 	}
 	c.World.validate(&v)
+
+	v.nonEmpty("worktree.dir", c.Worktree.Dir)
+	v.nonEmpty("worktree.branch_prefix", c.Worktree.BranchPrefix)
+	v.nonEmpty("worktree.git", c.Worktree.Git)
+	v.positiveDur("worktree.git_timeout", c.Worktree.GitTimeout)
+	v.positive("worktree.max_active", c.Worktree.MaxActive)
+	if !c.Worktree.Cleanup.Valid() {
+		v.fail("worktree.cleanup", "unknown cleanup policy")
+	}
 	return errors.Join(v.errs...)
 }
 

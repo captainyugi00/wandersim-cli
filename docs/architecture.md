@@ -49,6 +49,7 @@ app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports �
 | resilience | wraps the provider: retries with backoff and full jitter, honours `Retry-After`, cuts off stalled tries, resumes broken answers without repeated or missing text |
 | liveness | heartbeats per agent; marks silent agents stale, then reaps them: context cancelled, release hooks run |
 | journal | bounded ring of recent events, read by `read_events` |
+| worktree | one git worktree per agent on its own branch; tracks owner, branch, base and status; merge-back hooks; cleanup policy; finds orphans |
 
 ## Liveness
 
@@ -76,6 +77,35 @@ the mailbox is freed), and it is no longer tracked. Each step publishes
 agent views render. `Tracker.Agents()` lists every tracked agent's
 state. One sweeper goroutine checks silences every `liveness.sweep`, and
 only while something is tracked.
+
+## Worktrees
+
+`mw/worktree.Manager` gives each coding agent an isolated checkout, so
+agents never write over each other or over the user's files. The shell
+owns one manager for the repository around the workspace.
+
+| call | does |
+|---|---|
+| `Create(ctx, agent, base)` | `git worktree add` on branch `<prefix>/<session>/<agent>` at `base` (HEAD when empty), under `worktree.dir` |
+| `List()`, `Get(id)` | tracked worktrees: owner, branch, base commit, path, status |
+| `Finish(ctx, id)` | marks the agent done, runs the `OnFinish` hooks (merge-back), then applies `worktree.cleanup` |
+| `Remove(ctx, id, force)` | removes the checkout; the branch is deleted only if nothing on it is unmerged |
+| `Orphans(ctx)`, `Reap(ctx, wt)` | worktrees on the prefix that this run does not track (a crashed session's), and their removal once the user agrees |
+| `Close(ctx)` | applies the cleanup policy to every worktree; runs when the shell exits |
+
+The swarm executor's contract: call `Create` before an agent's first
+write, root that agent's file broker and shell tool at `Worktree.Path`,
+and call `Finish` when the agent ends. Every change publishes
+`WorktreeChanged` (owner in `Meta.Agent`; status `active`, `finished`,
+`removed`, `orphaned` or `failed`).
+
+The cleanup policy is `if_clean` (remove worktrees with no changes and
+no commits beyond their base), `always` or `never`. Every git command
+holds a CPU slot, counts as an open handle and is cut off after
+`worktree.git_timeout`; at most `worktree.max_active` worktrees exist at
+once. The manager refuses to remove the user's own worktree, a path
+outside its directory, or a branch outside its prefix, and refuses a
+worktree directory inside the repository.
 
 ## Streaming
 

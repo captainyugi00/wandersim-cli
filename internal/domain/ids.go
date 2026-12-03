@@ -12,7 +12,8 @@ type (
 	StepID     string
 	ToolName   string
 	// TabID names a browser tab (its CDP target id).
-	TabID string
+	TabID      string
+	WorktreeID string
 )
 
 // ID is the constraint satisfied by every typed identifier.

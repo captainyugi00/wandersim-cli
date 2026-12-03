@@ -37,6 +37,7 @@ type Config struct {
 	Browser     Browser     `json:"browser"`
 	// Introspection bounds what agents can read about the CLI itself.
 	Introspection Introspection `json:"introspection"`
+	Worktree      Worktree      `json:"worktree"`
 }
 
 // Introspection bounds the self-awareness tools.

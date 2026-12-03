@@ -163,6 +163,33 @@ var decisionSources = enum.New[DecisionSource]("decision source", "rule", "grant
 
 func (s DecisionSource) String() string { return decisionSources.Name(s) }
 
+// WorktreeStatus is the lifecycle state of an agent's git worktree.
+type WorktreeStatus uint8
+
+// Worktree statuses.
+const (
+	// WorktreeActive: its agent is working in it.
+	WorktreeActive WorktreeStatus = iota
+	// WorktreeFinished: its agent is done; it was kept for review.
+	WorktreeFinished
+	// WorktreeRemoved: deleted from disk.
+	WorktreeRemoved
+	// WorktreeOrphaned: left behind by a session that did not clean up.
+	WorktreeOrphaned
+	// WorktreeFailed: a git operation on it failed.
+	WorktreeFailed
+)
+
+var worktreeStatuses = enum.New[WorktreeStatus]("worktree status",
+	"active", "finished", "removed", "orphaned", "failed")
+
+func (s WorktreeStatus) String() string               { return worktreeStatuses.Name(s) }
+func (s WorktreeStatus) Valid() bool                  { return worktreeStatuses.Valid(s) }
+func (s WorktreeStatus) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
+func (s *WorktreeStatus) UnmarshalText(b []byte) error {
+	return worktreeStatuses.Unmarshal(s, b)
+}
+
 // Mark flags a message that changes what the model sees: a boundary in
 // the append-only transcript.
 type Mark uint8
