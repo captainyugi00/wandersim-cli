@@ -216,6 +216,40 @@ func TestNewValidates(t *testing.T) {
 	}
 }
 
+func TestNotesOpenTheFirstReply(t *testing.T) {
+	notes, err := LoadNotes(assets.FS())
+	if err != nil || len(notes) == 0 {
+		t.Fatalf("%v %v", notes, err)
+	}
+	p, err := New(Options{Scenes: []Scene{{Name: "f", Text: "answer"}}, Notes: []Note{{When: "no prompt", Text: "heads up"}}, IDs: &seqIDs{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := func(req domain.Request) string {
+		var b strings.Builder
+		for c, err := range p.Stream(context.Background(), req) {
+			if err != nil {
+				t.Fatal(err)
+			}
+			if d, ok := c.(domain.TextDelta); ok {
+				b.WriteString(d.Text)
+			}
+		}
+		return b.String()
+	}
+	user := []domain.Message{{Role: domain.RoleUser, Text: "hi"}}
+	if got := text(domain.Request{System: "x no prompt y", Messages: user}); got != "heads up\n\nanswer" {
+		t.Fatalf("first reply: %q", got)
+	}
+	later := append([]domain.Message{{Role: domain.RoleUser}, {Role: domain.RoleAssistant}}, user...)
+	if got := text(domain.Request{System: "x no prompt y", Messages: later}); got != "answer" {
+		t.Fatalf("later replies: %q", got)
+	}
+	if got := text(domain.Request{System: "all set", Messages: user}); got != "answer" {
+		t.Fatalf("no trigger: %q", got)
+	}
+}
+
 func TestTokens(t *testing.T) {
 	tests := map[string][]string{
 		"":                 nil,

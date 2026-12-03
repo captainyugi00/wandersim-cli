@@ -217,6 +217,9 @@ type Prompts struct {
 	Default domain.PromptName `json:"default"`
 	// Assign maps a model to its prompt.
 	Assign map[domain.ModelID]domain.PromptName `json:"assign"`
+	// Dismissed are models whose missing-prompt warning the user turned
+	// off.
+	Dismissed []domain.ModelID `json:"dismissed"`
 	// Editor edits a prompt file, by GOOS; the file is appended. $VISUAL
 	// or $EDITOR win when set.
 	Editor ByOS `json:"editor"`

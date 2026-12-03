@@ -158,14 +158,14 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
 		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
-		Restore: rew.restore, Prompt: book.System,
+		Restore: rew.restore, Prompt: book.System, Warn: book.Warn,
 	})
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
 		set := ctl.Settings()
 		return tui.Info{
 			Model: string(set.Model.ID), Session: ctl.Name(), Goal: set.Goal, Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
-			Context: ctl.ContextUsed(),
+			Context: ctl.ContextUsed(), NoPrompt: set.Warn,
 		}
 	}
 	rew.ctl = ctl

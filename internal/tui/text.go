@@ -86,6 +86,8 @@ type Text struct {
 	Busy           string `json:"busy"`
 	// NoEditor says no editor is set for a command that opens one.
 	NoEditor string `json:"no_editor"`
+	// NoPrompt is the banner shown while the model has no system prompt.
+	NoPrompt string `json:"no_prompt"`
 }
 
 // LoadText decodes the UI copy. Unknown or empty fields are errors, so a

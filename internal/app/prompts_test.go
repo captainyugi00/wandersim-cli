@@ -5,9 +5,15 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/testutil/teaexec"
 )
 
 // TestPromptAssignmentPersists assigns a project prompt to a model and
@@ -50,6 +56,43 @@ func TestPromptAssignmentPersists(t *testing.T) {
 	}
 	if book.System("kimi-k3-uncensored") != "" {
 		t.Fatal("other models are untouched")
+	}
+}
+
+// TestNoPromptAlerts starts a shell where the model has no system
+// prompt: a banner names the model, and the agent's first reply (and
+// only the first) says so too. Dismissing the warning hides the banner.
+func TestNoPromptAlerts(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.UI.Animations = false
+	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
+	sh, err := newShell(context.Background(), cfg, testDirs(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.close()
+	m := sh.model
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 60})
+	screen := func() string { return ansi.Strip(m.View().Content) }
+	const banner = "has no system prompt · /prompts"
+	if !strings.Contains(screen(), banner) {
+		t.Fatalf("banner on start:\n%s", screen())
+	}
+	r := teaexec.New(t, m, nil)
+	send := func(text string) {
+		for _, c := range text {
+			m.Update(tea.KeyPressMsg(tea.Key{Code: c, Text: string(c)}))
+		}
+		r.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
+	}
+	send("hello")
+	send("hello again")
+	if got := strings.Count(screen(), "Heads up:"); got != 1 {
+		t.Fatalf("the first reply mentions it, once (%d):\n%s", got, screen())
+	}
+	send("/prompts dismiss")
+	if strings.Contains(screen(), banner) {
+		t.Fatalf("dismissed:\n%s", screen())
 	}
 }
 

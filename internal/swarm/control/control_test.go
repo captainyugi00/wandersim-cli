@@ -244,12 +244,13 @@ func TestSystemPromptFollowsTheModel(t *testing.T) {
 	}
 	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{
 		Open: open, Prompt: func(m domain.ModelID) string { return prompts[m] },
+		Warn: func(m domain.ModelID) bool { return prompts[m] == "" },
 	})
 	c.SetSystem("manual")
-	if s := c.Settings(); s.Prompt != "prompt a" || s.System != "manual" {
+	if s := c.Settings(); s.Prompt != "prompt a" || s.System != "manual" || s.Warn {
 		t.Fatal("the starting model's prompt, next to the manual")
 	}
-	if _, err := c.SetModel(context.Background(), "b"); err != nil || c.Settings().Prompt != "" {
+	if _, err := c.SetModel(context.Background(), "b"); err != nil || c.Settings().Prompt != "" || !c.Settings().Warn {
 		t.Fatalf("model b has none: %v", err)
 	}
 	prompts["b"] = "prompt b"
