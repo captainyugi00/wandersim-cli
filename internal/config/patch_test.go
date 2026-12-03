@@ -53,6 +53,31 @@ func TestPatch(t *testing.T) {
 	}
 }
 
+func TestUnset(t *testing.T) {
+	f := File{Path: filepath.Join(t.TempDir(), "config.json")}
+	if err := f.Patch("mcp.servers.fs", map[string]any{"command": []string{"fs-server"}, "enabled": true}); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Patch("mcp.servers.web", map[string]any{"url": "ftp://x"}); err == nil {
+		t.Fatal("a server that does not validate is refused")
+	}
+	c, err := Load(f)
+	if err != nil || len(c.MCP.Servers) != 1 || !c.MCP.Servers["fs"].Enabled {
+		t.Fatalf("%+v %v", c.MCP, err)
+	}
+	if err := f.Unset("mcp.servers.fs"); err != nil {
+		t.Fatal(err)
+	}
+	if c, err := Load(f); err != nil || len(c.MCP.Servers) != 0 {
+		t.Fatalf("%+v %v", c.MCP, err)
+	}
+	for _, key := range []string{"mcp.servers.fs", "ui.theme", "nope.deeper"} {
+		if err := f.Unset(key); !errors.Is(err, ErrNoSetting) {
+			t.Errorf("%s: %v", key, err)
+		}
+	}
+}
+
 func TestLookup(t *testing.T) {
 	c := Defaults()
 	tests := map[string]string{"ui.fps": "30", "ui.animations": "true", "model.effort": `"medium"`, "runtime.memory_budget": `"256MiB"`}

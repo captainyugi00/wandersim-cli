@@ -44,6 +44,12 @@ type Config struct {
 	Worktree Worktree `json:"worktree"`
 	Update   Update   `json:"update"`
 	Prompts  Prompts  `json:"prompts"`
+	MCP      MCP      `json:"mcp"`
+}
+
+// MCP lists the Model Context Protocol servers /mcp manages, by name.
+type MCP struct {
+	Servers map[domain.MCPServerName]domain.MCPServer `json:"servers"`
 }
 
 // Introspection bounds the self-awareness tools.

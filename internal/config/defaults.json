@@ -148,6 +148,9 @@
     "max_agents": 2048,
     "preview_runes": 80
   },
+  "mcp": {
+    "servers": {}
+  },
   "model": {
     "default": "",
     "effort": "medium"

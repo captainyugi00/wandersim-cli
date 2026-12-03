@@ -23,6 +23,42 @@ const (
 // defaults and validate, or nothing is written. The file is replaced
 // atomically.
 func (f File) Patch(key string, value any) error {
+	val, err := json.Marshal(value)
+	if err != nil {
+		return fmt.Errorf("config: %s: %w", key, err)
+	}
+	return f.edit(key, func(root map[string]any) error {
+		return setPath(root, strings.Split(key, keySep), val, true)
+	})
+}
+
+// Unset removes key (for example "mcp.servers.fs") from the settings
+// file, so the layers below decide it again. A key the file does not set
+// is ErrNoSetting. Like Patch, it writes only a result that loads and
+// validates.
+func (f File) Unset(key string) error {
+	return f.edit(key, func(root map[string]any) error {
+		path := strings.Split(key, keySep)
+		node := root
+		for _, seg := range path[:len(path)-1] {
+			child, ok := node[seg].(map[string]any)
+			if !ok {
+				return ErrNoSetting
+			}
+			node = child
+		}
+		leaf := path[len(path)-1]
+		if _, ok := node[leaf]; !ok {
+			return ErrNoSetting
+		}
+		delete(node, leaf)
+		return nil
+	})
+}
+
+// edit applies change to the settings file's JSON object, then writes
+// the result if it loads over the defaults and validates.
+func (f File) edit(key string, change func(root map[string]any) error) error {
 	raw, err := f.Read()
 	if err != nil {
 		return fmt.Errorf("config: %s: %w", f.Path, err)
@@ -33,11 +69,7 @@ func (f File) Patch(key string, value any) error {
 			return fmt.Errorf("config: %s: %w", f.Path, err)
 		}
 	}
-	val, err := json.Marshal(value)
-	if err != nil {
-		return fmt.Errorf("config: %s: %w", key, err)
-	}
-	if err := setPath(root, strings.Split(key, keySep), val, true); err != nil {
+	if err := change(root); err != nil {
 		return fmt.Errorf("config: %s: %w", key, err)
 	}
 	out, err := json.MarshalIndent(root, "", "  ")
