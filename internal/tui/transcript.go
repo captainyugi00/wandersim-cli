@@ -15,16 +15,19 @@ type Entry interface {
 	Version() uint64
 }
 
+// cached keeps an entry's lines until its version, the width or the kit
+// (a theme change) moves on.
 type cached struct {
 	entry   Entry
+	kit     *kit.Kit
 	width   int
 	version uint64
 	lines   []string
 }
 
 func (c *cached) render(k *kit.Kit, width int) []string {
-	if v := c.entry.Version(); c.lines == nil || c.width != width || c.version != v {
-		c.lines, c.width, c.version = c.entry.Lines(k, width), width, v
+	if v := c.entry.Version(); c.lines == nil || c.kit != k || c.width != width || c.version != v {
+		c.lines, c.kit, c.width, c.version = c.entry.Lines(k, width), k, width, v
 	}
 	return c.lines
 }

@@ -64,7 +64,8 @@ func testDirs(t *testing.T) dirs {
 	if err := os.WriteFile(filepath.Join(ws, "README.md"), []byte("# fixture project\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	return dirs{State: t.TempDir(), Workspace: ws}
+	state := t.TempDir()
+	return dirs{State: state, Workspace: ws, Settings: filepath.Join(state, settingsFile)}
 }
 
 // TestShellRunsTools sends a coding prompt: the mock calls read_file,

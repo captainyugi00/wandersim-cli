@@ -35,6 +35,13 @@ type View interface {
 	Type(text string)
 }
 
+// Previewer is a view that shows the effect of the option under the
+// cursor before it is chosen. The shell applies Preview after every
+// move; cancelling the view returns the outcome that undoes it.
+type Previewer interface {
+	Preview() Outcome
+}
+
 // Clicker is a view that reacts to a click on one of its lines.
 type Clicker interface {
 	Click(ctx context.Context, line int) (out Outcome, done bool)

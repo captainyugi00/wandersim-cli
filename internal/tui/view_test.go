@@ -9,6 +9,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
+	"github.com/captainyugi00/wandersim-cli/internal/testutil/kittest"
 )
 
 // listView is a minimal view: three items, typed text recorded.
@@ -112,3 +113,13 @@ func TestViewCancelAndClick(t *testing.T) {
 }
 
 func clickAt(row int) tea.MouseClickMsg { return tea.MouseClickMsg(tea.Mouse{X: 4, Y: row}) }
+
+func TestRestyleRepaints(t *testing.T) {
+	m := testModel(t, fullTurn())
+	before := m.render()
+	forest := kittest.New(t, "forest")
+	m.apply(commands.Batch{commands.Restyle{Kit: forest}, commands.Notice{Text: "theme · forest"}})
+	if m.opts.Kit != forest || m.render() == before || !strings.Contains(screen(m), "theme · forest") {
+		t.Fatal("a restyle repaints everything, the transcript included")
+	}
+}

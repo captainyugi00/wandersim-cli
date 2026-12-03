@@ -3,14 +3,10 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
-	"github.com/captainyugi00/wandersim-cli/internal/brand/glyph"
-	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
-	"github.com/captainyugi00/wandersim-cli/internal/brand/theme"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -36,6 +32,8 @@ type shell struct {
 type dirs struct {
 	State     string
 	Workspace string
+	// Settings is the user's settings file, which commands update.
+	Settings string
 }
 
 // newShell builds the shell model on a fresh stack and session.
@@ -65,7 +63,11 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	cleanup = append(cleanup, sess.Close)
-	k, err := newKit(cfg)
+	th, err := newThemes(cfg, config.File{Path: d.Settings})
+	if err != nil {
+		return nil, err
+	}
+	k, err := th.Kit(cfg.UI.Theme)
 	if err != nil {
 		return nil, err
 	}
@@ -101,7 +103,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 			Context: ctl.ContextUsed(),
 		}
 	}
-	cmds, err := newCommands(cfg, ctl)
+	cmds, err := newCommands(cfg, ctl, th)
 	if err != nil {
 		return nil, err
 	}
@@ -133,7 +135,7 @@ func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(
 
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
-func newCommands(cfg config.Config, ctl *control.Controller) (*commands.Set, error) {
+func newCommands(cfg config.Config, ctl *control.Controller, th *themes) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -143,29 +145,9 @@ func newCommands(cfg config.Config, ctl *control.Controller) (*commands.Set, err
 		commands.Help(func() []commands.Spec { return set.Specs() }),
 		commands.Model(ctl, commands.Picker{Rows: cfg.UI.PickerRows, BarWidth: cfg.UI.PriceBarWidth}),
 		commands.Effort(ctl),
+		commands.Color(th),
 	)
 	return set, err
-}
-
-// newKit builds the brand kit for the configured theme.
-func newKit(cfg config.Config) (*kit.Kit, error) {
-	themes, err := theme.Load(assets.FS(), theme.Dir, theme.Name(cfg.UI.Theme))
-	if err != nil {
-		return nil, err
-	}
-	reg, err := theme.NewRegistry(themes)
-	if err != nil {
-		return nil, err
-	}
-	th, ok := reg.Get(theme.Name(cfg.UI.Theme))
-	if !ok {
-		return nil, fmt.Errorf("app: unknown theme %q (have %v)", cfg.UI.Theme, reg.Keys())
-	}
-	sets, err := glyph.Load(assets.FS())
-	if err != nil {
-		return nil, err
-	}
-	return kit.New(th, sets.Pick(true)), nil
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.

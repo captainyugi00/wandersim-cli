@@ -169,6 +169,14 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 		return tea.Quit
 	case commands.Open:
 		m.panel = o.View
+	case commands.Restyle:
+		m.opts.Kit = o.Kit
+	case commands.Batch:
+		cmds := make([]tea.Cmd, 0, len(o))
+		for _, each := range o {
+			cmds = append(cmds, m.apply(each))
+		}
+		return tea.Batch(cmds...)
 	case commands.None:
 	}
 	m.refreshInfo()

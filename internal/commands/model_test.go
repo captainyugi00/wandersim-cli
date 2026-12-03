@@ -63,7 +63,7 @@ func modelSet(t *testing.T, h *host, rows int) *Set {
 		t.Fatal(err)
 	}
 	var s *Set
-	s, err = NewSet(cat, Help(func() []Spec { return s.Specs() }), Model(h, Picker{Rows: rows, BarWidth: 6}), Effort(h))
+	s, err = NewSet(subset(cat, HelpName, ModelName, EffortName), Help(func() []Spec { return s.Specs() }), Model(h, Picker{Rows: rows, BarWidth: 6}), Effort(h))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -188,4 +188,14 @@ func TestCatalogueMessages(t *testing.T) {
 			}
 		}
 	}
+}
+
+// subset picks the named entries, so a test set can pair only the
+// commands it registers.
+func subset(cat Catalogue, names ...Name) Catalogue {
+	out := Catalogue{}
+	for _, n := range names {
+		out[n] = cat[n]
+	}
+	return out
 }

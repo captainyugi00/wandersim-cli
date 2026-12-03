@@ -75,8 +75,8 @@ func start(ctx context.Context, stdio IO) error {
 	if err != nil {
 		return err
 	}
-	stateDir := config.Defaults().State.ResolveDir(home)
-	cfg, err := config.Load(config.File{Path: filepath.Join(stateDir, settingsFile)}, config.Env{})
+	settings := filepath.Join(config.Defaults().State.ResolveDir(home), settingsFile)
+	cfg, err := config.Load(config.File{Path: settings}, config.Env{})
 	if err != nil {
 		return err
 	}
@@ -84,5 +84,5 @@ func start(ctx context.Context, stdio IO) error {
 	if err != nil {
 		return err
 	}
-	return runShell(ctx, cfg, dirs{State: cfg.State.ResolveDir(home), Workspace: workspace}, stdio)
+	return runShell(ctx, cfg, dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings}, stdio)
 }
