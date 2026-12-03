@@ -1,0 +1,4 @@
+{"at":"1970-01-01T01:16:41+01:00","path":"a.go","existed":true,"prev":"djE="}
+{"at":"1970-01-01T01:16:42+01:00","path":"a.go","existed":true,"prev":"djI="}
+{"at":"1970-01-01T01:16:43+01:00","path":"b.go","existed":false}
+{"at":"1970-01-01T01:16:44+01:00","path":"a.go","existed":true,"prev":"djM="}

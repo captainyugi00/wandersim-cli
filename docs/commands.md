@@ -88,6 +88,8 @@ cuts a transcript at the last one:
 - **clear**: the model sees nothing from before the boundary.
 - **compact**: the boundary carries a summary, which stands in for
   everything before it.
+- **rewind**: the boundary names a prompt; the context returns to what
+  it was just before that prompt, as if nothing after it had happened.
 
 `/compact [focus]` asks the model for the summary, using the prompt in
 `internal/assets/data/prompts.json` plus the optional focus. An empty
@@ -168,3 +170,22 @@ an "always" answer given in this session. `/permissions <rule> <tool>`
 sets a rule directly (`allow`, `deny` or `default`). Rules apply at once
 to every session and are saved to the settings file. A rule that cannot
 be saved is rolled back.
+
+## Rewind
+
+`/rewind` lists the prompts in the current context, newest first, each
+with how many files have changed since. Picking one returns to just
+before it:
+
+1. Files the session changed since then are restored from checkpoints.
+   An edited file gets its old content back, and a file the agent
+   created is removed.
+2. A rewind boundary is appended, so the model no longer sees that
+   prompt or anything after it. The screen replays the context as it
+   now is.
+
+If the files cannot be restored, the conversation is left as it was.
+Checkpoints come from `mw/fsbroker`: before every write or removal, the
+broker saves the file's previous content to `mw/checkpoint`, one log per
+session under `<state>/checkpoints/`. A rewind's own restores are
+checkpointed too, so a later rewind can go back past them.

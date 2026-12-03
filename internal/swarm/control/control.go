@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
@@ -54,7 +55,13 @@ type Options struct {
 	BtwPrompt string
 	// Open reopens stored sessions, for Resume.
 	Open Opener
+	// Restore puts back every file the session changed at or after a
+	// time, for Rewind, and returns their paths.
+	Restore func(ctx context.Context, since time.Time) ([]string, error)
 }
+
+// ErrNoTurn is returned when a rewind names no prompt in the context.
+var ErrNoTurn = errors.New("no such prompt in the current context")
 
 // Slots is the slice of the governor a turn needs.
 type Slots interface {
@@ -71,6 +78,8 @@ type Sender interface {
 	Send(ctx context.Context, s chat.Settings, text string) iter.Seq2[domain.Chunk, error]
 	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string) error
 	Aside(ctx context.Context, s chat.Settings, instruction string) iter.Seq2[domain.Chunk, error]
+	Transcript(ctx context.Context) ([]domain.Message, error)
+	Rewind(ctx context.Context, s chat.Settings, to domain.MessageID) error
 	Footprint(ctx context.Context, s chat.Settings) (domain.Footprint, error)
 }
 
@@ -347,4 +356,52 @@ func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield
 	c.lastInput = after.Total()
 	c.mu.Unlock()
 	yield(domain.Compacted{Before: before.Total(), After: after.Total(), Auto: auto}, nil)
+}
+
+// Turns returns the prompts in the current context, oldest first: the
+// points Rewind can return to.
+func (c *Controller) Turns(ctx context.Context) ([]domain.Message, error) {
+	msgs, err := c.bound().Conv.Transcript(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return slices.DeleteFunc(domain.Context(msgs), func(m domain.Message) bool { return m.Role != domain.RoleUser }), nil
+}
+
+// Rewind returns to just before the prompt to: files the session changed
+// since then are restored, then the conversation drops that prompt and
+// everything after it. It returns the context as it now is and the
+// restored files.
+func (c *Controller) Rewind(ctx context.Context, to domain.MessageID) ([]domain.Message, []string, error) {
+	if c.busy.Load() > 0 {
+		return nil, nil, ErrBusy
+	}
+	turns, err := c.Turns(ctx)
+	if err != nil {
+		return nil, nil, err
+	}
+	i := slices.IndexFunc(turns, func(m domain.Message) bool { return m.ID == to })
+	if i < 0 {
+		return nil, nil, fmt.Errorf("%w: %s", ErrNoTurn, to)
+	}
+	var files []string
+	if c.opts.Restore != nil {
+		if files, err = c.opts.Restore(ctx, turns[i].At); err != nil {
+			return nil, nil, err
+		}
+	}
+	s, conv := c.Settings(), c.bound().Conv
+	if err := conv.Rewind(ctx, s, to); err != nil {
+		return nil, files, err
+	}
+	msgs, err := conv.Transcript(ctx)
+	if err != nil {
+		return nil, files, err
+	}
+	if f, err := conv.Footprint(ctx, s); err == nil {
+		c.mu.Lock()
+		c.lastInput = f.Total()
+		c.mu.Unlock()
+	}
+	return domain.Context(msgs), files, nil
 }

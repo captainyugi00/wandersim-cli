@@ -1,8 +1,5 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-
-> fix the bug
-
 ▸ thinking · 2 words · click or ctrl+t
 ✓ read_file README.md
 Fixed the retry.
@@ -11,6 +8,9 @@ context compacted here; the summary stands in for what came
 before
 
 > now the docs
+
+rewound here; the model no longer sees the turns since the
+prompt it returned to
 
 Docs updated.
 ----------------------------------------------------------------

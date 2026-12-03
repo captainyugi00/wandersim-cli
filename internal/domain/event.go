@@ -87,6 +87,15 @@ type FileWritten struct {
 
 func (FileWritten) isEvent() {}
 
+// FileRemoved reports a file removed through the file broker, as when a
+// rewind takes back a file an agent created.
+type FileRemoved struct {
+	Meta
+	Path string
+}
+
+func (FileRemoved) isEvent() {}
+
 // PermissionDecided records a permission decision on a tool call: by a
 // configured rule, a grant from earlier in the session, or the user.
 type PermissionDecided struct {

@@ -178,15 +178,9 @@ func (b *Broker) Write(ctx context.Context, agent domain.AgentID, rel string, da
 	}
 	defer release()
 
-	prev, readErr := b.root.ReadFile(path)
-	existed := readErr == nil
-	if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
-		return fmt.Errorf("fsbroker: %w", readErr)
-	}
-	if b.opts.Checkpoint != nil {
-		if err := b.opts.Checkpoint.Save(ctx, path, prev, existed); err != nil {
-			return fmt.Errorf("fsbroker: checkpoint: %w", err)
-		}
+	existed, err := b.checkpoint(ctx, path)
+	if err != nil {
+		return err
 	}
 	if err := b.commit(path, data); err != nil {
 		return err
@@ -199,6 +193,51 @@ func (b *Broker) Write(ctx context.Context, agent domain.AgentID, rel string, da
 		})
 	}
 	return nil
+}
+
+// Remove deletes rel on behalf of agent, checkpointing its content first
+// so a rewind can bring it back. Removing a missing file does nothing.
+func (b *Broker) Remove(ctx context.Context, agent domain.AgentID, rel string) error {
+	if b.closed.Load() {
+		return ErrClosed
+	}
+	path := clean(rel)
+	mu := b.lockFor(path)
+	mu.Lock()
+	defer mu.Unlock()
+	release, err := b.opts.Rationer.Acquire(ctx, governor.ClassFS, 1)
+	if err != nil {
+		return err
+	}
+	defer release()
+	existed, err := b.checkpoint(ctx, path)
+	if err != nil || !existed {
+		return err
+	}
+	if err := b.root.Remove(path); err != nil {
+		return fmt.Errorf("fsbroker: %w", err)
+	}
+	b.writes.Add(1)
+	if b.opts.Events != nil {
+		b.opts.Events.Publish(domain.FileRemoved{Meta: domain.Meta{At: b.opts.Clock.Now(), Agent: agent}, Path: filepath.ToSlash(path)})
+	}
+	return nil
+}
+
+// checkpoint saves path's current content, if a checkpointer is set,
+// and reports whether the file exists. The caller holds path's lock.
+func (b *Broker) checkpoint(ctx context.Context, path string) (bool, error) {
+	prev, readErr := b.root.ReadFile(path)
+	existed := readErr == nil
+	if readErr != nil && !errors.Is(readErr, fs.ErrNotExist) {
+		return false, fmt.Errorf("fsbroker: %w", readErr)
+	}
+	if b.opts.Checkpoint != nil {
+		if err := b.opts.Checkpoint.Save(ctx, path, prev, existed); err != nil {
+			return false, fmt.Errorf("fsbroker: checkpoint: %w", err)
+		}
+	}
+	return existed, nil
 }
 
 // commit writes data to a temp file beside path, syncs it and renames it

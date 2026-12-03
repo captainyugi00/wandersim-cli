@@ -174,9 +174,12 @@ const (
 	MarkClear
 	// MarkCompact replaces everything before it with its text, a summary.
 	MarkCompact
+	// MarkRewind returns the context to what it was just before the
+	// message it targets.
+	MarkRewind
 )
 
-var marks = enum.New[Mark]("mark", "none", "clear", "compact")
+var marks = enum.New[Mark]("mark", "none", "clear", "compact", "rewind")
 
 func (m Mark) String() string                { return marks.Name(m) }
 func (m Mark) MarshalText() ([]byte, error)  { return []byte(m.String()), nil }

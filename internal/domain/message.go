@@ -2,6 +2,7 @@ package domain
 
 import (
 	"encoding/json"
+	"slices"
 	"strings"
 	"time"
 )
@@ -44,22 +45,32 @@ type Message struct {
 	Usage      Usage       `json:"usage,omitzero"`
 	// Mark makes the message a context boundary.
 	Mark Mark `json:"mark,omitzero"`
+	// Target is the message a rewind boundary returns to.
+	Target MessageID `json:"target,omitempty"`
 }
 
-// Context returns the part of a transcript the model sees: everything
-// after the last boundary. A compact boundary stays, carrying its
-// summary; a clear boundary is dropped.
+// Context returns the part of a transcript the model sees, reading its
+// boundaries in order. A clear boundary drops everything before it and
+// itself. A compact boundary stays, its summary standing in for what came
+// before. A rewind boundary returns to the context just before its
+// target, as if nothing after the target had happened.
 func Context(msgs []Message) []Message {
-	for i := len(msgs) - 1; i >= 0; i-- {
-		switch msgs[i].Mark {
+	var cur []Message
+	for i, m := range msgs {
+		switch m.Mark {
 		case MarkClear:
-			return msgs[i+1:]
+			cur = nil
 		case MarkCompact:
-			return msgs[i:]
+			cur = []Message{m}
+		case MarkRewind:
+			if j := slices.IndexFunc(msgs[:i], func(x Message) bool { return x.ID == m.Target }); j >= 0 {
+				cur = slices.Clip(Context(msgs[:j]))
+			}
 		case MarkNone:
+			cur = append(cur, m)
 		}
 	}
-	return msgs
+	return cur
 }
 
 // Request is everything a provider needs for one model call. When the

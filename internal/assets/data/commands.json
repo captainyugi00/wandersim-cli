@@ -250,5 +250,16 @@
       "unknown": "no tool is called %s",
       "legend": "rules apply to every session and are saved to the settings file"
     }
+  },
+  "rewind": {
+    "description": "roll back the conversation and file edits to before a prompt",
+    "messages": {
+      "title": "rewind to before",
+      "hint": "type to filter · enter rewinds · esc closes",
+      "detail": "%s ago · %d files changed since",
+      "none": "nothing to rewind yet",
+      "done": "rewound to before “%s”",
+      "done_files": "rewound to before “%s” · restored %d files: %s"
+    }
   }
 }
