@@ -102,6 +102,9 @@ type Browser struct {
 	// ScrollStep is how far browser_scroll moves without an amount, in
 	// CSS pixels.
 	ScrollStep int `json:"scroll_step"`
+	// LiveView captures the page after every acting tool, for the live
+	// page view.
+	LiveView bool `json:"live_view"`
 }
 
 // PortRange is an inclusive range of TCP ports.
@@ -239,6 +242,28 @@ type UI struct {
 	DiffRows int `json:"diff_rows"`
 	// TabWidth is how many columns a tab expands to in the diff viewer.
 	TabWidth int `json:"tab_width"`
+	// Page is the live page view beside the transcript.
+	Page PageView `json:"page"`
+}
+
+// PageView configures the live page view: what the browser tools see,
+// beside the transcript.
+type PageView struct {
+	// Ratio is the share of the width the pane takes.
+	Ratio float64 `json:"ratio"`
+	// MinWidth is the narrowest terminal that shows the pane.
+	MinWidth int `json:"min_width"`
+	// History is how many frames step-through keeps; Pending is how many
+	// unread frames wait for the screen before the oldest drop.
+	History int `json:"history"`
+	Pending int `json:"pending"`
+	// LogRows is how many recent actions the pane lists.
+	LogRows int `json:"log_rows"`
+	// Shades is how many theme shades a screenshot is drawn in, and
+	// ShotWidth how many pixels across it is reduced to.
+	Shades    int        `json:"shades"`
+	ShotWidth int        `json:"shot_width"`
+	Colors    ColorDepth `json:"colors"`
 }
 
 // GridSize is a grid's columns and rows.

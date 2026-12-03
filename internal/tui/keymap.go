@@ -42,13 +42,16 @@ const (
 	ActToggleThinking
 	ActRetry
 	ActComplete
+	ActTogglePage
+	ActPagePrev
+	ActPageNext
 )
 
 var actions = enum.New[Action]("action",
 	"submit", "newline", "quit", "interrupt", "up", "down", "left", "right",
 	"word_left", "word_right", "home", "end", "backspace", "delete", "delete_word",
 	"clear", "scroll_up", "scroll_down", "page_up", "page_down", "top", "bottom",
-	"toggle_thinking", "retry", "complete")
+	"toggle_thinking", "retry", "complete", "toggle_page", "page_prev", "page_next")
 
 func (a Action) String() string                { return actions.Name(a) }
 func (a *Action) UnmarshalText(b []byte) error { return actions.Unmarshal(a, b) }

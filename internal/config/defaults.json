@@ -19,7 +19,17 @@
     "context_grid": {"cols": 20, "rows": 5},
     "history_size": 200,
     "diff_rows": 18,
-    "tab_width": 4
+    "tab_width": 4,
+    "page": {
+      "ratio": 0.45,
+      "min_width": 100,
+      "history": 50,
+      "pending": 8,
+      "log_rows": 4,
+      "shades": 12,
+      "shot_width": 240,
+      "colors": "truecolor"
+    }
   },
   "runtime": {
     "workers": 32,
@@ -107,7 +117,8 @@
     "read_max_text": 120,
     "read_max_depth": 12,
     "find_max_matches": 30,
-    "scroll_step": 600
+    "scroll_step": 600,
+    "live_view": true
   },
   "permissions": {
     "ask": ["write", "exec", "net"],

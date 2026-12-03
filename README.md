@@ -61,6 +61,8 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+r` | retry after a failed answer |
 | `pgup` / `pgdown`, wheel | scroll; `ctrl+end` follows new output again |
 | `up` / `down` | recall earlier prompts |
+| `ctrl+o` | show or hide the live page view while agents browse |
+| `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+c` | quit |
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in

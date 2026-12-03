@@ -2,6 +2,7 @@
   {"key": "ui.animations", "kind": "toggle", "label": "animations", "description": "spinners, the rising last line and the splash"},
   {"key": "ui.show_thinking", "kind": "toggle", "label": "show thinking", "description": "open the model's thinking by default; ctrl+t flips it in a session"},
   {"key": "ui.mouse", "kind": "toggle", "label": "mouse", "description": "clicks and wheel scrolling in the shell"},
+  {"key": "browser.live_view", "kind": "toggle", "label": "live page view", "description": "screenshot the page after each browser action, for the page pane"},
   {"key": "ui.fps", "kind": "value", "label": "frames per second", "description": "how often the screen redraws while something moves"},
   {"key": "model.default", "kind": "choice", "label": "default model", "description": "the model new sessions start with; /model changes the current one"},
   {"key": "model.effort", "kind": "choice", "label": "default effort", "description": "reasoning effort new sessions start with; /effort changes the current one"},

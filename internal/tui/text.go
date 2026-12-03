@@ -51,6 +51,11 @@ type Text struct {
 	HistoryRewound   string `json:"history_rewound"`
 	// Permission cards.
 	PermissionQuestion string `json:"permission_question"`
+	// The live page view: following the newest frame, stepping through
+	// (frame of frames), and a page without a title.
+	PageLive     string `json:"page_live"`
+	PageStep     string `json:"page_step"`
+	PageUntitled string `json:"page_untitled"`
 	// SiteQuestion asks whether a tool may act on a site; ConfirmQuestion
 	// confirms one sensitive action there.
 	SiteQuestion    string `json:"site_question"`

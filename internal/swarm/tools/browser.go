@@ -101,6 +101,14 @@ type BrowserOptions struct {
 	Scripts BrowserScripts
 	Safety  BrowserSafety
 	Config  config.Browser
+	// Pages, if set, receives every action for the live page view.
+	Pages Pages
+}
+
+// Pages receives browser actions; tui.PageFeed implements it. Publish
+// must not block.
+type Pages interface {
+	Publish(f domain.PageFrame)
 }
 
 // Browser returns the browsing tools. Each acts only on sites the user
@@ -140,6 +148,33 @@ const argAttr = "attr"
 
 // locationExpr reads a tab's address, to know which site it shows.
 const locationExpr = "location.href"
+
+// pageInfoExpr reads what the live page view shows of a tab.
+const pageInfoExpr = "({url: location.href, title: document.title})"
+
+// report tells the live page view about an action on a tab. With
+// capture and browser.live_view, it screenshots the page after it; shot
+// is one already taken. Failures only leave parts of the frame out.
+func (b *browsing) report(ctx context.Context, agent domain.AgentID, id domain.TabID, action string, shot []byte, capture bool) {
+	if b.o.Pages == nil {
+		return
+	}
+	f := domain.PageFrame{Agent: agent, Tab: id, Action: action, Shot: shot}
+	_ = b.held(ctx, func(ctx context.Context) error {
+		var info struct {
+			URL   string `json:"url"`
+			Title string `json:"title"`
+		}
+		if raw, err := b.o.Browser.Evaluate(ctx, id, pageInfoExpr); err == nil && json.Unmarshal(raw, &info) == nil {
+			f.URL, f.Title = info.URL, info.Title
+		}
+		if capture && f.Shot == nil && b.o.Config.LiveView {
+			f.Shot, _ = b.o.Browser.Screenshot(ctx, id)
+		}
+		return nil
+	})
+	b.o.Pages.Publish(f)
+}
 
 // run caps fn's text at browser.max_result.
 func (b *browsing) run(ctx context.Context, fn func(ctx context.Context) (string, error)) (string, error) {

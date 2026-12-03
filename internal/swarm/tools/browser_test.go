@@ -103,6 +103,9 @@ func (f *fakeBrowser) Evaluate(_ context.Context, id domain.TabID, expr string) 
 	if expr == locationExpr {
 		return json.Marshal(f.tabs[i].URL)
 	}
+	if expr == pageInfoExpr {
+		return json.Marshal(map[string]string{"url": f.tabs[i].URL, "title": f.tabs[i].Title})
+	}
 	for src, out := range f.pages {
 		if strings.HasPrefix(expr, "("+src+")(") {
 			f.actions = append(f.actions, "script "+strings.TrimPrefix(expr, "("+src+")"))
@@ -213,6 +216,12 @@ type browserTools struct {
 
 func browserSet(t *testing.T) (*fakeBrowser, *countSlots, browserTools) {
 	t.Helper()
+	return browserSetWith(t, nil)
+}
+
+// browserSetWith is browserSet with options changed by set.
+func browserSetWith(t *testing.T, set func(*BrowserOptions)) (*fakeBrowser, *countSlots, browserTools) {
+	t.Helper()
 	scripts, err := LoadBrowserScripts(assets.FS())
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +234,11 @@ func browserSet(t *testing.T) (*fakeBrowser, *countSlots, browserTools) {
 	slots := &countSlots{}
 	cfg := config.Defaults().Browser
 	bt := browserTools{byName: map[domain.ToolName]Tool{}, consent: &fakeConsent{deny: map[string]bool{}}}
-	for _, tl := range Browser(BrowserOptions{Browser: fb, Slots: slots, Scripts: scripts, Safety: safety, Config: cfg}) {
+	o := BrowserOptions{Browser: fb, Slots: slots, Scripts: scripts, Safety: safety, Config: cfg}
+	if set != nil {
+		set(&o)
+	}
+	for _, tl := range Browser(o) {
 		bt.byName[tl.Name()] = tl
 	}
 	return fb, slots, bt

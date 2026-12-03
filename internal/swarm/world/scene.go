@@ -232,7 +232,7 @@ func (s *Scene) Lines(k *kit.Kit, width, height int) []string {
 	}
 	s.canvas.Resize(width, rows*pixel.PixelsPerCell)
 	if s.enc == nil || c.k != k {
-		s.enc = pixel.NewEncoder(profile(s.opts.Config.Colors), k.Glyphs().HalfBlock)
+		s.enc = pixel.NewEncoder(pixel.ProfileFor(s.opts.Config.Colors), k.Glyphs().HalfBlock)
 	}
 	s.world.Draw(s.canvas, k)
 	lines := make([]string, 0, rows+s.chromeRows())
@@ -241,16 +241,4 @@ func (s *Scene) Lines(k *kit.Kit, width, height int) []string {
 	lines = append(lines, s.world.Dialogue(k, width, s.opts.Config.DialogueRows)...)
 	c.version, c.k, c.width, c.height, c.lines = s.version, k, width, height, lines
 	return lines
-}
-
-// profile maps the configured color depth to the encoder's.
-func profile(d config.ColorDepth) pixel.Profile {
-	switch d {
-	case config.Color256:
-		return pixel.ANSI256
-	case config.ColorTrue:
-		return pixel.TrueColor
-	default:
-		return pixel.TrueColor
-	}
 }
