@@ -35,6 +35,7 @@ type Store interface {
 type Sender interface {
 	Send(ctx context.Context, s chat.Settings, text string) iter.Seq2[domain.Chunk, error]
 	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string) error
+	Footprint(ctx context.Context, s chat.Settings) (domain.Footprint, error)
 }
 
 // Controller holds one session's settings.
@@ -126,6 +127,11 @@ func (c *Controller) Clear(ctx context.Context) error {
 	c.lastInput = 0
 	c.mu.Unlock()
 	return nil
+}
+
+// Footprint estimates the context the next turn would start with.
+func (c *Controller) Footprint(ctx context.Context) (domain.Footprint, error) {
+	return c.conv.Footprint(ctx, c.Settings())
 }
 
 // ContextUsed is the fraction of the model's context window the last

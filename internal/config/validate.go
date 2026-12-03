@@ -85,6 +85,8 @@ func (c Config) Validate() error {
 	v.positive("ui.panel_width", c.UI.PanelWidth)
 	v.positive("ui.meter_bar_width", c.UI.MeterBarWidth)
 	v.positiveDur("ui.meter_refresh", c.UI.MeterRefresh)
+	v.positive("ui.context_grid.cols", c.UI.ContextGrid.Cols)
+	v.positive("ui.context_grid.rows", c.UI.ContextGrid.Rows)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)

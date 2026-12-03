@@ -184,16 +184,7 @@ func (p *Provider) pick(msgs []domain.Message) Scene {
 	return p.fallback
 }
 
-func inputTokens(req domain.Request) int64 {
-	n := domain.EstimateTokens(req.System)
-	for _, m := range req.Messages {
-		n += domain.EstimateTokens(m.Text)
-		if m.ToolResult != nil {
-			n += domain.EstimateTokens(m.ToolResult.Content)
-		}
-	}
-	return n
-}
+func inputTokens(req domain.Request) int64 { return req.Footprint().Total() }
 
 // player paces tokens and stops on cancellation.
 type player struct {

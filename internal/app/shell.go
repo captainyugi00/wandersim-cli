@@ -150,6 +150,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Color(th),
 		commands.Rename(ctl),
 		commands.Clear(ctl),
+		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
 		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, commands.Panel{
 			Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std(),
 		}),

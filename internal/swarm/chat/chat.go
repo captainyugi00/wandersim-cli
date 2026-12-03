@@ -59,6 +59,24 @@ func (c *Conversation) Mark(ctx context.Context, s Settings, mark domain.Mark, s
 	return c.Session.Append(ctx, c.Agent, s.Model, m)
 }
 
+// request builds a model call for msgs under settings s.
+func (c *Conversation) request(s Settings, msgs []domain.Message) domain.Request {
+	req := domain.Request{Model: s.Model.ID, System: s.System, Messages: msgs, Effort: s.Effort}
+	if c.Tools != nil {
+		req.Tools = c.Tools.Specs()
+	}
+	return req
+}
+
+// Footprint estimates the context the next turn would start with.
+func (c *Conversation) Footprint(ctx context.Context, s Settings) (domain.Footprint, error) {
+	_, history, err := c.Session.Transcript(ctx)
+	if err != nil {
+		return domain.Footprint{}, err
+	}
+	return c.request(s, domain.Context(history)).Footprint(), nil
+}
+
 // Send runs a turn for the user's text under settings s.
 func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
@@ -96,10 +114,7 @@ func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.S
 // step streams one model call, forwarding every chunk, and persists the
 // reply, partial if the call failed. ok is false once the turn is over.
 func (c *Conversation) step(ctx context.Context, s Settings, msgs []domain.Message, yield func(domain.Chunk, error) bool) (domain.Message, domain.StopReason, bool) {
-	req := domain.Request{Model: s.Model.ID, System: s.System, Messages: msgs, Effort: s.Effort}
-	if c.Tools != nil {
-		req.Tools = c.Tools.Specs()
-	}
+	req := c.request(s, msgs)
 	var acc domain.Accumulator
 	var failure error
 	stopped := false

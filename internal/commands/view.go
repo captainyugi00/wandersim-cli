@@ -103,3 +103,23 @@ func (l *list) window() (int, int) {
 
 // splitLines splits rendered text into lines.
 func splitLines(s string) []string { return strings.Split(s, "\n") }
+
+// readOnly is the input handling of panels that only show something:
+// typing does nothing, and esc or enter closes them.
+type readOnly struct{}
+
+func (readOnly) Type(string) {}
+
+func (readOnly) Nav(_ context.Context, n Nav) (Outcome, bool) {
+	if n == NavCancel || n == NavSelect {
+		return None{}, true
+	}
+	return nil, false
+}
+
+// panelHead is a panel's title line: section glyph, the spec's "title"
+// and "hint" messages.
+func panelHead(k *kit.Kit, spec Spec, width int) string {
+	return k.Truncate(k.Paint(kit.TonePrimary, k.Glyphs().Section)+" "+k.Paint(kit.ToneStrong, spec.Msg("title"))+" "+
+		k.Paint(kit.ToneMuted, "("+spec.Msg("hint")+")"), width)
+}

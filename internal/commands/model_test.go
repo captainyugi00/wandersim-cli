@@ -178,12 +178,13 @@ func TestCatalogueMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[Name][]string{
-		ModelName:  {"title", "hint", "set", "empty", "more", "price"},
-		EffortName: {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
-		ColorName:  {"title", "hint", "set"},
-		RenameName: {"set", "empty"},
-		ClearName:  {"done"},
-		UsageName:  {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
+		ModelName:   {"title", "hint", "set", "empty", "more", "price"},
+		EffortName:  {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
+		ColorName:   {"title", "hint", "set"},
+		RenameName:  {"set", "empty"},
+		ClearName:   {"done"},
+		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},
+		UsageName:   {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
 	}
 	for name, keys := range want {
 		for _, k := range keys {

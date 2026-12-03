@@ -37,6 +37,10 @@ type echo struct {
 	marks []domain.Mark
 }
 
+func (e *echo) Footprint(context.Context, chat.Settings) (domain.Footprint, error) {
+	return domain.Footprint{Messages: 1}, nil
+}
+
 func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, _ string) error {
 	e.marks = append(e.marks, m)
 	return nil
