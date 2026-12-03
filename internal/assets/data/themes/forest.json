@@ -1,0 +1,31 @@
+{
+  "name": "forest",
+  "label": "forest",
+  "source": "wandersim.lol :root",
+  "colors": {
+    "background": "#0e1b16",
+    "foreground": "#e9efe9",
+    "card": "#152720",
+    "muted": "#1b3128",
+    "muted_foreground": "#8fa69a",
+    "accent": "#1f392e",
+    "primary": "#f0cf5e",
+    "primary_foreground": "#12261f",
+    "border": "#e9efe921",
+    "input": "#e9efe929",
+    "destructive": "#f07a6a",
+    "stream": "#5fa87a",
+    "stream_word": "#f0cf5e",
+    "stream_packet": "#8fd3a8",
+    "chart_1": "#f0cf5e",
+    "chart_2": "#8fd3a8",
+    "chart_3": "#5fa87a",
+    "chart_4": "#8fa69a",
+    "chart_5": "#f07a6a",
+    "success": "@chart_2",
+    "warning": "@primary",
+    "thinking": "@muted_foreground",
+    "selection": "@foreground",
+    "selection_foreground": "@background"
+  }
+}

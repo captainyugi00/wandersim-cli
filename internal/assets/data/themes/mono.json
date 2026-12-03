@@ -1,0 +1,27 @@
+{
+  "name": "mono",
+  "label": "mono",
+  "source": "wandersim.lol :root:has([data-bw]) (the live default)",
+  "extends": "forest",
+  "colors": {
+    "background": "#0a0a0a",
+    "foreground": "#f2f2f2",
+    "card": "#141414",
+    "muted": "#1a1a1a",
+    "muted_foreground": "#8f8f8f",
+    "accent": "#1f1f1f",
+    "primary": "#f2f2f2",
+    "primary_foreground": "#0a0a0a",
+    "border": "#f2f2f229",
+    "input": "#f2f2f22e",
+    "stream": "#9a9a9a",
+    "stream_word": "#f2f2f2",
+    "stream_packet": "#8f8f8f",
+    "chart_1": "#f2f2f2",
+    "chart_2": "#cfcfcf",
+    "chart_3": "#9a9a9a",
+    "chart_4": "#6f6f6f",
+    "chart_5": "#4a4a4a",
+    "success": "@foreground"
+  }
+}

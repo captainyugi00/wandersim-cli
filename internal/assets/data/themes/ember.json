@@ -1,0 +1,21 @@
+{
+  "name": "ember",
+  "label": "ember",
+  "source": "wandersim.lol :root:has([data-admin])",
+  "extends": "forest",
+  "colors": {
+    "background": "#0b0b0c",
+    "foreground": "#f5f5f6",
+    "card": "#0f0f11",
+    "muted_foreground": "#8e8e95",
+    "accent": "#ffffff0f",
+    "primary": "#ff8a3d",
+    "primary_foreground": "#0f0f11",
+    "border": "#ffffff14",
+    "input": "#ffffff1a",
+    "destructive": "#ff6369",
+    "stream": "#ff8a3d",
+    "stream_packet": "#3ecf8e",
+    "success": "@stream_packet"
+  }
+}
