@@ -66,6 +66,9 @@ func (c Config) Validate() error {
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
 	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
 	v.positive("swarm.max_steps", c.Swarm.MaxSteps)
+	for name, cmd := range c.Swarm.Verify {
+		v.nonEmpty("swarm.verify."+name, cmd)
+	}
 	v.positiveDur("mock.token_delay", c.Mock.TokenDelay)
 
 	if !c.Model.Effort.Valid() {

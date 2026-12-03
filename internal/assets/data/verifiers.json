@@ -1,0 +1,8 @@
+{
+  "explore": [],
+  "design": [],
+  "implement": [{"verifier": "diff-scope"}],
+  "test": [{"verifier": "diff-scope"}],
+  "verify": [{"verifier": "build"}, {"verifier": "lint"}, {"verifier": "test"}],
+  "document": [{"verifier": "diff-scope"}]
+}
