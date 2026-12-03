@@ -149,6 +149,11 @@ func (m *Model) runCommand(line string) tea.Cmd {
 		m.transcript.Append(&NoticeEntry{Text: m.commandError(err), Tone: kit.ToneDanger})
 		return nil
 	}
+	return m.apply(out)
+}
+
+// apply carries out a command's outcome.
+func (m *Model) apply(out commands.Outcome) tea.Cmd {
 	switch o := out.(type) {
 	case commands.Notice:
 		m.transcript.Append(&NoticeEntry{Text: o.Text, Tone: o.Tone})
@@ -162,8 +167,11 @@ func (m *Model) runCommand(line string) tea.Cmd {
 		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Busy, Tone: kit.ToneMuted})
 	case commands.Quit:
 		return tea.Quit
+	case commands.Open:
+		m.panel = o.View
 	case commands.None:
 	}
+	m.refreshInfo()
 	return nil
 }
 

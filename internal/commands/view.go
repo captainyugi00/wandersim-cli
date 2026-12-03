@@ -1,0 +1,87 @@
+package commands
+
+import (
+	"context"
+
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/enum"
+)
+
+// Nav is a navigation input to a view. The shell maps its keys to these,
+// so views stay independent of the keymap.
+type Nav uint8
+
+// Navigation inputs.
+const (
+	NavUp Nav = iota
+	NavDown
+	NavSelect
+	NavCancel
+	NavErase
+)
+
+var navs = enum.New[Nav]("nav", "up", "down", "select", "cancel", "erase")
+
+func (n Nav) String() string { return navs.Name(n) }
+
+// View is an interactive panel a command opens, such as a picker. It
+// renders itself with the brand kit and reacts to navigation and typed
+// text. When Nav reports done, the shell closes the view and applies
+// the outcome.
+type View interface {
+	Lines(k *kit.Kit, width int) []string
+	Nav(ctx context.Context, n Nav) (out Outcome, done bool)
+	Type(text string)
+}
+
+// Clicker is a view that reacts to a click on one of its lines.
+type Clicker interface {
+	Click(ctx context.Context, line int) (out Outcome, done bool)
+}
+
+// list is the cursor and filter shared by list views.
+type list struct {
+	filter string
+	sel    int
+	n      int
+	// rows caps how many items show; the window follows the cursor.
+	rows int
+}
+
+func (l *list) move(n Nav) {
+	if l.n == 0 {
+		return
+	}
+	switch n {
+	case NavUp:
+		l.sel = (l.sel + l.n - 1) % l.n
+	case NavDown:
+		l.sel = (l.sel + 1) % l.n
+	case NavSelect, NavCancel, NavErase:
+	}
+}
+
+// typed extends the filter; the cursor returns to the top.
+func (l *list) typed(text string) {
+	if text != "" {
+		l.filter += text
+		l.sel = 0
+	}
+}
+
+// erase drops the filter's last character.
+func (l *list) erase() {
+	if r := []rune(l.filter); len(r) > 0 {
+		l.filter = string(r[:len(r)-1])
+		l.sel = 0
+	}
+}
+
+// window returns the first and last+1 item indexes to show.
+func (l *list) window() (int, int) {
+	if l.rows <= 0 || l.n <= l.rows {
+		return 0, l.n
+	}
+	first := min(max(0, l.sel-l.rows/2), l.n-l.rows)
+	return first, first + l.rows
+}

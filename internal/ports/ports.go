@@ -49,13 +49,16 @@ type Transport interface {
 
 // SessionMeta describes a stored session.
 type SessionMeta struct {
-	ID       domain.SessionID `json:"id"`
-	Name     string           `json:"name"`
-	Model    domain.ModelID   `json:"model"`
-	Created  time.Time        `json:"created"`
-	Updated  time.Time        `json:"updated"`
-	Messages int              `json:"messages"`
-	Preview  string           `json:"preview"`
+	ID    domain.SessionID `json:"id"`
+	Name  string           `json:"name"`
+	Model domain.ModelID   `json:"model"`
+	// Effort is the session's reasoning effort; nil means the configured
+	// default.
+	Effort   *domain.Effort `json:"effort,omitempty"`
+	Created  time.Time      `json:"created"`
+	Updated  time.Time      `json:"updated"`
+	Messages int            `json:"messages"`
+	Preview  string         `json:"preview"`
 }
 
 // SessionStore persists transcripts. Sessions are append-only logs; the
@@ -65,7 +68,29 @@ type SessionStore interface {
 	Append(ctx context.Context, id domain.SessionID, msgs ...domain.Message) error
 	Load(ctx context.Context, id domain.SessionID) (SessionMeta, []domain.Message, error)
 	List(ctx context.Context) ([]SessionMeta, error)
-	Rename(ctx context.Context, id domain.SessionID, name string) error
+	Update(ctx context.Context, id domain.SessionID, patch MetaPatch) error
+}
+
+// MetaPatch changes a session's settings; nil fields stay as they are.
+type MetaPatch struct {
+	Name   *string
+	Model  *domain.ModelID
+	Effort *domain.Effort
+}
+
+// Apply returns meta with the patch applied.
+func (p MetaPatch) Apply(meta SessionMeta) SessionMeta {
+	if p.Name != nil {
+		meta.Name = *p.Name
+	}
+	if p.Model != nil {
+		meta.Model = *p.Model
+	}
+	if p.Effort != nil {
+		e := *p.Effort
+		meta.Effort = &e
+	}
+	return meta
 }
 
 // Clock tells the time. Tests use a fixed or stepped clock.

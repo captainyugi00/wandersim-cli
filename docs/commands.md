@@ -53,3 +53,17 @@ text argument: `/rename my new name`.
 without a command. Validation runs before `Run`. Errors such as a
 missing argument, a bad choice or an unknown command show the usage
 line.
+
+## Views
+
+A command can return `Open{View}` to show an interactive panel above
+the prompt, such as `/model`'s picker. While a view is open it gets
+every key except quit. The shell maps keys to `Nav` (up, down, select,
+cancel, erase), and typed text goes to `Type`, which list views use as a
+fuzzy filter. A view that also implements `Clicker` takes mouse clicks.
+When `Nav` reports done, the view closes and its outcome applies. The
+cursor and filter that lists share live in `commands.list`, and the
+selection bar is `kit.Row`.
+
+A command's own copy (titles, hints, confirmations) lives in its
+`messages` in `commands.json` and is read with `Spec.Msg`.

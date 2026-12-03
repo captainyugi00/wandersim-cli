@@ -81,7 +81,8 @@ func TestListAndRename(t *testing.T) {
 		_ = s.Create(ctx, ports.SessionMeta{ID: id})
 		_ = s.Append(ctx, id, user("x"))
 	}
-	if err := s.Rename(ctx, "a", "refactor"); err != nil {
+	name, model, effort := "refactor", domain.ModelID("m2"), domain.EffortHigh
+	if err := s.Update(ctx, "a", ports.MetaPatch{Name: &name, Model: &model, Effort: &effort}); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.Mkdir(filepath.Join(dir, "junk"), 0o700) // no meta: skipped
@@ -89,7 +90,8 @@ func TestListAndRename(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(list) != 2 || list[0].ID != "a" || list[0].Name != "refactor" {
+	if len(list) != 2 || list[0].ID != "a" || list[0].Name != "refactor" || list[0].Model != "m2" ||
+		list[0].Effort == nil || *list[0].Effort != domain.EffortHigh || list[1].Effort != nil {
 		t.Fatalf("list = %+v", list)
 	}
 }
