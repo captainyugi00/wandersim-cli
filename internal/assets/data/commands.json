@@ -2,13 +2,21 @@
   "help": {
     "description": "list commands, or describe one",
     "args": [
-      {"name": "command", "kind": "text", "description": "the command to describe"}
+      {
+        "name": "command",
+        "kind": "text",
+        "description": "the command to describe"
+      }
     ]
   },
   "model": {
     "description": "pick the model",
     "args": [
-      {"name": "id", "kind": "text", "description": "model id; leave out to pick from the catalogue"}
+      {
+        "name": "id",
+        "kind": "text",
+        "description": "model id; leave out to pick from the catalogue"
+      }
     ],
     "messages": {
       "title": "pick a model",
@@ -17,6 +25,31 @@
       "empty": "no model matches %q",
       "more": "%d more · type to filter",
       "price": "%s/M out"
+    }
+  },
+  "effort": {
+    "description": "set reasoning effort",
+    "args": [
+      {
+        "name": "level",
+        "kind": "choice",
+        "choices": [
+          "low",
+          "medium",
+          "high",
+          "max"
+        ],
+        "description": "how hard the model thinks before answering"
+      }
+    ],
+    "messages": {
+      "title": "reasoning effort",
+      "hint": "↑↓ · enter · esc",
+      "set": "effort · %s",
+      "detail_low": "answer straight away",
+      "detail_medium": "think briefly first",
+      "detail_high": "think it through",
+      "detail_max": "think as long as it takes"
     }
   }
 }

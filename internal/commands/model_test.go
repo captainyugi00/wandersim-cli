@@ -19,6 +19,14 @@ import (
 type host struct {
 	models  []domain.Model
 	current domain.ModelID
+	effort  domain.Effort
+}
+
+func (h *host) Effort() domain.Effort { return h.effort }
+
+func (h *host) SetEffort(_ context.Context, e domain.Effort) error {
+	h.effort = e
+	return nil
 }
 
 func (h *host) Models() []domain.Model { return h.models }
@@ -55,7 +63,7 @@ func modelSet(t *testing.T, h *host, rows int) *Set {
 		t.Fatal(err)
 	}
 	var s *Set
-	s, err = NewSet(cat, Help(func() []Spec { return s.Specs() }), Model(h, Picker{Rows: rows, BarWidth: 6}))
+	s, err = NewSet(cat, Help(func() []Spec { return s.Specs() }), Model(h, Picker{Rows: rows, BarWidth: 6}), Effort(h))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +178,8 @@ func TestCatalogueMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[Name][]string{
-		ModelName: {"title", "hint", "set", "empty", "more", "price"},
+		ModelName:  {"title", "hint", "set", "empty", "more", "price"},
+		EffortName: {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
 	}
 	for name, keys := range want {
 		for _, k := range keys {
