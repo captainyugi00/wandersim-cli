@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -131,5 +132,29 @@ func TestResetEmptiesTheScreen(t *testing.T) {
 	s := screen(m)
 	if strings.Contains(s, "> go") || !strings.Contains(s, "fresh context") || !strings.Contains(s, m.opts.Text.Welcome) {
 		t.Fatalf("reset shows the welcome and the notice only:\n%s", s)
+	}
+}
+
+// tickView counts ticks.
+type tickView struct {
+	listView
+	ticks int
+}
+
+func (v *tickView) Tick(time.Time) { v.ticks++ }
+
+func TestLiveViewsKeepTicking(t *testing.T) {
+	m := testModel(t, fullTurn())
+	m.opts.UI.Animations = true
+	v := &tickView{}
+	if cmd := m.apply(commands.Open{View: v}); cmd == nil {
+		t.Fatal("opening a live view starts the ticks")
+	}
+	if cmd := m.onAnim(animTick{gen: m.animGen}); cmd == nil || v.ticks != 1 {
+		t.Fatalf("ticks continue while it is open: %d", v.ticks)
+	}
+	m.panel = nil
+	if cmd := m.onAnim(animTick{gen: m.animGen}); cmd != nil {
+		t.Fatal("and stop once it closes")
 	}
 }

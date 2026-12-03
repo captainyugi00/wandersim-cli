@@ -169,6 +169,9 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 		return tea.Quit
 	case commands.Open:
 		m.panel = o.View
+		if _, live := o.View.(commands.Ticker); live {
+			return m.startTicks()
+		}
 	case commands.Restyle:
 		m.opts.Kit = o.Kit
 	case commands.Reset:

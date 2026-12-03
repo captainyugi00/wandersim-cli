@@ -1,0 +1,12 @@
+// usage (live · esc closes)
+input tokens 2.0k cached                           12.3k
+output tokens                                        678
+thinking tokens                                       90
+--------------------------------------------------------
+total                                              13.1k
+cost                                            $0.00421
+--------------------------------------------------------
+heap                                     ░░░░░░░░ 3.0MiB
+go memory of 256.0MiB                   ░░░░░░░░ 12.0MiB
+goroutines                                            41
+open handles                                           3

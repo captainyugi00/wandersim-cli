@@ -462,10 +462,10 @@ func (m *Model) status() string {
 	t := m.opts.Text
 	center := k.Join(kit.ToneMuted,
 		fmt.Sprintf(t.StatusEffort, m.info.Effort),
-		fmt.Sprintf(t.StatusTokens, shortCount(m.info.Usage.Total())),
+		fmt.Sprintf(t.StatusTokens, kit.Count(m.info.Usage.Total())),
 		m.info.Cost.String(),
 	)
-	right := fmt.Sprintf(t.StatusContext, int(m.info.Context*percent))
+	right := fmt.Sprintf(t.StatusContext, int(m.info.Context*kit.Percent))
 	return fitBar(t.Brand, center, right, m.width, k.StatusBar)
 }
 

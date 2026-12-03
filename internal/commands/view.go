@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"strings"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/enum"
@@ -40,6 +41,12 @@ type View interface {
 // move; cancelling the view returns the outcome that undoes it.
 type Previewer interface {
 	Preview() Outcome
+}
+
+// Ticker is a live view: while it is open the shell calls Tick on every
+// animation frame, and the view rereads its source when it wants to.
+type Ticker interface {
+	Tick(now time.Time)
 }
 
 // Clicker is a view that reacts to a click on one of its lines.

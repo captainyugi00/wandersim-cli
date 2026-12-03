@@ -82,6 +82,9 @@ func (c Config) Validate() error {
 	v.positive("ui.palette_rows", c.UI.PaletteRows)
 	v.positive("ui.picker_rows", c.UI.PickerRows)
 	v.positive("ui.price_bar_width", c.UI.PriceBarWidth)
+	v.positive("ui.panel_width", c.UI.PanelWidth)
+	v.positive("ui.meter_bar_width", c.UI.MeterBarWidth)
+	v.positiveDur("ui.meter_refresh", c.UI.MeterRefresh)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)

@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"math"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -11,6 +12,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
@@ -103,7 +105,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 			Context: ctl.ContextUsed(),
 		}
 	}
-	cmds, err := newCommands(cfg, ctl, th)
+	cmds, err := newCommands(cfg, rt, ctl, th)
 	if err != nil {
 		return nil, err
 	}
@@ -135,7 +137,7 @@ func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(
 
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
-func newCommands(cfg config.Config, ctl *control.Controller, th *themes) (*commands.Set, error) {
+func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *themes) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -148,6 +150,9 @@ func newCommands(cfg config.Config, ctl *control.Controller, th *themes) (*comma
 		commands.Color(th),
 		commands.Rename(ctl),
 		commands.Clear(ctl),
+		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, commands.Panel{
+			Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std(),
+		}),
 	)
 	return set, err
 }
@@ -167,4 +172,19 @@ func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO) error {
 		return nil
 	}
 	return err
+}
+
+// meterReading adapts the meter to /usage.
+type meterReading struct {
+	m      *meter.Meter
+	budget config.ByteSize
+}
+
+// Reading implements commands.UsageHost.
+func (r meterReading) Reading() commands.Reading {
+	s := r.m.Snapshot()
+	return commands.Reading{
+		Usage: s.Usage, Cost: s.Cost, Goroutines: int64(min(s.Goroutines, math.MaxInt64)),
+		HeapBytes: s.HeapBytes, GoBytes: s.GoBytes, Handles: s.Handles, Budget: uint64(max(0, r.budget)),
+	}
 }

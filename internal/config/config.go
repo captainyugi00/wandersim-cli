@@ -97,6 +97,12 @@ type UI struct {
 	PickerRows int `json:"picker_rows"`
 	// PriceBarWidth is the width of price bars in model lists.
 	PriceBarWidth int `json:"price_bar_width"`
+	// PanelWidth caps receipt-style panels such as /usage.
+	PanelWidth int `json:"panel_width"`
+	// MeterBarWidth is the width of resource bars.
+	MeterBarWidth int `json:"meter_bar_width"`
+	// MeterRefresh is how often live panels reread the meters.
+	MeterRefresh Duration `json:"meter_refresh"`
 	// HistorySize is how many submitted prompts up/down can recall.
 	HistorySize int `json:"history_size"`
 }
