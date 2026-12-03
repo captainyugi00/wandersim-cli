@@ -1,0 +1,108 @@
+// Package kit renders the wandersim.lol terminal motifs: window chrome,
+// section labels, prompts, selection lists, trees, chips, bars, buttons,
+// receipts and the status bar (docs/brand.md). Every color comes from the
+// theme and every character from the glyph set.
+package kit
+
+import (
+	"charm.land/lipgloss/v2"
+
+	"github.com/captainyugi00/wandersim-cli/internal/brand/glyph"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/theme"
+)
+
+// Kit renders components for one theme and glyph set.
+//
+// Styling rule: a component styles the plain text it is given. Parameters
+// documented as slots (Node.Suffix, Window body, StatusBar center) take
+// already-styled strings and are never wrapped again, because an inner
+// reset would strip the outer style. Build a new Kit when
+// either changes; styles are computed once here, not per frame.
+type Kit struct {
+	th theme.Theme
+	g  glyph.Set
+	s  styles
+}
+
+// styles are the precomputed text styles, one per role.
+type styles struct {
+	text, strong, muted, dim, primary, danger, success, thinking lipgloss.Style
+	inverted, selected, chip, chipOutline, card                  lipgloss.Style
+	barFull, barEmpty, border                                    lipgloss.Style
+}
+
+// New builds a kit. Styles carry exact theme colors; the program's output
+// layer downsamples them to the terminal's color profile.
+func New(th theme.Theme, g glyph.Set) *Kit {
+	c := th.Color
+	base := lipgloss.NewStyle()
+	return &Kit{th: th, g: g, s: styles{
+		text:        base.Foreground(c(theme.Foreground)),
+		strong:      base.Foreground(c(theme.Foreground)).Bold(true),
+		muted:       base.Foreground(c(theme.MutedForeground)),
+		dim:         base.Foreground(c(theme.Faint)),
+		primary:     base.Foreground(c(theme.Primary)),
+		danger:      base.Foreground(c(theme.Destructive)),
+		success:     base.Foreground(c(theme.Success)),
+		thinking:    base.Foreground(c(theme.Thinking)).Italic(true),
+		inverted:    base.Foreground(c(theme.PrimaryForeground)).Background(c(theme.Primary)).Bold(true),
+		selected:    base.Foreground(c(theme.SelectionForeground)).Background(c(theme.Selection)),
+		chip:        base.Foreground(c(theme.PrimaryForeground)).Background(c(theme.Primary)),
+		chipOutline: base.Foreground(c(theme.Foreground)).Background(c(theme.Accent)),
+		card:        base.Background(c(theme.Card)),
+		barFull:     base.Foreground(c(theme.Foreground)),
+		barEmpty:    base.Foreground(c(theme.Faint)),
+		border:      base.Foreground(c(theme.Border)),
+	}}
+}
+
+// Theme returns the kit's theme.
+func (k *Kit) Theme() theme.Theme { return k.th }
+
+// Glyphs returns the kit's glyph set.
+func (k *Kit) Glyphs() glyph.Set { return k.g }
+
+// Tone selects a text style by meaning, so callers never pick colors.
+type Tone uint8
+
+// Tones.
+const (
+	ToneText Tone = iota
+	ToneStrong
+	ToneMuted
+	ToneDim
+	TonePrimary
+	ToneDanger
+	ToneSuccess
+	ToneThinking
+)
+
+// Paint renders s in the given tone.
+func (k *Kit) Paint(t Tone, s string) string { return k.tone(t).Render(s) }
+
+func (k *Kit) tone(t Tone) lipgloss.Style {
+	switch t {
+	case ToneStrong:
+		return k.s.strong
+	case ToneMuted:
+		return k.s.muted
+	case ToneDim:
+		return k.s.dim
+	case TonePrimary:
+		return k.s.primary
+	case ToneDanger:
+		return k.s.danger
+	case ToneSuccess:
+		return k.s.success
+	case ToneThinking:
+		return k.s.thinking
+	default:
+		return k.s.text
+	}
+}
+
+// Color returns a theme color for callers that animate between tokens.
+func (k *Kit) Color(t theme.Token) theme.Color { return k.th.Color(t) }
+
+// Width is the display width of s, ignoring ANSI sequences.
+func Width(s string) int { return lipgloss.Width(s) }

@@ -1,0 +1,94 @@
+// Package glyph loads the character sets the UI draws with, so no
+// component hardcodes a box-drawing or block character.
+package glyph
+
+import (
+	"encoding/json"
+	"fmt"
+	"io/fs"
+)
+
+// File is the asset path of the glyph sets.
+const File = "glyphs.json"
+
+// Tree holds tree-drawing glyphs; each includes its trailing padding.
+type Tree struct {
+	Branch string `json:"branch"`
+	Last   string `json:"last"`
+	Pipe   string `json:"pipe"`
+	Space  string `json:"space"`
+	Open   string `json:"open"`
+	Closed string `json:"closed"`
+}
+
+// Bar holds progress and price bar glyphs.
+type Bar struct {
+	Full  string `json:"full"`
+	Empty string `json:"empty"`
+}
+
+// Box holds frame-drawing glyphs.
+type Box struct {
+	TopLeft     string `json:"top_left"`
+	TopRight    string `json:"top_right"`
+	BottomLeft  string `json:"bottom_left"`
+	BottomRight string `json:"bottom_right"`
+	Horizontal  string `json:"horizontal"`
+	Vertical    string `json:"vertical"`
+	TeeLeft     string `json:"tee_left"`
+	TeeRight    string `json:"tee_right"`
+}
+
+// Set is one complete glyph set.
+type Set struct {
+	Caret       string `json:"caret"`
+	Prompt      string `json:"prompt"`
+	Cursor      string `json:"cursor"`
+	Question    string `json:"question"`
+	Select      string `json:"select"`
+	Section     string `json:"section"`
+	Bullet      string `json:"bullet"`
+	Dot         string `json:"dot"`
+	Close       string `json:"close"`
+	Arrow       string `json:"arrow"`
+	Separator   string `json:"separator"`
+	Ellipsis    string `json:"ellipsis"`
+	Check       string `json:"check"`
+	Cross       string `json:"cross"`
+	ButtonOpen  string `json:"button_open"`
+	ButtonClose string `json:"button_close"`
+	Tree        Tree   `json:"tree"`
+	Bar         Bar    `json:"bar"`
+	Rule        string `json:"rule"`
+	Box         Box    `json:"box"`
+	// Scramble is the density ramp of the site's hero; spinners and the
+	// wordmark shimmer cycle through it.
+	Scramble string `json:"scramble"`
+}
+
+// Sets holds the Unicode set and its ASCII fallback.
+type Sets struct {
+	Unicode Set `json:"unicode"`
+	ASCII   Set `json:"ascii"`
+}
+
+// Pick returns the Unicode set, or ASCII when unicode is false.
+func (s Sets) Pick(unicode bool) Set {
+	if unicode {
+		return s.Unicode
+	}
+	return s.ASCII
+}
+
+// Load decodes the glyph sets from fsys.
+func Load(fsys fs.FS) (Sets, error) {
+	raw, err := fs.ReadFile(fsys, File)
+	if err != nil {
+		return Sets{}, fmt.Errorf("glyph: %w", err)
+	}
+	var s Sets
+	if err := json.Unmarshal(raw, &s); err != nil {
+		return Sets{}, fmt.Errorf("glyph: %w", err)
+	}
+	return s, nil
+}

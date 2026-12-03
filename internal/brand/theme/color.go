@@ -78,3 +78,12 @@ func (c Color) Mix(o Color, t float64) Color {
 func channel(x float64) uint8 {
 	return uint8(math.Round(max(0, min(opaque, x))))
 }
+
+// colorScale widens an 8-bit channel to the 16-bit range color.Color uses.
+const colorScale = 0x101
+
+// RGBA implements color.Color, so a theme color can be passed to any
+// renderer without a lossy hex round trip.
+func (c Color) RGBA() (r, g, b, a uint32) {
+	return uint32(c.R) * colorScale, uint32(c.G) * colorScale, uint32(c.B) * colorScale, uint32(c.A) * colorScale
+}
