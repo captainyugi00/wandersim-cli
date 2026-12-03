@@ -61,6 +61,9 @@
     "syntax_func": "@foreground",
     "syntax_string": "@stream",
     "syntax_number": "@destructive",
-    "syntax_comment": "@muted_foreground"
+    "syntax_comment": "@muted_foreground",
+    "desk": "#6b4f36",
+    "desk_shade": "#4c3826",
+    "chair": "#2c3d47"
   }
 }

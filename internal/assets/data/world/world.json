@@ -34,7 +34,8 @@
     "desk_gap": 3,
     "slot_gap": 2,
     "row_gap": 1,
-    "stand": 16
+    "stand": 16,
+    "seat": 0
   },
   "text": {
     "lobby": "commons",

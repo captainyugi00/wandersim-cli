@@ -72,6 +72,9 @@ type Layout struct {
 	RowGap  int `json:"row_gap"`
 	// Stand is how far an agent at a desk overlaps the desk's front.
 	Stand int `json:"stand"`
+	// Seat is where a desk's worker sits, from the desk's left edge, so
+	// the worker sits beside the monitor rather than in front of it.
+	Seat int `json:"seat"`
 }
 
 // Text is the world's copy, as format strings.
@@ -232,6 +235,9 @@ func (c *Content) validate() error {
 	}
 	for _, o := range f.Tints {
 		errs = append(errs, c.sheet.CheckOverride(o))
+	}
+	if l := f.Layout; l.Seat < 0 || l.Seat+c.sp.agent.W > c.sp.desk.W || l.Stand < 0 || l.Stand > c.sp.desk.H {
+		fail("layout seat and stand must keep the worker on its desk")
 	}
 	d := f.Demo
 	if len(d.Layers) == 0 || len(d.Categories) == 0 || len(d.Tools) == 0 || len(d.Thoughts) == 0 ||

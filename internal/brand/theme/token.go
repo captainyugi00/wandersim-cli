@@ -74,6 +74,11 @@ const (
 	Shirt4Shade   Token = "shirt_4_shade"
 	Trousers      Token = "trousers"
 	TrousersShade Token = "trousers_shade"
+	// Desk, DeskShade and Chair color the furniture, in values apart
+	// from every shirt so a seated worker never merges with the desk.
+	Desk      Token = "desk"
+	DeskShade Token = "desk_shade"
+	Chair     Token = "chair"
 )
 
 // Required lists every token a resolved theme must have.
@@ -88,7 +93,7 @@ func Required() []Token {
 		Outline, Skin1, Skin1Shade, Skin2, Skin2Shade, Skin3, Skin3Shade,
 		Hair1, Hair1Light, Hair2, Hair2Light, Hair3, Hair3Light, Hair4, Hair4Light,
 		Shirt1, Shirt1Shade, Shirt2, Shirt2Shade, Shirt3, Shirt3Shade, Shirt4, Shirt4Shade,
-		Trousers, TrousersShade,
+		Trousers, TrousersShade, Desk, DeskShade, Chair,
 		Link, SyntaxKeyword, SyntaxType, SyntaxFunc, SyntaxString, SyntaxNumber, SyntaxComment,
 	}
 }
