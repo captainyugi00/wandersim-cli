@@ -20,4 +20,5 @@ run's summary; this table gets real numbers as each issue lands (#17).
 
 | benchmark | result | issue |
 |---|---|---|
-| _pending_ | | #17 |
+| `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.0 µs, 70 allocs | #16 |
+| _rest pending_ | | #17 |

@@ -59,6 +59,7 @@ func (c Config) Validate() error {
 	v.between("swarm.intent_threshold", float64(c.Swarm.IntentThreshold), minRatio, maxRatio)
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
 	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
+	v.positiveDur("mock.token_delay", c.Mock.TokenDelay)
 	return errors.Join(v.errs...)
 }
 

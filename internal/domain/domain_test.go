@@ -61,6 +61,13 @@ func TestModelCost(t *testing.T) {
 	if got, want := m.Cost(u), Micros(2_000_000); got != want {
 		t.Fatalf("cost = %v, want %v", got, want)
 	}
+	cached := Model{Pricing: Pricing{InputPerM: 400_000, CachedInputPerM: 100_000}}
+	if got, want := cached.Cost(Usage{InputTokens: 2_000_000, CachedInputTokens: 1_000_000}), Micros(500_000); got != want {
+		t.Fatalf("cached cost = %v, want %v", got, want)
+	}
+	if got, want := m.Cost(Usage{InputTokens: 1_000_000, CachedInputTokens: 1_000_000}), Micros(400_000); got != want {
+		t.Fatalf("no cached rate must bill input rate: %v, want %v", got, want)
+	}
 	if got := CostOf(1, 15_000); got != 1 {
 		t.Fatalf("fractional micro-dollars must round up, got %d", got)
 	}
@@ -106,5 +113,14 @@ func TestTypedIDs(t *testing.T) {
 	}
 	if !AgentDone.Terminal() || AgentWorking.Terminal() {
 		t.Fatal("terminal statuses")
+	}
+}
+
+func TestEstimateTokens(t *testing.T) {
+	tests := map[string]int64{"": 0, "a": 1, "abcd": 1, "abcde": 2, "héllo wörld": 3}
+	for in, want := range tests {
+		if got := EstimateTokens(in); got != want {
+			t.Errorf("EstimateTokens(%q) = %d, want %d", in, got, want)
+		}
 	}
 }
