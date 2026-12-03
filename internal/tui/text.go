@@ -34,6 +34,14 @@ type Text struct {
 	ToolRunning    string `json:"tool_running"`
 	Compacted      string `json:"compacted"`
 	AutoCompacted  string `json:"auto_compacted"`
+	// Loops.
+	StatusLoop        string `json:"status_loop"`
+	StatusLoopRunning string `json:"status_loop_running"`
+	LoopTimeFormat    string `json:"loop_time_format"`
+	LoopStopped       string `json:"loop_stopped"`
+	LoopFinished      string `json:"loop_finished"`
+	LoopHalted        string `json:"loop_halted"`
+	LoopNone          string `json:"loop_none"`
 	// Replayed history.
 	HistoryCleared   string `json:"history_cleared"`
 	HistoryCompacted string `json:"history_compacted"`

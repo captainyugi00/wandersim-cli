@@ -120,3 +120,18 @@ closes, the new one's model, effort and name become current, and its
 transcript replays on screen through the same live entries that
 streamed it. Clear and compact boundaries show where they happened. A
 running turn blocks the switch (`control.ErrBusy`).
+
+## Loops
+
+`/loop [interval] <prompt>` runs a prompt now and again until it stops.
+
+- With an interval (`/loop 5m check the build`), each run starts that
+  long after the previous one started, or straight after it ends if it
+  ran longer. Intervals under `loop.min_interval` are refused.
+- Without one, each run starts `loop.self_paced_gap` after the
+  previous one ends.
+
+A line above the prompt shows the run count and when the next run
+starts. A loop ends with `/loop stop`, after `loop.max_runs` runs, or
+when a run fails or is interrupted. The shell owns the schedule: wake-ups
+are Bubble Tea ticks, and a stale one from a stopped loop does nothing.

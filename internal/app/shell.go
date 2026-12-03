@@ -188,6 +188,9 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Rename(ctl),
 		commands.Clear(ctl),
 		commands.Compact(ctl),
+		commands.LoopCmd(commands.LoopLimits{
+			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
+		}),
 		commands.Resume(sessions{Controller: ctl, store: rt.store, clock: rt.clock}, cfg.UI.PickerRows),
 		commands.Config(newSettingsHost(th.settings, rt.models), settings, panel),
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),

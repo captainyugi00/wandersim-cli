@@ -24,6 +24,7 @@ type Config struct {
 	State     State     `json:"state"`
 	Transport Transport `json:"transport"`
 	Context   Context   `json:"context"`
+	Loop      Loop      `json:"loop"`
 	Swarm     Swarm     `json:"swarm"`
 	Mock      Mock      `json:"mock"`
 	Retry     Retry     `json:"retry"`
@@ -171,6 +172,17 @@ type Transport struct {
 	// ShutdownGrace is how long the sidecar gets to exit before it is
 	// killed.
 	ShutdownGrace Duration `json:"shutdown_grace"`
+}
+
+// Loop bounds /loop.
+type Loop struct {
+	// MinInterval is the shortest interval a loop may run at.
+	MinInterval Duration `json:"min_interval"`
+	// SelfPacedGap is the pause after each run of a loop without an
+	// interval.
+	SelfPacedGap Duration `json:"self_paced_gap"`
+	// MaxRuns ends a loop after this many runs.
+	MaxRuns int `json:"max_runs"`
 }
 
 // Context configures context-window management.

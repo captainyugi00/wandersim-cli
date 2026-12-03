@@ -58,6 +58,9 @@ func (c Config) Validate() error {
 	v.positive("transport.stream_buffer", c.Transport.StreamBuffer)
 	v.positiveDur("transport.shutdown_grace", c.Transport.ShutdownGrace)
 
+	v.positiveDur("loop.min_interval", c.Loop.MinInterval)
+	v.positiveDur("loop.self_paced_gap", c.Loop.SelfPacedGap)
+	v.positive("loop.max_runs", c.Loop.MaxRuns)
 	v.between("context.auto_compact_at", float64(c.Context.AutoCompactAt), minRatio, maxRatio)
 	v.between("swarm.intent_threshold", float64(c.Swarm.IntentThreshold), minRatio, maxRatio)
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
