@@ -1,0 +1,33 @@
+name: Feature
+description: A new capability or improvement.
+title: "feat(<scope>): "
+labels: ["type: feat"]
+body:
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: The problem or need. Why now?
+    validations:
+      required: true
+  - type: textarea
+    id: scope
+    attributes:
+      label: Scope
+      description: What is in and out of this issue.
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: Acceptance criteria
+      description: A checklist that decides when this is done.
+      value: |
+        - [ ]
+    validations:
+      required: true
+  - type: input
+    id: epic
+    attributes:
+      label: Epic
+      description: "Parent epic, e.g. #22"
