@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"charm.land/lipgloss/v2"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Section renders a "// label" heading.
@@ -66,6 +67,22 @@ func (k *Kit) Join(t Tone, parts ...string) string {
 		}
 	}
 	return strings.Join(styled, style.Render(" ")+k.s.muted.Render(k.g.Separator)+style.Render(" "))
+}
+
+// Wrap word-wraps plain text to width cells and paints each line in
+// tone, with prefix on the first line and indent on the rest. The
+// prefix and indent come styled and count toward the width.
+func (k *Kit) Wrap(text string, width int, t Tone, prefix, indent string) []string {
+	wrapped := strings.Split(ansi.Wrap(text, max(1, width-Width(prefix)), ""), "\n")
+	out := make([]string, len(wrapped))
+	for i, l := range wrapped {
+		lead := indent
+		if i == 0 {
+			lead = prefix
+		}
+		out[i] = lead + k.Paint(t, l)
+	}
+	return out
 }
 
 // Truncate shortens s to width display cells, ending with the ellipsis glyph.

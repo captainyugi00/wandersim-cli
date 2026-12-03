@@ -10,6 +10,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
 // fakeScene records what the view asks of it.
@@ -19,6 +20,7 @@ type fakeScene struct {
 	thinking        bool
 	closed          bool
 	w, h            int
+	pick            domain.AgentID
 }
 
 func (f *fakeScene) Lines(_ *kit.Kit, width, height int) []string {
@@ -31,12 +33,19 @@ func (f *fakeScene) Wait(context.Context) bool  { return !f.closed }
 func (f *fakeScene) Close()                     { f.closed = true }
 func (f *fakeScene) Select(d int)               { f.selected += d }
 func (f *fakeScene) ToggleThinking()            { f.thinking = !f.thinking }
+func (f *fakeScene) Selected() domain.AgentID   { return f.pick }
 func (h *worldHosts) Live() (Scene, error)      { h.last = &fakeScene{}; return h.last, h.err }
 func (h *worldHosts) Demo(n int) (Scene, error) { h.last = &fakeScene{demo: n}; return h.last, h.err }
 
+func (h *worldHosts) Focus(_ context.Context, id domain.AgentID) Outcome {
+	h.focused = id
+	return Notice{Text: "focus " + string(id)}
+}
+
 type worldHosts struct {
-	last *fakeScene
-	err  error
+	last    *fakeScene
+	err     error
+	focused domain.AgentID
 }
 
 func worldSet(t *testing.T, h *worldHosts) *Set {
@@ -97,8 +106,9 @@ func TestWorldViewControls(t *testing.T) {
 	v.Nav(ctx, NavUp)
 	v.Nav(ctx, NavSelect)
 	v.Type("x")
+	v.Type("t")
 	out := render(t, v)
-	if !strings.Contains(out, "world") || !strings.Contains(out, "sel=1 thinking=true") || !strings.Contains(out, "x19") {
+	if !strings.Contains(out, "world") || !strings.Contains(out, "sel=1 thinking=false") || !strings.Contains(out, "x19") {
 		t.Fatalf("view:\n%s", out)
 	}
 	v.(Ticker).Tick(time.Now())
@@ -110,6 +120,30 @@ func TestWorldViewControls(t *testing.T) {
 		t.Fatal("esc closes the view and the scene")
 	}
 	v.(Closer).Close()
+}
+
+func TestLiveWorldEnterFocusesTheSelectedAgent(t *testing.T) {
+	h := &worldHosts{}
+	v := mustRun(t, worldSet(t, h), "/world").(Open).View
+	ctx := context.Background()
+	// Nothing selected yet: enter toggles thinking.
+	if _, done := v.Nav(ctx, NavSelect); done || !h.last.thinking {
+		t.Fatal("enter with no selection toggles thinking")
+	}
+	h.last.pick = "run/s1"
+	out, done := v.Nav(ctx, NavSelect)
+	if n, ok := out.(Notice); !done || !ok || n.Text != "focus run/s1" || h.focused != "run/s1" || !h.last.closed {
+		t.Fatalf("enter hands over to the focus view: %#v %v", out, done)
+	}
+}
+
+func TestDemoWorldEnterTogglesThinking(t *testing.T) {
+	h := &worldHosts{}
+	v := mustRun(t, worldSet(t, h), "/world demo 3").(Open).View
+	h.last.pick = "demo-1"
+	if _, done := v.Nav(context.Background(), NavSelect); done || !h.last.thinking || h.focused != "" {
+		t.Fatal("demo agents are made up: enter toggles thinking")
+	}
 }
 
 func TestWorldErrors(t *testing.T) {

@@ -307,9 +307,40 @@
     ],
     "messages": {
       "title": "world",
-      "hint": "↑↓ agent · enter thinking · esc closes",
+      "hint": "↑↓ agent · enter focuses it · t thinking · esc closes",
       "limit": "the demo runs 1 to %d agents",
       "failed": "the world could not open: %v"
+    }
+  },
+  "agents": {
+    "description": "every agent, live: watch one work and talk to it",
+    "args": [
+      {
+        "name": "agent",
+        "kind": "text",
+        "description": "open on this agent"
+      },
+      {
+        "name": "message",
+        "kind": "text",
+        "description": "send this to the agent instead of opening"
+      }
+    ],
+    "messages": {
+      "title": "agents",
+      "hint": "↑↓ pick · type filters · enter focuses · esc closes",
+      "focus_hint": "type to talk · enter sends · empty enter shows thinking · ↑↓ · esc back",
+      "focus_hint_thinking": "type to talk · enter sends · empty enter hides thinking · ↑↓ · esc back",
+      "empty": "no agents yet: they appear as soon as one starts",
+      "placeholder": "talk to %s: it reads your message at its next turn",
+      "sent": "sent: it joins the agent's next turn",
+      "sent_to": "sent to %s: it joins the agent's next turn",
+      "not_sent": "not sent: %v",
+      "unknown": "no agent %s",
+      "said": "to %s:",
+      "heard": "from %s:",
+      "you": "you",
+      "everyone": "everyone"
     }
   },
   "diff": {

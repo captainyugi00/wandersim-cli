@@ -38,7 +38,9 @@ type Config struct {
 	// Introspection bounds what agents can read about the CLI itself.
 	Introspection Introspection `json:"introspection"`
 	// Mailbox bounds agents' mailboxes.
-	Mailbox  Mailbox  `json:"mailbox"`
+	Mailbox Mailbox `json:"mailbox"`
+	// Roster bounds what the agent views keep about each agent.
+	Roster   Roster   `json:"roster"`
 	Worktree Worktree `json:"worktree"`
 	Update   Update   `json:"update"`
 	Prompts  Prompts  `json:"prompts"`
@@ -62,6 +64,17 @@ type Mailbox struct {
 	Capacity int `json:"capacity"`
 	// MaxLetter caps one letter's text.
 	MaxLetter ByteSize `json:"max_letter"`
+}
+
+// Roster bounds the live state /agents shows for every agent.
+type Roster struct {
+	// History caps one agent's log of text, thinking, tool calls and
+	// messages; the oldest text goes first.
+	History ByteSize `json:"history"`
+	// MaxAgents caps the agents kept; finished ones are forgotten first.
+	MaxAgents int `json:"max_agents"`
+	// PreviewRunes caps a tool call's argument preview.
+	PreviewRunes int `json:"preview_runes"`
 }
 
 // Liveness configures how the middleware finds and reaps hung agents.

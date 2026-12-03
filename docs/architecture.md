@@ -50,6 +50,7 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
 | liveness | heartbeats per agent; marks silent agents stale, then reaps them: context cancelled, release hooks run |
 | journal | bounded ring of recent events, read by `read_events` |
 | mailbox | one bounded mailbox per running agent; peers and the user post letters, the agent's conversation takes them at turn boundaries |
+| roster | every agent's live state from the bus (status, liveness, layer, note) and a capped log of its text, thinking, tool calls and messages, read by `/agents` |
 | worktree | one git worktree per agent on its own branch; tracks owner, branch, base and status; merge-back hooks; cleanup policy; finds orphans |
 
 ## Liveness
@@ -108,6 +109,26 @@ letter that arrives while the model answers continues the turn, so the
 agent replies to it before its turn ends. Step agents open their box
 when they spawn and close it when they end (also when reaped); the main
 agent has one for the shell's lifetime, read at its next turn.
+
+### Watching and joining (`mw/roster`, `/agents`)
+
+`mw/roster.Roster` (one per stack) follows the bus from the start and
+keeps, for every agent that publishes, a `Summary` (status, liveness,
+layer and category from `PlanReady` and `LayerChanged`, latest note,
+progress) and a log of `Entry` values: text and thinking (consecutive
+deltas joined), tool calls with a `roster.preview_runes` preview of
+their arguments, results, status changes, messages it sent and letters
+it received. Each log is capped at `roster.history` bytes, oldest text
+first. At most `roster.max_agents` agents are kept, and finished or
+reaped ones are forgotten first. `List()` and `Get(id)` copy under a
+lock, and `Changed()` wakes one waiting view. The roster costs one
+goroutine, its bus subscription.
+
+`/agents` reads only the roster, so switching agents is instant. It
+writes through the mailboxes as `domain.You`. The panel is a still view
+that wakes on `Changed()`: it costs nothing while no agent acts. The
+world hands over to it: `enter` on a selected agent in the live `/world`
+opens `/agents <agent>`.
 
 ## Worktrees
 

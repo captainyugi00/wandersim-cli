@@ -292,8 +292,12 @@ func newCommands(
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
 		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, panel),
 		commands.World(worlds, worlds.limits()),
+		commands.Agents(agentsHost{Roster: rt.roster, mail: rt.mail, trees: trees}, commands.AgentsLayout{
+			Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows,
+		}),
 		commands.Update(up, panel),
 	)
+	worlds.focus = func(ctx context.Context, id domain.AgentID) commands.Outcome { return commands.Focus(ctx, set, id) }
 	return set, err
 }
 

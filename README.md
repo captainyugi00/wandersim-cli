@@ -63,6 +63,7 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `up` / `down` | recall earlier prompts |
 | `ctrl+o` | show or hide the live page view while agents browse |
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
+| `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |
 | `ctrl+c` | quit |
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in

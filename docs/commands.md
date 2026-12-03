@@ -25,6 +25,7 @@
 | `/world` | watch the swarm work as a pixel-art world | #45 |
 | `/update` | install the newest release, with live progress | #69 |
 | `/diff` | every worktree's changes, live, like a pull request | #74 |
+| `/agents` | every agent, live: watch one work and talk to it | #76 |
 
 ## The palette
 
@@ -199,11 +200,37 @@ checkpointed too, so a later rewind can go back past them.
 `/world` opens the swarm world above the prompt: agents as pixel-art
 people in a room per layer, at a desk per step category (see
 [architecture](architecture.md#the-world-swarmworld-world)). Up and down
-pick an agent; the box at the bottom streams what it says, and `enter`
-shows or hides its thinking. Messages between agents appear as speech
+pick an agent; the box at the bottom streams what it says, `t` shows or
+hides its thinking, and `enter` opens the agent in `/agents` to watch it
+closely and talk to it. Messages between agents appear as speech
 bubbles over the speaker. `/world demo [n]` plays a seeded synthetic
 swarm of `n` agents (bounded by `world.demo` in the config), to see the
 view without a real task. `esc` closes it.
+
+## Agents
+
+`/agents` (or `ctrl+a`) lists every agent: the main one and every swarm
+step agent, with its status, liveness (`live`, `stale`, `reaped`), layer
+and latest note. Type to filter by ID. `enter` focuses one:
+
+- its log streams live: answer text, tool calls with their arguments and
+  a mark for each result, status changes, and messages to and from it.
+  Enter on an empty input shows or hides its thinking.
+- the header shows its status, liveness, layer, step category and, when
+  it has a worktree, the lines it changed.
+- type to talk to it. `enter` writes the message into the agent's
+  mailbox; it joins the agent's conversation at its next turn boundary,
+  and the reply streams into the log (see
+  [architecture](architecture.md#mailboxes)).
+- `↑` `↓` scroll the log; `esc` goes back to the list, then closes.
+
+`/agents <agent>` opens focused on one agent, and `/agents <agent>
+<message>` only sends the message. From `/world`, `enter` on the
+selected agent opens it here.
+
+Everything comes from `mw/roster`, which follows the bus from the
+start, so switching agents is instant and nothing is refetched. The
+panel redraws only when an event arrives.
 
 ## Diffs
 

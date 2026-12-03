@@ -182,6 +182,14 @@ func (s *Scene) Select(delta int) {
 	s.version++
 }
 
+// Selected is the selected agent, or "" when none is.
+func (s *Scene) Selected() domain.AgentID {
+	if s.world.selected == nil {
+		return ""
+	}
+	return s.world.selected.id
+}
+
 // ToggleThinking shows or hides thinking in the dialogue box.
 func (s *Scene) ToggleThinking() {
 	s.world.ToggleThinking()

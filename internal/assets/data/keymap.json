@@ -39,8 +39,7 @@
     "alt+f"
   ],
   "home": [
-    "home",
-    "ctrl+a"
+    "home"
   ],
   "end": [
     "end",
@@ -95,5 +94,8 @@
   ],
   "page_next": [
     "ctrl+pgdown"
+  ],
+  "agents": [
+    "ctrl+a"
   ]
 }

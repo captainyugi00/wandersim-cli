@@ -21,6 +21,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/mailbox"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
@@ -61,6 +62,8 @@ type stack struct {
 	changes *executor.Changes
 	// mail holds every running agent's mailbox.
 	mail *mailbox.Mailboxes
+	// roster keeps every agent's live state for /agents.
+	roster *roster.Roster
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -110,6 +113,17 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	}
 	jour := journal.New(cfg.Introspection.EventHistory)
 	jour.Follow(recent.C())
+	// The roster keeps every agent's live state for /agents, from the
+	// first event on, so switching agents never refetches.
+	everything, err := events.Subscribe(cfg.Bus.SubscriberBuffer, nil)
+	if err != nil {
+		jour.Close()
+		live.Close()
+		_ = store.Close()
+		return nil, err
+	}
+	agents := roster.New(roster.OptionsFrom(cfg.Roster))
+	agents.Follow(everything.C())
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
 		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
@@ -125,6 +139,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		journal: jour,
 		changes: executor.NewChanges(),
 		mail:    mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
+		roster:  agents,
 		pages:   tui.NewPageFeed(cfg.UI.Page.Pending),
 	}, nil
 }
@@ -135,6 +150,7 @@ func (r *stack) close() {
 	_ = r.browser.Close()
 	_ = r.obscura.Close()
 	r.journal.Close()
+	r.roster.Close()
 	r.gov.Close()
 	r.events.Close()
 	_ = r.store.Close()

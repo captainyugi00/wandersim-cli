@@ -1,6 +1,8 @@
 package app
 
 import (
+	"context"
+
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -15,6 +17,16 @@ type worldHost struct {
 	content *world.Content
 	cfg     config.Config
 	events  *bus.Bus[domain.Event]
+	// focus opens /agents on an agent; set once the commands exist.
+	focus func(ctx context.Context, agent domain.AgentID) commands.Outcome
+}
+
+// Focus implements commands.WorldHost.
+func (h *worldHost) Focus(ctx context.Context, agent domain.AgentID) commands.Outcome {
+	if h.focus == nil {
+		return commands.None{}
+	}
+	return h.focus(ctx, agent)
 }
 
 func newWorldHost(cfg config.Config, events *bus.Bus[domain.Event]) (*worldHost, error) {

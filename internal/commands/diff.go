@@ -331,7 +331,7 @@ func (v *diffView) treeLines(k *kit.Kit, width int) []string {
 		note := v.treeNote(t)
 		rows[i] = append(rows[i], cell{note, k.Paint(kit.ToneMuted, note)})
 	}
-	return append(out, v.table(k, rows, &v.trees, width)...)
+	return append(out, table(k, rows, &v.trees, width)...)
 }
 
 // cell is one table cell, as plain text for the selection bar and
@@ -340,7 +340,7 @@ type cell struct{ plain, styled string }
 
 // table lays rows out in aligned columns, showing the list's window
 // with its selected row on the selection bar.
-func (v *diffView) table(k *kit.Kit, rows [][]cell, l *list, width int) []string {
+func table(k *kit.Kit, rows [][]cell, l *list, width int) []string {
 	var widths []int
 	for _, r := range rows {
 		for c, x := range r {
@@ -432,7 +432,7 @@ func (v *diffView) fileListLines(k *kit.Kit, width int) []string {
 			v.stat(k, f.Added, f.Deleted, f.Binary || f.Large)...)
 		rows[i] = append(rows[i], cell{note, k.Paint(kit.ToneMuted, note)})
 	}
-	return append(out, v.table(k, rows, &v.files, width)...)
+	return append(out, table(k, rows, &v.files, width)...)
 }
 
 func changeTone(c domain.FileChange) kit.Tone {
