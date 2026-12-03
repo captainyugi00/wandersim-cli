@@ -28,7 +28,7 @@ type Kit struct {
 type styles struct {
 	text, strong, muted, dim, primary, danger, success, thinking lipgloss.Style
 	inverted, selected, chip, chipOutline, card                  lipgloss.Style
-	barFull, barEmpty, border                                    lipgloss.Style
+	barFull, barEmpty, border, cursor                            lipgloss.Style
 }
 
 // New builds a kit. Styles carry exact theme colors; the program's output
@@ -53,6 +53,7 @@ func New(th theme.Theme, g glyph.Set) *Kit {
 		barFull:     base.Foreground(c(theme.Foreground)),
 		barEmpty:    base.Foreground(c(theme.Faint)),
 		border:      base.Foreground(c(theme.Border)),
+		cursor:      base.Foreground(c(theme.PrimaryForeground)).Background(c(theme.Primary)),
 	}}
 }
 

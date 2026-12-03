@@ -36,6 +36,15 @@ type UI struct {
 	CaretPeriod    Duration `json:"caret_period"`
 	RiseDuration   Duration `json:"rise_duration"`
 	SplashDuration Duration `json:"splash_duration"`
+	// Mouse enables wheel scrolling and clickable cards. Terminals then
+	// need shift+drag to select text.
+	Mouse bool `json:"mouse"`
+	// PromptMaxRows caps how tall the prompt grows before it scrolls.
+	PromptMaxRows int `json:"prompt_max_rows"`
+	// ScrollStep is how many lines one wheel notch or arrow scroll moves.
+	ScrollStep int `json:"scroll_step"`
+	// HistorySize is how many submitted prompts up/down can recall.
+	HistorySize int `json:"history_size"`
 }
 
 // Runtime configures the middleware governor.

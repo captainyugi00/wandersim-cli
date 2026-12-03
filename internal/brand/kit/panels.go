@@ -91,6 +91,12 @@ func (k *Kit) StatusBar(brand, center, right string, width int) string {
 	return spread(left, center, k.s.strong.Render(right+" "), width)
 }
 
+// Spread lays out three already-styled parts on one line of width
+// cells: left, centered middle, right. Header bars use it.
+func (k *Kit) Spread(left, center, right string, width int) string {
+	return spread(left, center, right, width)
+}
+
 // spread places left, center and right in width cells, centering the
 // middle part in the remaining space and truncating nothing: if the parts
 // do not fit they are simply joined.

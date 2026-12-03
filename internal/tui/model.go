@@ -1,0 +1,354 @@
+package tui
+
+import (
+	"fmt"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+)
+
+// Info is what the header and status bar show. The owner sends it as an
+// InfoMsg whenever it changes.
+type Info struct {
+	Model   string
+	Session string
+	Effort  domain.Effort
+	Usage   domain.Usage
+	Cost    domain.Micros
+	// Context is the fraction of the model's context window in use.
+	Context float64
+}
+
+// InfoMsg replaces the header and status information.
+type InfoMsg Info
+
+// AppendMsg adds an entry to the transcript.
+type AppendMsg struct{ Entry Entry }
+
+// RefreshMsg asks for a redraw after a live entry changed.
+type RefreshMsg struct{}
+
+// Options configures the shell.
+type Options struct {
+	Kit  *kit.Kit
+	UI   config.UI
+	Keys Keymap
+	Text Text
+	// OnSubmit receives a submitted prompt; its command runs the turn.
+	OnSubmit func(text string) tea.Cmd
+	// OnInterrupt stops the running turn.
+	OnInterrupt func() tea.Cmd
+}
+
+// Model is the shell's root Bubble Tea model.
+type Model struct {
+	opts       Options
+	width      int
+	height     int
+	editor     Editor
+	transcript Transcript
+	info       Info
+	history    []string
+	// recall is the history index shown in the prompt; len(history)
+	// means the live draft.
+	recall  int
+	draft   string
+	caretOn bool
+	// blink invalidates stale caret ticks after the caret is reset.
+	blink int
+}
+
+// Fixed rows around the transcript: header, rule, rule, status bar.
+const chromeRows = 4
+
+// New returns a shell model.
+func New(opts Options) *Model {
+	m := &Model{opts: opts, caretOn: true}
+	m.transcript.Append(&NoticeEntry{Text: opts.Text.Welcome, Tone: kit.ToneMuted})
+	return m
+}
+
+type caretTick struct{ gen int }
+
+// Init starts the caret blink.
+func (m *Model) Init() tea.Cmd { return m.tick() }
+
+func (m *Model) tick() tea.Cmd {
+	if !m.opts.UI.Animations {
+		return nil
+	}
+	gen := m.blink
+	return tea.Tick(m.opts.UI.CaretPeriod.Std()/2, func(time.Time) tea.Msg { return caretTick{gen: gen} })
+}
+
+// resetCaret shows the caret solid while the user types and restarts the
+// blink cycle.
+func (m *Model) resetCaret() tea.Cmd {
+	m.caretOn = true
+	m.blink++
+	return m.tick()
+}
+
+// Update handles one message.
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case caretTick:
+		if msg.gen == m.blink {
+			m.caretOn = !m.caretOn
+			return m, m.tick()
+		}
+	case InfoMsg:
+		m.info = Info(msg)
+	case AppendMsg:
+		m.transcript.Append(msg.Entry)
+	case RefreshMsg:
+	case tea.PasteMsg:
+		m.editor.Insert(msg.Content)
+		return m, m.resetCaret()
+	case tea.MouseWheelMsg:
+		m.wheel(msg.Mouse())
+	case tea.KeyPressMsg:
+		return m, m.key(msg)
+	}
+	return m, nil
+}
+
+func (m *Model) wheel(ev tea.Mouse) {
+	step := m.opts.UI.ScrollStep
+	switch ev.Button {
+	case tea.MouseWheelUp:
+		m.scroll(step)
+	case tea.MouseWheelDown:
+		m.scroll(-step)
+	default:
+	}
+}
+
+func (m *Model) scroll(delta int) {
+	m.transcript.Scroll(m.opts.Kit, m.width, m.transcriptHeight(), delta)
+}
+
+// key runs the action bound to a key, or types its text.
+func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
+	act, bound := m.opts.Keys.Resolve(msg.String())
+	if !bound {
+		if msg.Text == "" {
+			return nil
+		}
+		m.editor.Insert(msg.Text)
+		return m.resetCaret()
+	}
+	switch act {
+	case ActQuit:
+		return tea.Quit
+	case ActInterrupt:
+		if m.opts.OnInterrupt != nil {
+			return m.opts.OnInterrupt()
+		}
+		return nil
+	case ActSubmit:
+		return m.submit()
+	case ActScrollUp, ActScrollDown, ActPageUp, ActPageDown, ActTop, ActBottom, ActToggleThinking:
+		m.view(act)
+		return nil
+	default:
+		m.edit(act)
+		return m.resetCaret()
+	}
+}
+
+// view handles actions that move the transcript.
+func (m *Model) view(act Action) {
+	page := max(1, m.transcriptHeight()-1)
+	switch act {
+	case ActScrollUp:
+		m.scroll(m.opts.UI.ScrollStep)
+	case ActScrollDown:
+		m.scroll(-m.opts.UI.ScrollStep)
+	case ActPageUp:
+		m.scroll(page)
+	case ActPageDown:
+		m.scroll(-page)
+	case ActTop:
+		m.transcript.Top(m.opts.Kit, m.width, m.transcriptHeight())
+	case ActBottom:
+		m.transcript.Bottom()
+	default:
+	}
+}
+
+// edit handles actions on the prompt buffer.
+func (m *Model) edit(act Action) {
+	e := &m.editor
+	switch act {
+	case ActNewline:
+		e.Insert("\n")
+	case ActUp:
+		if !e.Up() {
+			m.recallHistory(-1)
+		}
+	case ActDown:
+		if !e.Down() {
+			m.recallHistory(1)
+		}
+	case ActLeft:
+		e.Left()
+	case ActRight:
+		e.Right()
+	case ActWordLeft:
+		e.WordLeft()
+	case ActWordRight:
+		e.WordRight()
+	case ActHome:
+		e.Home()
+	case ActEnd:
+		e.End()
+	case ActBackspace:
+		e.Backspace()
+	case ActDelete:
+		e.Delete()
+	case ActDeleteWord:
+		e.DeleteWord()
+	case ActClear:
+		e.Reset()
+	default:
+	}
+}
+
+// recallHistory steps through submitted prompts, keeping the unsent
+// draft at the end of the list.
+func (m *Model) recallHistory(dir int) {
+	next := m.recall + dir
+	if next < 0 || next > len(m.history) {
+		return
+	}
+	if m.recall == len(m.history) {
+		m.draft = m.editor.Value()
+	}
+	m.recall = next
+	if next == len(m.history) {
+		m.editor.SetValue(m.draft)
+		return
+	}
+	m.editor.SetValue(m.history[next])
+}
+
+func (m *Model) submit() tea.Cmd {
+	text := strings.TrimSpace(m.editor.Value())
+	if text == "" {
+		return nil
+	}
+	m.history = append(m.history, text)
+	if over := len(m.history) - m.opts.UI.HistorySize; over > 0 {
+		m.history = m.history[over:]
+	}
+	m.recall, m.draft = len(m.history), ""
+	m.editor.Reset()
+	m.transcript.Append(&UserEntry{Text: text})
+	m.transcript.Bottom()
+	cmds := []tea.Cmd{m.resetCaret()}
+	if m.opts.OnSubmit != nil {
+		cmds = append(cmds, m.opts.OnSubmit(text))
+	}
+	return tea.Batch(cmds...)
+}
+
+func (m *Model) editorView() editorView {
+	k := m.opts.Kit
+	g := k.Glyphs()
+	prefix := k.Paint(kit.TonePrimary, g.Cursor) + " "
+	return editorView{
+		prefix: prefix, cont: spaces(kit.Width(prefix)),
+		placeholder: m.opts.Text.Placeholder, caretOn: m.caretOn, maxRows: m.opts.UI.PromptMaxRows,
+	}
+}
+
+func (m *Model) promptLines() []string {
+	return m.editor.Render(m.opts.Kit, m.width, m.editorView())
+}
+
+func (m *Model) transcriptHeight() int {
+	return max(0, m.height-chromeRows-len(m.promptLines()))
+}
+
+// View renders the whole screen: exactly height lines of width cells.
+func (m *Model) View() tea.View {
+	v := tea.NewView(m.render())
+	v.AltScreen = true
+	if m.opts.UI.Mouse {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
+	v.WindowTitle = m.opts.Text.Name
+	return v
+}
+
+func (m *Model) render() string {
+	if m.width <= 0 || m.height <= 0 {
+		return ""
+	}
+	k := m.opts.Kit
+	prompt := m.promptLines()
+	body, below := m.transcript.View(k, m.width, max(0, m.height-chromeRows-len(prompt)))
+	rule := k.Rule(m.width)
+	if below > 0 {
+		note := " " + fmt.Sprintf(m.opts.Text.ScrollMore, below) + " "
+		rule = k.Spread("", k.Paint(kit.ToneMuted, note), "", m.width)
+	}
+	lines := make([]string, 0, m.height)
+	lines = append(lines, m.header(), k.Rule(m.width))
+	lines = append(lines, body...)
+	lines = append(lines, rule)
+	lines = append(lines, prompt...)
+	lines = append(lines, m.status())
+	if len(lines) > m.height {
+		lines = lines[len(lines)-m.height:]
+	}
+	for i, l := range lines {
+		// Last line of defence: nothing may wrap the terminal.
+		lines[i] = ansi.Truncate(l, m.width, "")
+	}
+	return strings.Join(lines, "\n")
+}
+
+func (m *Model) header() string {
+	k := m.opts.Kit
+	session := m.info.Session
+	if session == "" {
+		session = m.opts.Text.Untitled
+	}
+	model := m.info.Model
+	if model == "" {
+		model = m.opts.Text.NoModel
+	}
+	left := k.Wordmark(m.opts.Text.Name, false)
+	return fitBar(left, k.Paint(kit.ToneMuted, session), k.Paint(kit.ToneStrong, model), m.width, k.Spread)
+}
+
+func (m *Model) status() string {
+	k := m.opts.Kit
+	t := m.opts.Text
+	center := k.Join(kit.ToneMuted,
+		fmt.Sprintf(t.StatusEffort, m.info.Effort),
+		fmt.Sprintf(t.StatusTokens, shortCount(m.info.Usage.Total())),
+		m.info.Cost.String(),
+	)
+	right := fmt.Sprintf(t.StatusContext, int(m.info.Context*percent))
+	return fitBar(t.Brand, center, right, m.width, k.StatusBar)
+}
+
+// fitBar lays out a three-part bar, dropping the middle part when the
+// terminal is too narrow for all three.
+func fitBar(left, center, right string, width int, layout func(l, c, r string, w int) string) string {
+	if line := layout(left, center, right, width); kit.Width(line) <= width {
+		return line
+	}
+	return layout(left, "", right, width)
+}

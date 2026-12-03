@@ -24,6 +24,16 @@ func (k *Kit) Caret(on bool) string {
 	return k.s.primary.Render(k.g.Caret)
 }
 
+// CaretOver renders the cell under a text caret: the character inverted
+// while the caret is on, plain while it is off. Pass a space at the end
+// of the input.
+func (k *Kit) CaretOver(ch string, on bool) string {
+	if on {
+		return k.s.cursor.Render(ch)
+	}
+	return k.s.text.Render(ch)
+}
+
 // Wordmark renders "> name▮" as in the site header.
 func (k *Kit) Wordmark(name string, caretOn bool) string {
 	return k.s.muted.Render(k.g.Cursor) + " " + k.s.strong.Render(name) + k.Caret(caretOn)

@@ -49,4 +49,5 @@ tests runs `goleak.VerifyTestMain`. `internal/archtest` enforces that.
 | `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.1 µs, 70 allocs | #16 |
 | `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70–77 ns, 0 allocs (amortized) | #82 |
 | `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104–108 ns, 2 allocs | #82 |
+| `tui.BenchmarkView500`: one full shell frame with a 500-message transcript, 120×40 | 78 µs, 175 allocs | #19 |
 | `wordmark.BenchmarkFrame`: render one splash frame | 0.27 ms | #9 |
