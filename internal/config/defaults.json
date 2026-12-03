@@ -1,0 +1,43 @@
+{
+  "ui": {
+    "theme": "mono",
+    "fps": 30,
+    "animations": true,
+    "show_thinking": false,
+    "caret_period": "1.1s",
+    "rise_duration": "150ms",
+    "splash_duration": "1.2s"
+  },
+  "runtime": {
+    "workers": 32,
+    "slots": { "cpu": 8, "fs": 16, "net": 64, "model": 64 },
+    "memory_budget": "256MiB"
+  },
+  "files": {
+    "max_read_size": "8MiB",
+    "write_lock_stripes": 64
+  },
+  "bus": {
+    "subscriber_buffer": 1024
+  },
+  "state": {
+    "dir": "~/.wandersim"
+  },
+  "transport": {
+    "python": "python",
+    "module": "wreq_sidecar",
+    "emulation": "Chrome137",
+    "start_timeout": "10s",
+    "idle_timeout": "2m",
+    "request_timeout": "10m"
+  },
+  "context": {
+    "auto_compact_at": 0.85
+  },
+  "swarm": {
+    "ask_first": true,
+    "intent_threshold": 0.6,
+    "max_agents": 0,
+    "retry_budget": 2
+  }
+}
