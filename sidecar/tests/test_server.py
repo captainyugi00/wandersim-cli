@@ -1,3 +1,5 @@
+import asyncio
+import io
 import json
 import time
 
@@ -5,6 +7,7 @@ from conftest import CHUNK_GAP, CHUNKS, Sidecar
 
 from wreq_sidecar import protocol as p
 from wreq_sidecar.protocol import Type
+from wreq_sidecar.server import Server
 
 
 def request(sid: int, url: str, method: str = "GET", body: bytes = b"", **meta: object) -> p.Frame:
@@ -69,6 +72,24 @@ def test_multiplexed_and_cancel(sidecar: Sidecar, origin: str) -> None:
         assert f
         seen.setdefault(f.stream, []).append(f.type)
     assert seen[10] == [Type.ERROR]
+
+
+def test_cancel_before_start_still_reports(origin: str) -> None:
+    # Dispatching REQUEST and CANCEL in one loop step cancels the task
+    # before its first step, so its body never runs.
+    out = io.BytesIO()
+    server = Server(io.BytesIO(), out, None)
+
+    async def scenario() -> None:
+        server._dispatch(request(12, origin + "/hang"))
+        server._dispatch(p.Frame(Type.CANCEL, 12))
+        await asyncio.sleep(0)
+        await asyncio.sleep(0)
+
+    asyncio.run(scenario())
+    f = p.read(io.BytesIO(out.getvalue()))
+    assert f and f.stream == 12 and f.type is Type.ERROR
+    assert json.loads(f.payload)["kind"] == "cancelled"
 
 
 def test_connect_error_and_bad_request(sidecar: Sidecar) -> None:

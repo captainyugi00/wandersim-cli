@@ -100,12 +100,19 @@ class Server:
                 return
             task = asyncio.get_running_loop().create_task(self._handle(frame))
             self._tasks[frame.stream] = task
-            task.add_done_callback(lambda _t, s=frame.stream: self._tasks.pop(s, None))
+            task.add_done_callback(lambda t, s=frame.stream: self._finished(s, t))
         elif frame.type is Type.CANCEL:
             if task := self._tasks.get(frame.stream):
                 task.cancel()
         else:
             self._writer.error(frame.stream, ErrorKind.PROTOCOL, f"unexpected {frame.type.name}")
+
+    def _finished(self, stream: int, task: asyncio.Task[None]) -> None:
+        self._tasks.pop(stream, None)
+        # A task cancelled before its first step never runs _handle, so
+        # it cannot report itself: every stream must still end in a frame.
+        if task.cancelled():
+            self._writer.error(stream, ErrorKind.CANCELLED, "cancelled")
 
     async def _handle(self, frame: Frame) -> None:
         sid = frame.stream
