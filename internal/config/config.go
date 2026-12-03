@@ -262,13 +262,12 @@ type Model struct {
 
 // UI configures rendering and motion.
 type UI struct {
-	Theme          string   `json:"theme"`
-	FPS            int      `json:"fps"`
-	Animations     bool     `json:"animations"`
-	ShowThinking   bool     `json:"show_thinking"`
-	CaretPeriod    Duration `json:"caret_period"`
-	RiseDuration   Duration `json:"rise_duration"`
-	SplashDuration Duration `json:"splash_duration"`
+	Theme        string   `json:"theme"`
+	FPS          int      `json:"fps"`
+	Animations   bool     `json:"animations"`
+	ShowThinking bool     `json:"show_thinking"`
+	CaretPeriod  Duration `json:"caret_period"`
+	RiseDuration Duration `json:"rise_duration"`
 	// Mouse enables wheel scrolling and clickable cards. Terminals then
 	// need shift+drag to select text.
 	Mouse bool `json:"mouse"`
@@ -294,7 +293,8 @@ type UI struct {
 	HistorySize int `json:"history_size"`
 	// DiffRows is how many diff lines the diff viewer shows at once.
 	DiffRows int `json:"diff_rows"`
-	// TabWidth is how many columns a tab expands to in the diff viewer.
+	// TabWidth is how many columns a tab expands to in the diff viewer
+	// and in answers' code blocks.
 	TabWidth int `json:"tab_width"`
 	// SwarmRows caps how many steps of one layer a swarm turn lists.
 	SwarmRows int `json:"swarm_rows"`

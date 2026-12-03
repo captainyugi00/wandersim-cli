@@ -50,6 +50,13 @@
     "shirt_4": "#f2f2f2",
     "shirt_4_shade": "#bdbdbd",
     "trousers": "#2e2e2e",
-    "trousers_shade": "#202020"
+    "trousers_shade": "#202020",
+    "link": "@foreground",
+    "syntax_keyword": "@foreground",
+    "syntax_type": "@chart_2",
+    "syntax_func": "@foreground",
+    "syntax_string": "@chart_3",
+    "syntax_number": "@chart_2",
+    "syntax_comment": "@chart_4"
   }
 }

@@ -6,7 +6,6 @@
     "show_thinking": false,
     "caret_period": "1.1s",
     "rise_duration": "150ms",
-    "splash_duration": "1.2s",
     "mouse": true,
     "prompt_max_rows": 8,
     "scroll_step": 3,

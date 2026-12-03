@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 )
 
@@ -152,6 +150,3 @@ func (t *Transcript) View(k *kit.Kit, width, height int) (lines []string, below 
 func wrap(k *kit.Kit, text string, width int, tone kit.Tone, prefix, indent string) []string {
 	return k.Wrap(text, width, tone, prefix, indent)
 }
-
-// wrapPlain word-wraps unstyled text to width cells.
-func wrapPlain(text string, width int) string { return ansi.Wrap(text, width, "") }

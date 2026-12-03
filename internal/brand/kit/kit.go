@@ -22,6 +22,8 @@ type Kit struct {
 	th theme.Theme
 	g  glyph.Set
 	s  styles
+	// marks holds every combination of inline marks, built once.
+	marks [markCombos]lipgloss.Style
 }
 
 // styles are the precomputed text styles, one per role.
@@ -29,6 +31,7 @@ type styles struct {
 	text, strong, muted, dim, primary, danger, success, thinking lipgloss.Style
 	inverted, selected, chip, chipOutline, card                  lipgloss.Style
 	added, removed                                               lipgloss.Style
+	keyword, typ, fn, str, number, comment                       lipgloss.Style
 	barFull, barEmpty, border, cursor                            lipgloss.Style
 }
 
@@ -37,7 +40,7 @@ type styles struct {
 func New(th theme.Theme, g glyph.Set) *Kit {
 	c := th.Color
 	base := lipgloss.NewStyle()
-	return &Kit{th: th, g: g, s: styles{
+	k := &Kit{th: th, g: g, s: styles{
 		text:        base.Foreground(c(theme.Foreground)),
 		strong:      base.Foreground(c(theme.Foreground)).Bold(true),
 		muted:       base.Foreground(c(theme.MutedForeground)),
@@ -57,7 +60,15 @@ func New(th theme.Theme, g glyph.Set) *Kit {
 		cursor:      base.Foreground(c(theme.PrimaryForeground)).Background(c(theme.Primary)),
 		added:       base.Foreground(c(theme.DiffAdded)),
 		removed:     base.Foreground(c(theme.DiffRemoved)),
+		keyword:     base.Foreground(c(theme.SyntaxKeyword)).Bold(true),
+		typ:         base.Foreground(c(theme.SyntaxType)),
+		fn:          base.Foreground(c(theme.SyntaxFunc)),
+		str:         base.Foreground(c(theme.SyntaxString)),
+		number:      base.Foreground(c(theme.SyntaxNumber)),
+		comment:     base.Foreground(c(theme.SyntaxComment)).Italic(true),
 	}}
+	k.buildMarks()
+	return k
 }
 
 // Theme returns the kit's theme.
@@ -82,6 +93,13 @@ const (
 	// ToneAdded and ToneRemoved mark what a diff adds and removes.
 	ToneAdded
 	ToneRemoved
+	// Syntax tones color highlighted code.
+	ToneKeyword
+	ToneType
+	ToneFunc
+	ToneString
+	ToneNumber
+	ToneComment
 )
 
 // Paint renders s in the given tone.
@@ -107,6 +125,18 @@ func (k *Kit) tone(t Tone) lipgloss.Style {
 		return k.s.removed
 	case ToneThinking:
 		return k.s.thinking
+	case ToneKeyword:
+		return k.s.keyword
+	case ToneType:
+		return k.s.typ
+	case ToneFunc:
+		return k.s.fn
+	case ToneString:
+		return k.s.str
+	case ToneNumber:
+		return k.s.number
+	case ToneComment:
+		return k.s.comment
 	default:
 		return k.s.text
 	}

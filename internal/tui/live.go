@@ -7,7 +7,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
@@ -55,9 +58,11 @@ const (
 // block is one piece of a turn, in arrival order: a run of thinking, a
 // run of answer text, or a tool card.
 type block struct {
-	kind    blockKind
-	text    strings.Builder
-	card    toolCard
+	kind blockKind
+	text strings.Builder
+	card toolCard
+	// md renders a text block's markdown as it streams.
+	md      *markdown.Doc
 	ask     *askCard
 	consent *consentCard
 	swarm   domain.SwarmProgress
@@ -88,6 +93,8 @@ type LiveEntry struct {
 	headers []int
 	// swarmRows caps the steps listed per swarm layer (ui.swarm_rows).
 	swarmRows int
+	// render renders answer text as markdown.
+	render *markdown.Renderer
 }
 
 func newLiveEntry(text *Text, shown *bool) *LiveEntry {
@@ -127,7 +134,7 @@ func (e *LiveEntry) answer() string {
 	var b strings.Builder
 	for _, bl := range e.blocks {
 		if bl.kind == blockText {
-			b.WriteString(bl.text.String())
+			b.WriteString(bl.md.Text())
 		}
 	}
 	return b.String()
@@ -142,7 +149,11 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 	}
 	switch c := c.(type) {
 	case domain.TextDelta:
-		e.run(blockText).text.WriteString(c.Text)
+		b := e.run(blockText)
+		if b.md == nil {
+			b.md = e.render.Doc()
+		}
+		b.md.Append(c.Text)
 		e.lastDelta, e.rising = now, true
 	case domain.ThinkingDelta:
 		e.run(blockThinking).text.WriteString(c.Text)
@@ -186,6 +197,9 @@ func (e *LiveEntry) finish(state turnState, failure string) {
 		}
 		if b.kind == blockConsent && b.consent.open() {
 			b.consent.unanswered = true
+		}
+		if b.kind == blockText {
+			b.md.Finish()
 		}
 	}
 	e.touch()
@@ -257,10 +271,10 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			e.headers = append(e.headers, len(out))
 			out = append(out, e.thinkingLines(k, b.text.String(), width)...)
 		case blockText:
-			lines := wrap(k, b.text.String(), width, kit.ToneText, "", "")
-			if e.rising && i == lastText {
-				rows := strings.Split(wrapPlain(b.text.String(), width), "\n")
-				lines[len(lines)-1] = k.Paint(kit.ToneDim, rows[len(rows)-1])
+			lines := b.md.Lines(k, width)
+			if e.rising && i == lastText && len(lines) > 0 {
+				// The newest row rises: drawn dim until it settles.
+				lines[len(lines)-1] = k.Paint(kit.ToneDim, ansi.Strip(lines[len(lines)-1]))
 			}
 			out = append(out, lines...)
 		case blockTool:

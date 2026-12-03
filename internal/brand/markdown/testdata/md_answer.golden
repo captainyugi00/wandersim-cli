@@ -1,0 +1,35 @@
+Close the session
+
+I read the project overview. Run go test ./...
+first; see the guide
+(https://wandersim.lol/docs) and mind
+snake_case_names.
+
+Plan
+
+1. Survey: map the packages the change touches
+2. Edit: one small agent per file
+  + nested: each with a narrow brief
+3. Guess Verify: run the tests
+
+│ Sessions are stateless: all state is the
+│ config plus the transcript.
+
+step    agents  time
+--------------------
+survey    1       2s
+edit      n      14s
+
+------------------------------------------------
+
+╭──────────────────────────────────────────────╮
+│ ○ ○ ○                go                  [x] │
+├──────────────────────────────────────────────┤
+│ // Close stops the session.                  │
+│ func (s *Session) Close() error {            │
+│     s.cancel() /* stop */                    │
+│     return s.wait("done", 42)                │
+│ }                                            │
+╰──────────────────────────────────────────────╯
+
+The mock provider stops here.

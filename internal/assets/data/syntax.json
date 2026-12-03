@@ -1,0 +1,65 @@
+{
+  "code_title": "code",
+  "languages": [
+    {
+      "names": ["go", "golang"],
+      "keywords": ["break", "case", "chan", "const", "continue", "default", "defer", "else", "fallthrough", "for", "func", "go", "goto", "if", "import", "interface", "map", "package", "range", "return", "select", "struct", "switch", "type", "var", "nil", "true", "false", "iota"],
+      "types": ["any", "bool", "byte", "complex64", "complex128", "error", "float32", "float64", "int", "int8", "int16", "int32", "int64", "rune", "string", "uint", "uint8", "uint16", "uint32", "uint64", "uintptr"],
+      "line_comment": ["//"],
+      "block_comment": ["/*", "*/"],
+      "quotes": ["\"", "'", "`"]
+    },
+    {
+      "names": ["python", "py"],
+      "keywords": ["and", "as", "assert", "async", "await", "break", "class", "continue", "def", "del", "elif", "else", "except", "finally", "for", "from", "global", "if", "import", "in", "is", "lambda", "nonlocal", "not", "or", "pass", "raise", "return", "try", "while", "with", "yield", "None", "True", "False", "self"],
+      "types": ["bool", "bytes", "dict", "float", "int", "list", "object", "set", "str", "tuple"],
+      "line_comment": ["#"],
+      "quotes": ["\"", "'"]
+    },
+    {
+      "names": ["javascript", "js", "jsx", "typescript", "ts", "tsx", "mjs"],
+      "keywords": ["async", "await", "break", "case", "catch", "class", "const", "continue", "default", "delete", "do", "else", "export", "extends", "finally", "for", "from", "function", "if", "import", "in", "instanceof", "interface", "let", "new", "of", "return", "switch", "this", "throw", "try", "type", "typeof", "var", "void", "while", "yield", "null", "undefined", "true", "false"],
+      "types": ["any", "boolean", "never", "number", "object", "string", "unknown", "void", "Array", "Map", "Promise", "Record", "Set"],
+      "line_comment": ["//"],
+      "block_comment": ["/*", "*/"],
+      "quotes": ["\"", "'", "`"]
+    },
+    {
+      "names": ["rust", "rs"],
+      "keywords": ["as", "async", "await", "break", "const", "continue", "crate", "else", "enum", "extern", "fn", "for", "if", "impl", "in", "let", "loop", "match", "mod", "move", "mut", "pub", "ref", "return", "self", "Self", "static", "struct", "super", "trait", "type", "unsafe", "use", "where", "while", "true", "false"],
+      "types": ["bool", "char", "f32", "f64", "i8", "i16", "i32", "i64", "i128", "isize", "str", "u8", "u16", "u32", "u64", "u128", "usize", "String", "Vec", "Option", "Result", "Box"],
+      "line_comment": ["//"],
+      "block_comment": ["/*", "*/"],
+      "quotes": ["\""]
+    },
+    {
+      "names": ["c", "h", "cpp", "c++", "cc", "hpp", "java", "cs", "csharp", "kotlin", "kt", "swift"],
+      "keywords": ["auto", "break", "case", "catch", "class", "const", "continue", "default", "delete", "do", "else", "enum", "extends", "final", "for", "fun", "func", "goto", "if", "implements", "import", "include", "let", "namespace", "new", "package", "private", "protected", "public", "return", "sizeof", "static", "struct", "switch", "template", "this", "throw", "try", "typedef", "union", "using", "val", "var", "virtual", "void", "volatile", "while", "null", "nullptr", "true", "false"],
+      "types": ["bool", "byte", "char", "double", "float", "int", "long", "short", "signed", "unsigned", "size_t", "string", "String", "Int", "Boolean"],
+      "line_comment": ["//"],
+      "block_comment": ["/*", "*/"],
+      "quotes": ["\"", "'"]
+    },
+    {
+      "names": ["sh", "bash", "shell", "zsh", "console", "fish", "ps1", "powershell"],
+      "keywords": ["case", "do", "done", "elif", "else", "esac", "export", "fi", "for", "function", "if", "in", "local", "return", "then", "until", "while", "echo", "cd", "set", "unset"],
+      "types": [],
+      "line_comment": ["#"],
+      "quotes": ["\"", "'"]
+    },
+    {
+      "names": ["json", "jsonc"],
+      "keywords": ["true", "false", "null"],
+      "types": [],
+      "line_comment": ["//"],
+      "quotes": ["\""]
+    },
+    {
+      "names": ["yaml", "yml", "toml"],
+      "keywords": ["true", "false", "null", "yes", "no"],
+      "types": [],
+      "line_comment": ["#"],
+      "quotes": ["\"", "'"]
+    }
+  ]
+}
