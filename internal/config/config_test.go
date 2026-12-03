@@ -170,3 +170,21 @@ func TestResolveDir(t *testing.T) {
 		}
 	}
 }
+
+func TestWorktreeResolveDir(t *testing.T) {
+	home, state := filepath.FromSlash("/home/u"), filepath.FromSlash("/state")
+	tests := map[string]string{
+		"worktrees": filepath.Join(state, "worktrees"),
+		"~/trees":   filepath.Join(home, "trees"),
+		"a/b":       filepath.Join(state, "a", "b"),
+	}
+	for in, want := range tests {
+		if got := (Worktree{Dir: in}).ResolveDir(home, state); got != want {
+			t.Errorf("ResolveDir(%q) = %q, want %q", in, got, want)
+		}
+	}
+	var c Cleanup
+	if err := c.UnmarshalText([]byte("sometimes")); err == nil {
+		t.Fatal("unknown cleanup policy must be rejected")
+	}
+}

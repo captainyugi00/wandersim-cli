@@ -128,3 +128,17 @@ type AgentProgressed struct {
 }
 
 func (AgentProgressed) isEvent() {}
+
+// WorktreeChanged reports a worktree created, finished, removed or
+// failed. Meta.Agent is the worktree's owner. Branch is the agent's
+// branch, Base the commit it started from, Path its directory.
+type WorktreeChanged struct {
+	Meta
+	Worktree WorktreeID
+	Branch   string
+	Base     string
+	Path     string
+	Status   WorktreeStatus
+}
+
+func (WorktreeChanged) isEvent() {}
