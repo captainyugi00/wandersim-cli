@@ -136,6 +136,8 @@ func (c Config) Validate() error {
 	v.nonEmpty("worktree.git", c.Worktree.Git)
 	v.positiveDur("worktree.git_timeout", c.Worktree.GitTimeout)
 	v.positive("worktree.max_active", c.Worktree.MaxActive)
+	v.positiveDur("worktree.diff_debounce", c.Worktree.DiffDebounce)
+	v.positiveSize("worktree.diff_max_size", c.Worktree.DiffMaxSize)
 	if !c.Worktree.Cleanup.Valid() {
 		v.fail("worktree.cleanup", "unknown cleanup policy")
 	}
