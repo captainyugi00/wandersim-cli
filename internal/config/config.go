@@ -212,6 +212,9 @@ type Swarm struct {
 	// MaxSteps caps model calls in one agent turn (each tool round trip
 	// is a step), so a looping model cannot run forever.
 	MaxSteps int `json:"max_steps"`
+	// Verify is the shell command each command verifier (build, test,
+	// lint) runs in the workspace; it passes when the command exits 0.
+	Verify map[string]string `json:"verify"`
 }
 
 // Mock configures the scripted provider that drives the UI until the

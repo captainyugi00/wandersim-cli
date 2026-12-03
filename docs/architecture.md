@@ -167,3 +167,24 @@ plan has one step per agent the user asked for; dependencies on a
 fanned step cover every copy. `plan.View` draws a plan as a site-style
 tree with the brand kit, one open folder per layer and the category as
 a chip; its copy lives in `assets/data/plan.json`.
+
+### Verifiers (`swarm/verify`)
+
+A `verify.Verifier` checks one step's work, a `Target` (the step, its
+agent, and the workspace paths that agent changed), and returns a
+`Verdict`: passed, or a detail that is fed back to the agent when it
+retries. A `verify.Suite` composes them. Each category has default
+checks in `assets/data/verifiers.json`; a step's own `Checks` come
+after them, without repeats. `Suite.Validate` rejects a plan naming an
+unregistered verifier before it runs.
+
+| verifier | passes when |
+|---|---|
+| `build`, `test`, `lint` | the command in `swarm.verify` exits 0; a check's arguments replace the command |
+| `file-exists` | every path in its arguments exists |
+| `diff-scope` | every changed path matches the step's `Scope` or the check's arguments; with neither, it passes |
+
+Command verifiers run through the shell tool, so each holds a governor
+CPU slot while it runs. By default only `verify` steps run commands;
+implement, test and document steps are held to their scope. Verifiers
+are registered in `internal/app` like tools and commands.

@@ -10,7 +10,7 @@
         {"id": "edit", "category": "implement", "brief": "make the change", "deps": ["outline"], "fan": true},
         {"id": "cover", "category": "test", "brief": "add or update tests for the change", "deps": ["outline"], "fan": true},
         {"id": "check", "category": "verify", "brief": "build, lint and run the tests", "deps": ["edit", "cover"]},
-        {"id": "notes", "category": "document", "brief": "update the docs the change affects", "deps": ["edit"]}
+        {"id": "notes", "category": "document", "brief": "update the docs the change affects", "deps": ["edit"], "scope": ["docs/**", "**/*.md"]}
       ]
     },
     {

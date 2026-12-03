@@ -173,7 +173,7 @@ func (f files) glob(ctx context.Context, _ domain.AgentID, a globArgs) (string, 
 	}
 	var out []string
 	err := f.walk(ctx, ".", func(p string, _ fs.DirEntry) error {
-		if matchGlob(a.Pattern, p) {
+		if MatchGlob(a.Pattern, p) {
 			out = append(out, p)
 		}
 		return nil
@@ -205,7 +205,7 @@ func (f files) grep(ctx context.Context, _ domain.AgentID, a grepArgs) (string, 
 	var out []string
 	more := false
 	err = f.walk(ctx, root, func(p string, d fs.DirEntry) error {
-		if a.Glob != "" && !matchGlob(a.Glob, p) {
+		if a.Glob != "" && !MatchGlob(a.Glob, p) {
 			return nil
 		}
 		info, err := d.Info()

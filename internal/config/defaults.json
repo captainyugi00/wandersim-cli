@@ -65,7 +65,12 @@
     "intent_threshold": 0.6,
     "max_agents": 0,
     "retry_budget": 2,
-    "max_steps": 24
+    "max_steps": 24,
+    "verify": {
+      "build": "go build ./...",
+      "test": "go test ./...",
+      "lint": "go vet ./..."
+    }
   },
   "mock": {
     "token_delay": "25ms"

@@ -5,10 +5,10 @@ import (
 	"strings"
 )
 
-// matchGlob reports whether the slash path name matches pattern. Within
+// MatchGlob reports whether the slash path name matches pattern. Within
 // a segment it follows path.Match; a "**" segment matches any number of
 // segments, including none.
-func matchGlob(pattern, name string) bool {
+func MatchGlob(pattern, name string) bool {
 	return matchParts(strings.Split(pattern, "/"), strings.Split(name, "/"))
 }
 
