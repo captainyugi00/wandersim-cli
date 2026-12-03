@@ -57,6 +57,9 @@
     "syntax_func": "@foreground",
     "syntax_string": "@chart_3",
     "syntax_number": "@chart_2",
-    "syntax_comment": "@chart_4"
+    "syntax_comment": "@chart_4",
+    "desk": "#343434",
+    "desk_shade": "#262626",
+    "chair": "#1f1f1f"
   }
 }

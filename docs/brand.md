@@ -28,8 +28,10 @@ CSS also defines two more palettes; we ship them as alternative themes.
 The `/world` sprites add terminal-only tokens with no site
 counterpart: `outline`, three skin tones, four hair colors and four
 shirts (each with a `_shade` or `_light` partner for one-side shading),
-and `trousers`. Mono keeps them greyscale; the people read through
-value contrast and the outline.
+and `trousers`. The furniture has its own `desk`, `desk_shade` and
+`chair`, in values apart from every shirt, so a seated worker never
+merges with the desk. Mono keeps them all greyscale; the people read
+through value contrast and the outline.
 
 Values live in `internal/assets/data/themes/*.json`, never in Go code.
 Terminal-only tokens color rendered answers: `link` and the `syntax_*`

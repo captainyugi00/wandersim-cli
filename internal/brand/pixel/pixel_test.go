@@ -181,6 +181,15 @@ func TestDegradesTo256(t *testing.T) {
 				t.Errorf("%s: %s collapses into the outline or floor", name, tok)
 			}
 		}
+		// A seated worker's shirt sits on the desk and the chair: no
+		// shirt may share their color, in truecolor or in 256 colors.
+		for _, f := range []theme.Token{theme.Desk, theme.DeskShade, theme.Chair} {
+			for _, s := range []theme.Token{theme.Shirt1, theme.Shirt2, theme.Shirt3, theme.Shirt4} {
+				if th.Color(f) == th.Color(s) || ansi.Convert256(th.Color(f)) == ansi.Convert256(th.Color(s)) {
+					t.Errorf("%s: %s and %s share a color", name, f, s)
+				}
+			}
+		}
 	}
 }
 

@@ -423,6 +423,39 @@ func TestContentErrors(t *testing.T) {
 	}
 }
 
+// A seated worker sits beside the monitor, never over it: no pixel of
+// the work pose lands on the monitor, which is everything of the desk
+// above its top edge (the first row the desk fills edge to edge).
+func TestWorkerClearsMonitor(t *testing.T) {
+	c := content(t)
+	sp, l := c.sp, c.file.Layout
+	desk := sp.deskBusy.At(0)
+	top := 0
+	for ; top < desk.H; top++ {
+		full := true
+		for x := range desk.W {
+			full = full && desk.Role(x, top) != pixel.Transparent
+		}
+		if full {
+			break
+		}
+	}
+	dy := desk.H - l.Stand
+	for _, f := range sp.work.Frames {
+		for y := range f.H {
+			for x := range f.W {
+				ry := dy + y
+				if f.Role(x, y) == pixel.Transparent || ry < 0 || ry >= top {
+					continue
+				}
+				if desk.Role(l.Seat+x, ry) != pixel.Transparent {
+					t.Fatalf("worker pixel %d,%d covers the monitor at %d,%d", x, y, l.Seat+x, ry)
+				}
+			}
+		}
+	}
+}
+
 // BenchmarkFrame1000 is one shell frame of a 1000-agent swarm mid-run:
 // draining due events, stepping, drawing and encoding, 120×40.
 func BenchmarkFrame1000(b *testing.B) {

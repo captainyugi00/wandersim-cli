@@ -465,7 +465,9 @@ commons room. Past a room's capacity agents become counters, so a
 thousand agents cost what a full room does. Agents are 12×16-pixel
 outlined figures; each picks a skin, hair and shirt from the `looks`
 slots in `world.json` by a hash of its ID, so it looks the same in
-every session. Newcomers appear at the door or the nearest free spot
+every session. A desk keeps its monitor to one side and its worker's
+seat (`layout.seat`) to the other, so a seated worker, seen from
+behind, never covers the screen. Newcomers appear at the door or the nearest free spot
 beside it, never on top of another agent.
 
 Drawing goes through `brand/pixel`: a canvas of theme colors, sprite

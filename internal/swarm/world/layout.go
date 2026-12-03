@@ -98,7 +98,7 @@ func (w *World) place(r *room, x, y, width, height int) {
 			break
 		}
 		dx := ix + i*pitch
-		stand := point{x: dx + (sp.desk.W-sp.agent.W)/2, y: deskY + sp.desk.H - l.Stand}
+		stand := point{x: dx + l.Seat, y: deskY + sp.desk.H - l.Stand}
 		r.desks = append(r.desks, desk{x: dx, y: deskY, cat: c, stand: stand})
 	}
 	floorY := deskY + sp.desk.H - l.Stand + sp.agent.H + l.RowGap
