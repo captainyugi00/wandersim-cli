@@ -22,6 +22,7 @@
   "packages": {
     ".": {
       "package-name": "wandersim",
+      "initial-version": "0.1.0",
       "changelog-path": "CHANGELOG.md"
     }
   }
