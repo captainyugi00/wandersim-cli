@@ -106,14 +106,14 @@ jobs:
         run: go test -run '^$' -bench . -benchmem ./... | tee bench.txt
       - name: stress
         shell: bash
-        run: go test -count=1 -run TestThousandAgentsStayInBudget -v ./internal/app/ | tee stress.txt
+        run: go test -count=1 -run 'TestThousandAgent' -v ./internal/app/ | tee stress.txt
       - name: summary
         if: always()
         run: |
           {
             echo '### resource budget'
             echo '```'
-            grep 'agents in' stress.txt || true
+            grep -E 'agents in|swarm in' stress.txt || true
             cat bench.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"

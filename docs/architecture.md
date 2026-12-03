@@ -332,6 +332,56 @@ when nothing moves; a bus event wakes it (`commands.Waker`).
 synthetic swarm of `n` agents, so the view can be seen before the
 executor exists.
 
+### Executor (`swarm/executor`)
+
+`executor.Run(ctx, plan)` runs a plan one layer at a time. Each step of
+a layer is queued on the governor's worker pool as a short-lived agent
+with the ID `<run>/<step>`: a `chat.Conversation` in a session of its
+own, stored under `<state>/swarm` so `/resume` does not list it, with
+the main agent's coding and self tools and its own runtime manual. A turn
+holds a model slot, so a thousand agents cost at most the configured
+workers and model calls at once; `swarm.max_agents` caps agents alive at
+once further when it is not zero.
+
+After its turn a step is verified with the suite. A failed check is
+said back to the agent, which tries again with the failures in its
+prompt, up to `swarm.retry_budget` retries. A step that still fails, or
+whose agent errors, halts its layer: the layer's other steps are
+cancelled, the run returns `ErrLayerFailed`, and later layers never
+start. Each step agent holds a liveness lease while it runs; waiting
+for a model slot or for its checks pauses the clock, and an agent the
+tracker reaps fails its step (with `liveness.ErrReaped`) and so its
+layer. Cancelling the run's context stops it the same way. In every
+case nothing of the layer is still running when `Run` returns. Prompts
+and verdict copy live in `assets/data/executor.json`.
+
+#### Swarm events
+
+The executor publishes on the bus, which the transcript and the world
+view follow:
+
+| event | when |
+|---|---|
+| `PlanReady{Task, Layers}` | a run starts: every layer and step with its category, brief and assigned agent (`[]LayerProgress`); the world lays out rooms and desks from it |
+| `LayerChanged{Layer, Status: working, Done, Total}` | a layer starts (`Done` 0), and each time one of its steps finishes |
+| `LayerChanged{Meta.Agent, Layer, Done, Total}` | a step's agent joins its layer, just before it appears; the world moves it into the layer's room |
+| `LayerChanged{Status: done}` | every step of the layer passed |
+| `LayerChanged{Status: failed}` | the layer halted, or the run was cancelled |
+| `AgentStatusChanged{Status: idle, Note: brief}` | a step's agent appears, before it is spawned |
+| `AgentStatusChanged{Status: working}` | each attempt's turn starts |
+| `AgentStatusChanged{Status: verifying}` | the turn ended and the checks run |
+| `AgentSaid{Text}` | the verdict: the configured "verified", or the failed checks |
+| `AgentStatusChanged{Status: done}` | the step passed |
+| `AgentStatusChanged{Status: failed, Note}` | the step failed or was halted |
+
+Every event carries the swarm's session in `Meta.Session`; agent events
+carry the step agent's ID in `Meta.Agent`. Between `working` and
+`verifying` the agent's conversation publishes its own `AgentStreamed`
+chunks (thinking, text, tool calls and results), plus `ToolStarted` and
+`ToolFinished` around every tool call (any conversation does), under the same agent
+ID, and the file broker's `FileWritten` events carry it too; the
+executor reads those to give `diff-scope` the paths the agent changed.
+
 ## Updates (`internal/update`)
 
 Releases come only from GitHub Releases (see CONTRIBUTING.md,

@@ -38,6 +38,22 @@ The governor queues them, so concurrency stays at the configured caps.
 The CI job fails if either ceiling is crossed, and every package with
 tests runs `goleak.VerifyTestMain`. `internal/archtest` enforces that.
 
+### 1 000-agent swarm (`internal/app`, `TestThousandAgentSwarmStaysInBudget`)
+
+The scripted planner slices "fix the bug" into a 4-layer, 1 000-step
+plan, and `swarm/executor` runs it on the real middleware. Every step
+is a conversation in its own disk-backed session: it streams thinking,
+calls `read_file` through the file broker, streams its answer, and is
+verified. Layers wait for each other, so the 994-step layer queues on
+the pool.
+
+| measure | result | budget |
+|---|---|---|
+| peak goroutines | 37–60: the 32-worker cap plus a constant base | workers + base + 16 |
+| peak live heap | 4.3–4.9 MiB | 64 MiB |
+| wall time (8 model slots, 200 µs/token, two model calls per agent) | 13–17 s | n/a |
+| leaks after shutdown | none (goleak) | none |
+
 ### Benchmarks
 
 | benchmark | result | issue |
@@ -50,6 +66,7 @@ tests runs `goleak.VerifyTestMain`. `internal/archtest` enforces that.
 | `liveness.BenchmarkSweep10k`: one stale/reap sweep over 10 000 tracked agents | 175 µs, 0 allocs | #78 |
 | `journal.BenchmarkRecord`: keep one event in the recent-events ring | 13 ns, 0 allocs | #77 |
 | `meter.BenchmarkSnapshot`: read goroutines, heap, usage | 478 ns, 1 alloc | #14 |
+| `executor.BenchmarkRun1000`: run a 1 000-step layer of instant agents through the pool, model slots and verification | 2.7 ms (2.7 µs and 2 KB per agent), 24 500 allocs | #43 |
 | `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.1 µs, 70 allocs | #16 |
 | `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70–77 ns, 0 allocs (amortized) | #82 |
 | `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104–108 ns, 2 allocs | #82 |
