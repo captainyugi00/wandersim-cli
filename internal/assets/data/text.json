@@ -8,6 +8,7 @@
   "status_effort": "effort %s",
   "status_tokens": "%s tokens",
   "status_context": "ctx %d%%",
+  "status_update": "%s available · wandersim update",
   "scroll_more": "%d more below · end to follow",
   "thinking": "thinking",
   "welcome": "// ready. type a prompt, or / for commands.",

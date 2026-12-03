@@ -8,7 +8,7 @@ See [ADR 0001](adr/0001-layering.md). Dependencies point inward; depguard
 enforces it.
 
 ```
-app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports ─► domain
+app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► ports ─► domain
 ```
 
 ## Request path
@@ -307,3 +307,26 @@ when nothing moves; a bus event wakes it (`commands.Waker`).
 `/world` follows the live bus; `/world demo [n]` plays a seeded
 synthetic swarm of `n` agents, so the view can be seen before the
 executor exists.
+
+## Updates (`internal/update`)
+
+Releases come only from GitHub Releases (see CONTRIBUTING.md,
+"Releases"). `ports.ReleaseSource` lists them; its adapter,
+`adapters/github`, calls the REST API through `ports.Transport` (the
+wreq sidecar), following redirects itself and refusing to leave https.
+`update.Checker` picks the highest SemVer tag on the configured channel
+(`stable` skips pre-releases) and compares it with the running version.
+
+- **Throttled:** the answer is kept in `<state>/update.json` and reused
+  for `update.check_interval`; a failed check is not remembered.
+- **Non-blocking:** with `update.policy` `notify`, the shell submits one
+  check to the governor's pool under a `net` slot after it starts; a
+  newer release shows as a hint in the status bar. Offline, a missing
+  sidecar or a GitHub error stay silent.
+- **Release builds only:** GoReleaser stamps `buildinfo.release`. Dev
+  builds (`make build`, `go run`) never check.
+- `wandersim update --check` forces a check and prints the result.
+
+Settings (`update.*`): `policy` (`off`, `notify`), `channel` (`stable`,
+`prerelease`), `repo`, `api`, `check_interval`, `check_timeout`,
+`releases`, `max_metadata`, `max_redirects`.

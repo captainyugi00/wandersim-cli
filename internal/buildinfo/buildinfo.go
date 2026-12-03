@@ -12,18 +12,27 @@ var (
 	version = "dev"
 	commit  = "none"
 	date    = "unknown"
+	// release is "true" only in binaries built by the release pipeline
+	// (.goreleaser.yaml); everything else is a development build.
+	release = "false"
 )
+
+// releaseStamp is the value of release in release builds.
+const releaseStamp = "true"
 
 // Info describes the running binary.
 type Info struct {
 	Version string
 	Commit  string
 	Date    string
+	// Released is true for binaries published on GitHub Releases. Only
+	// they check for updates.
+	Released bool
 }
 
 // Get returns the build metadata of the running binary.
 func Get() Info {
-	return Info{Version: version, Commit: commit, Date: date}
+	return Info{Version: version, Commit: commit, Date: date, Released: release == releaseStamp}
 }
 
 // String renders the info on one line, e.g. "dev (none, unknown)".

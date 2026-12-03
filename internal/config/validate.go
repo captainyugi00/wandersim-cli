@@ -3,6 +3,7 @@ package config
 import (
 	"errors"
 	"fmt"
+	"strings"
 )
 
 // Validation bounds. They describe what the code can handle, not
@@ -117,6 +118,22 @@ func (c Config) Validate() error {
 	v.positive("introspection.event_history", c.Introspection.EventHistory)
 	v.positive("introspection.max_events", c.Introspection.MaxEvents)
 	v.positiveSize("introspection.max_event_size", c.Introspection.MaxEventSize)
+
+	if !c.Update.Policy.Valid() {
+		v.fail("update.policy", "unknown policy")
+	}
+	if !c.Update.Channel.Valid() {
+		v.fail("update.channel", "unknown channel")
+	}
+	if owner, name, ok := strings.Cut(c.Update.Repo, "/"); !ok || owner == "" || name == "" || strings.Contains(name, "/") {
+		v.fail("update.repo", "must be owner/name")
+	}
+	v.nonEmpty("update.api", c.Update.API)
+	v.positiveDur("update.check_interval", c.Update.CheckInterval)
+	v.positiveDur("update.check_timeout", c.Update.CheckTimeout)
+	v.positive("update.releases", c.Update.Releases)
+	v.positiveSize("update.max_metadata", c.Update.MaxMetadata)
+	v.notNegative("update.max_redirects", c.Update.MaxRedirects)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)

@@ -25,6 +25,8 @@ builds:
       - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.version={{ .Tag }}
       - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.commit={{ .ShortCommit }}
       - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.date={{ .Date }}
+      # Marks the binary as published, so it checks for updates.
+      - -X github.com/captainyugi00/wandersim-cli/internal/buildinfo.release=true
     mod_timestamp: "{{ .CommitTimestamp }}"
 
 archives:

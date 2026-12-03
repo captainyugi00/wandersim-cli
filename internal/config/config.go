@@ -38,6 +38,7 @@ type Config struct {
 	// Introspection bounds what agents can read about the CLI itself.
 	Introspection Introspection `json:"introspection"`
 	Worktree      Worktree      `json:"worktree"`
+	Update        Update        `json:"update"`
 }
 
 // Introspection bounds the self-awareness tools.
@@ -93,6 +94,27 @@ type Browser struct {
 type PortRange struct {
 	First int `json:"first"`
 	Last  int `json:"last"`
+}
+
+// Update configures checking GitHub Releases for new versions.
+type Update struct {
+	Policy  domain.UpdatePolicy  `json:"policy"`
+	Channel domain.UpdateChannel `json:"channel"`
+	// Repo is the GitHub repository releases come from, as owner/name.
+	Repo string `json:"repo"`
+	// API is the GitHub REST API base URL.
+	API string `json:"api"`
+	// CheckInterval is how long a check's answer is reused before the
+	// CLI asks GitHub again.
+	CheckInterval Duration `json:"check_interval"`
+	// CheckTimeout bounds one check, so a slow network never lingers.
+	CheckTimeout Duration `json:"check_timeout"`
+	// Releases is how many recent releases one check reads.
+	Releases int `json:"releases"`
+	// MaxMetadata caps the release listing read from the API.
+	MaxMetadata ByteSize `json:"max_metadata"`
+	// MaxRedirects bounds the redirects one request follows.
+	MaxRedirects int `json:"max_redirects"`
 }
 
 // Tools bounds what the coding tools return and run.

@@ -252,7 +252,7 @@ func runtimeManual(cfg config.Config, agent domain.AgentID, specs []domain.ToolS
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.
-func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO) error {
+func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO, u updates) error {
 	sh, err := newShell(ctx, cfg, d)
 	if err != nil {
 		return err
@@ -260,6 +260,10 @@ func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO) error {
 	defer sh.close()
 	p := tea.NewProgram(sh.model,
 		tea.WithContext(ctx), tea.WithInput(stdio.In), tea.WithOutput(stdio.Out), tea.WithFPS(cfg.UI.FPS))
+	// Background work ends when the shell does, before the stack closes.
+	bg, stopBg := context.WithCancel(ctx)
+	defer stopBg()
+	u.watch(bg, sh.rt.gov, p.Send)
 	_, err = p.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		// Interrupted from outside (signal): a normal way to leave.
