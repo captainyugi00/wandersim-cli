@@ -4,21 +4,15 @@ import (
 	"context"
 	"fmt"
 	"runtime"
-	"strconv"
 	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
 
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
-	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
@@ -38,10 +32,6 @@ const (
 	// stressSampleEvery is how often peaks are sampled.
 	stressSampleEvery = 2 * time.Millisecond
 )
-
-type counterIDs struct{ n atomic.Int64 }
-
-func (c *counterIDs) NewID() string { return "id" + strconv.FormatInt(c.n.Add(1), 36) }
 
 // peaks samples goroutines and live heap until stopped.
 type peaks struct {
@@ -86,31 +76,22 @@ func TestThousandAgentsStayInBudget(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 
-	models, scenes, err := mock.Load(assets.FS())
+	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
+	rt, err := newStack(ctx, cfg, t.TempDir())
 	if err != nil {
 		t.Fatal(err)
 	}
-	ids := &counterIDs{}
-	inner, err := mock.New(mock.Options{Models: models, Scenes: scenes, TokenDelay: stressTokenDelay, IDs: ids})
+	defer rt.close()
+	model, err := rt.model("")
 	if err != nil {
 		t.Fatal(err)
 	}
-	provider := resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps())
-	store, err := diskstore.Open(diskstore.Options{Dir: t.TempDir(), Clock: ports.SystemClock{}, PreviewLength: cfg.State.PreviewLength})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = store.Close() }()
-	events := bus.New[domain.Event]()
-	defer events.Close()
-	m := meter.New()
-	gov := governor.New(ctx, cfg.Runtime, func(r any) { t.Errorf("agent panicked: %v", r) })
-	defer gov.Close()
-	sess, err := session.Start(ctx, cfg, session.Deps{Store: store, Meter: m, Events: events, Clock: ports.SystemClock{}, IDs: ids}, models[0].ID)
+	sess, err := rt.startSession(ctx, model.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer sess.Close()
+	m, gov, provider := rt.meter, rt.gov, rt.provider
 
 	// The runtime starts its GC worker goroutines at the first
 	// collection; start them now so the baseline includes them.
@@ -125,7 +106,7 @@ func TestThousandAgentsStayInBudget(t *testing.T) {
 		agent := domain.NewID[domain.AgentID](fmt.Sprintf("agent-%d", i))
 		err := gov.Submit(ctx, func(ctx context.Context) {
 			defer wg.Done()
-			if err := runAgent(ctx, gov, provider, sess, models[0], agent); err != nil {
+			if err := runAgent(ctx, gov, provider, sess, model, agent); err != nil {
 				failures.Add(1)
 				t.Errorf("%s: %v", agent, err)
 			}

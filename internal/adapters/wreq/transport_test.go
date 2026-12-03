@@ -28,11 +28,15 @@ func TestMain(m *testing.M) {
 	goleak.VerifyTestMain(m)
 }
 
+// fakeStartTimeout is generous: spawning the race-instrumented test
+// binary can take seconds while the whole suite runs in parallel.
+const fakeStartTimeout = 10 * time.Second
+
 func fakeOptions(mode string) Options {
 	return Options{
 		Python: os.Args[0], Args: []string{"-test.run=^$"},
 		Env:          []string{envFake + "=1", envFakeMode + "=" + mode},
-		StartTimeout: 2 * time.Second, IdleTimeout: time.Minute, RequestTimeout: time.Minute,
+		StartTimeout: fakeStartTimeout, IdleTimeout: time.Minute, RequestTimeout: time.Minute,
 		ShutdownGrace: time.Second, StreamBuffer: 8,
 	}
 }

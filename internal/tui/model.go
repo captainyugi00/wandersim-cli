@@ -1,6 +1,7 @@
 package tui
 
 import (
+	"context"
 	"fmt"
 	"strings"
 	"time"
@@ -40,10 +41,29 @@ type Options struct {
 	UI   config.UI
 	Keys Keymap
 	Text Text
-	// OnSubmit receives a submitted prompt; its command runs the turn.
-	OnSubmit func(text string) tea.Cmd
-	// OnInterrupt stops the running turn.
-	OnInterrupt func() tea.Cmd
+	// Runner answers submitted prompts. Without one, prompts are only
+	// echoed into the transcript.
+	Runner Runner
+	// Info is read after every turn to refresh the header and status bar.
+	Info func() Info
+	// Context parents every turn; cancelling it stops them.
+	Context context.Context
+	// Now is the clock for motion; nil means time.Now.
+	Now func() time.Time
+}
+
+func (o Options) context() context.Context {
+	if o.Context == nil {
+		return context.Background()
+	}
+	return o.Context
+}
+
+func (o Options) now() time.Time {
+	if o.Now == nil {
+		return time.Now()
+	}
+	return o.Now()
 }
 
 // Model is the shell's root Bubble Tea model.
@@ -62,6 +82,14 @@ type Model struct {
 	caretOn bool
 	// blink invalidates stale caret ticks after the caret is reset.
 	blink int
+
+	showThinking bool
+	turn         *turn
+	turnSeq      int
+	failedPrompt string
+	animated     []*LiveEntry
+	ticking      bool
+	animGen      int
 }
 
 // Fixed rows around the transcript: header, rule, rule, status bar.
@@ -69,7 +97,10 @@ const chromeRows = 4
 
 // New returns a shell model.
 func New(opts Options) *Model {
-	m := &Model{opts: opts, caretOn: true}
+	m := &Model{opts: opts, caretOn: true, showThinking: opts.UI.ShowThinking}
+	if opts.Info != nil {
+		m.info = opts.Info()
+	}
 	m.transcript.Append(&NoticeEntry{Text: opts.Text.Welcome, Tone: kit.ToneMuted})
 	return m
 }
@@ -110,6 +141,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case AppendMsg:
 		m.transcript.Append(msg.Entry)
 	case RefreshMsg:
+	case chunkMsg:
+		return m, m.onChunk(msg)
+	case animTick:
+		return m, m.onAnim(msg)
+	case tea.MouseClickMsg:
+		m.click(msg.Mouse())
 	case tea.PasteMsg:
 		m.editor.Insert(msg.Content)
 		return m, m.resetCaret()
@@ -150,13 +187,19 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case ActQuit:
 		return tea.Quit
 	case ActInterrupt:
-		if m.opts.OnInterrupt != nil {
-			return m.opts.OnInterrupt()
-		}
+		m.interrupt()
 		return nil
 	case ActSubmit:
 		return m.submit()
-	case ActScrollUp, ActScrollDown, ActPageUp, ActPageDown, ActTop, ActBottom, ActToggleThinking:
+	case ActRetry:
+		if m.turn == nil && m.failedPrompt != "" {
+			return m.startTurn(m.failedPrompt)
+		}
+		return nil
+	case ActToggleThinking:
+		m.toggleThinking()
+		return nil
+	case ActScrollUp, ActScrollDown, ActPageUp, ActPageDown, ActTop, ActBottom:
 		m.view(act)
 		return nil
 	default:
@@ -241,9 +284,38 @@ func (m *Model) recallHistory(dir int) {
 	m.editor.SetValue(m.history[next])
 }
 
+// toggleThinking flips thinking for every block, dropping per-block
+// choices.
+func (m *Model) toggleThinking() {
+	m.showThinking = !m.showThinking
+	m.transcript.Each(func(e Entry) {
+		if live, ok := e.(*LiveEntry); ok {
+			live.resetOpen()
+		}
+	})
+}
+
+// clickable entries react to a click on one of their lines.
+type clickable interface{ Click(line int) bool }
+
+// transcriptTop is the screen row where the transcript starts, below the
+// header and its rule.
+const transcriptTop = 2
+
+func (m *Model) click(ev tea.Mouse) {
+	e, line, ok := m.transcript.Hit(m.opts.Kit, m.width, m.transcriptHeight(), ev.Y-transcriptTop)
+	if !ok {
+		return
+	}
+	if c, ok := e.(clickable); ok {
+		c.Click(line)
+	}
+}
+
 func (m *Model) submit() tea.Cmd {
 	text := strings.TrimSpace(m.editor.Value())
-	if text == "" {
+	if text == "" || m.turn != nil {
+		// One turn at a time: the draft stays until the answer ends.
 		return nil
 	}
 	m.history = append(m.history, text)
@@ -254,11 +326,7 @@ func (m *Model) submit() tea.Cmd {
 	m.editor.Reset()
 	m.transcript.Append(&UserEntry{Text: text})
 	m.transcript.Bottom()
-	cmds := []tea.Cmd{m.resetCaret()}
-	if m.opts.OnSubmit != nil {
-		cmds = append(cmds, m.opts.OnSubmit(text))
-	}
-	return tea.Batch(cmds...)
+	return tea.Batch(m.resetCaret(), m.startTurn(text))
 }
 
 func (m *Model) editorView() editorView {

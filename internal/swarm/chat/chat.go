@@ -1,0 +1,165 @@
+// Package chat runs one agent's conversation turns. A turn streams the
+// model's answer through the middleware, runs any tool calls it makes
+// and feeds the results back, and persists every message to the session.
+// The yielded chunks are the turn as it happens, token by token.
+package chat
+
+import (
+	"context"
+	"errors"
+	"iter"
+	"slices"
+
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
+)
+
+// Tools runs tool calls. A nil Tools answers every call with an error,
+// so the model learns tools are unavailable and carries on.
+type Tools interface {
+	Specs() []domain.ToolSpec
+	Run(ctx context.Context, call domain.ToolCall) domain.ToolResult
+}
+
+// Publisher receives agent events.
+type Publisher interface{ Publish(e domain.Event) int }
+
+// errNoTools is what the model is told when no tool runner is wired.
+const errNoTools = "tool execution is not available in this session"
+
+// ErrStepLimit is returned when a turn exceeds its step budget.
+var ErrStepLimit = errors.New("chat: turn exceeded its step limit")
+
+// Settings are a conversation's per-turn choices. They are a value: the
+// owner swaps them (a /model or /effort command) between turns.
+type Settings struct {
+	Model    domain.Model
+	Effort   domain.Effort
+	System   string
+	MaxSteps int
+}
+
+// Conversation is one agent talking to one model inside a session.
+type Conversation struct {
+	Session  *session.Session
+	Provider ports.Provider
+	Agent    domain.AgentID
+	Tools    Tools
+	Events   Publisher
+	Clock    ports.Clock
+	IDs      ports.IDSource
+}
+
+// Send runs a turn for the user's text under settings s.
+func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.Seq2[domain.Chunk, error] {
+	return func(yield func(domain.Chunk, error) bool) {
+		_, history, err := c.Session.Transcript(ctx)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		user := c.message(domain.RoleUser)
+		user.Text = text
+		if err := c.Session.Append(ctx, c.Agent, s.Model, user); err != nil {
+			yield(nil, err)
+			return
+		}
+		msgs := append(slices.Clip(history), user)
+		for range s.MaxSteps {
+			reply, stop, ok := c.step(ctx, s, msgs, yield)
+			if !ok {
+				return
+			}
+			msgs = append(msgs, reply)
+			if stop != domain.StopToolUse || len(reply.ToolCalls) == 0 {
+				return
+			}
+			results, ok := c.runTools(ctx, s, reply.ToolCalls, yield)
+			if !ok {
+				return
+			}
+			msgs = append(msgs, results...)
+		}
+		yield(nil, ErrStepLimit)
+	}
+}
+
+// step streams one model call, forwarding every chunk, and persists the
+// reply, partial if the call failed. ok is false once the turn is over.
+func (c *Conversation) step(ctx context.Context, s Settings, msgs []domain.Message, yield func(domain.Chunk, error) bool) (domain.Message, domain.StopReason, bool) {
+	req := domain.Request{Model: s.Model.ID, System: s.System, Messages: msgs, Effort: s.Effort}
+	if c.Tools != nil {
+		req.Tools = c.Tools.Specs()
+	}
+	var acc domain.Accumulator
+	var failure error
+	stopped := false
+	for chunk, err := range c.Provider.Stream(ctx, req) {
+		if err != nil {
+			failure = err
+			break
+		}
+		acc.Add(chunk)
+		c.publish(chunk)
+		if !yield(chunk, nil) {
+			stopped = true
+			break
+		}
+	}
+	reply := acc.Message(domain.NewID[domain.MessageID](c.IDs.NewID()), c.Clock.Now())
+	if reply.Text != "" || reply.Thinking != "" || len(reply.ToolCalls) > 0 || reply.Usage.Total() > 0 {
+		// Keep what arrived, even from a failed or interrupted call: the
+		// user saw it.
+		if err := c.Session.Append(context.WithoutCancel(ctx), c.Agent, s.Model, reply); err != nil && failure == nil {
+			failure = err
+		}
+	}
+	switch {
+	case stopped:
+		return reply, acc.Stop(), false
+	case failure != nil:
+		yield(nil, failure)
+		return reply, acc.Stop(), false
+	}
+	return reply, acc.Stop(), true
+}
+
+// runTools executes calls in order, yielding each result as it lands.
+func (c *Conversation) runTools(ctx context.Context, s Settings, calls []domain.ToolCall, yield func(domain.Chunk, error) bool) ([]domain.Message, bool) {
+	out := make([]domain.Message, 0, len(calls))
+	for _, call := range calls {
+		res := domain.ToolResult{CallID: call.ID, Content: errNoTools, IsError: true}
+		if c.Tools != nil {
+			res = c.Tools.Run(ctx, call)
+			res.CallID = call.ID
+		}
+		msg := c.message(domain.RoleTool)
+		msg.ToolResult = &res
+		if err := c.Session.Append(context.WithoutCancel(ctx), c.Agent, s.Model, msg); err != nil {
+			yield(nil, err)
+			return nil, false
+		}
+		out = append(out, msg)
+		chunk := domain.ToolResultChunk{Result: res}
+		c.publish(chunk)
+		if !yield(chunk, nil) {
+			return nil, false
+		}
+	}
+	return out, true
+}
+
+func (c *Conversation) message(role domain.Role) domain.Message {
+	return domain.Message{ID: domain.NewID[domain.MessageID](c.IDs.NewID()), Role: role, At: c.Clock.Now()}
+}
+
+func (c *Conversation) publish(chunk domain.Chunk) {
+	if c.Events == nil {
+		return
+	}
+	c.Events.Publish(domain.AgentStreamed{
+		Meta:  domain.Meta{At: c.Clock.Now(), Session: c.Session.ID(), Agent: c.Agent},
+		Chunk: chunk,
+	})
+}

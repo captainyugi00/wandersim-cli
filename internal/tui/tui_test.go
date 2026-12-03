@@ -1,7 +1,9 @@
 package tui
 
 import (
+	"context"
 	"fmt"
+	"iter"
 	"strings"
 	"testing"
 
@@ -35,7 +37,7 @@ func testKit(tb testing.TB) *kit.Kit {
 	return kit.New(themes[0], sets.Pick(true))
 }
 
-func testModel(tb testing.TB, submit func(string) tea.Cmd) *Model {
+func testModel(tb testing.TB, runner Runner) *Model {
 	tb.Helper()
 	text, err := LoadText(assets.FS())
 	if err != nil {
@@ -47,7 +49,7 @@ func testModel(tb testing.TB, submit func(string) tea.Cmd) *Model {
 	}
 	ui := config.Defaults().UI
 	ui.Animations = false
-	m := New(Options{Kit: testKit(tb), UI: ui, Keys: keys, Text: text, OnSubmit: submit})
+	m := New(Options{Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Runner: runner})
 	m.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
 	m.Update(InfoMsg{
 		Model: "glm-5.3-abliterated", Session: "refactor session", Effort: domain.EffortMedium,
@@ -130,12 +132,15 @@ func TestResizesCleanly(t *testing.T) {
 
 func TestSubmitAndHistory(t *testing.T) {
 	var got []string
-	m := testModel(t, func(s string) tea.Cmd { got = append(got, s); return nil })
+	m := testModel(t, RunnerFunc(func(_ context.Context, s string) iter.Seq2[domain.Chunk, error] {
+		got = append(got, s)
+		return func(func(domain.Chunk, error) bool) {}
+	}))
 	typeText(m, "one")
-	press(m, "enter")
+	drive(m, pressCmd(m, "enter"))
 	typeText(m, "two")
-	press(m, "enter")
-	press(m, "enter") // empty: ignored
+	drive(m, pressCmd(m, "enter"))
+	drive(m, pressCmd(m, "enter")) // empty: ignored
 	if strings.Join(got, ",") != "one,two" {
 		t.Fatalf("submitted %q", got)
 	}

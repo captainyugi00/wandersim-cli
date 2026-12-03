@@ -1,0 +1,324 @@
+package tui
+
+import (
+	"encoding/json"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+	"unicode/utf8"
+
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+)
+
+// turnState is where a live answer stands.
+type turnState uint8
+
+const (
+	stateStreaming turnState = iota
+	stateReconnecting
+	stateDone
+	stateFailed
+	stateInterrupted
+)
+
+// toolStatus is a tool card's state.
+type toolStatus uint8
+
+const (
+	toolRunning toolStatus = iota
+	toolDone
+	toolFailed
+)
+
+type toolCard struct {
+	call   domain.ToolCall
+	status toolStatus
+}
+
+// blockKind orders what a turn shows.
+type blockKind uint8
+
+const (
+	blockThinking blockKind = iota
+	blockText
+	blockTool
+)
+
+// block is one piece of a turn, in arrival order: a run of thinking, a
+// run of answer text, or a tool card.
+type block struct {
+	kind blockKind
+	text strings.Builder
+	card toolCard
+}
+
+// LiveEntry is an assistant turn as it streams: thinking, answer text
+// and tool cards in the order they arrive, then a quiet status line for
+// reconnects and failures. It changes only in Update; every change bumps
+// its version so the transcript re-renders just this entry.
+type LiveEntry struct {
+	text  *Text
+	shown *bool // the shell's global thinking toggle
+
+	blocks    []*block
+	state     turnState
+	reconnect domain.Reconnecting
+	failure   string
+	// open overrides the global thinking toggle for this turn.
+	open *bool
+	// lastDelta is when text last arrived; the newest line stays dim
+	// until the rise duration has passed, the terminal's "rise" motion.
+	lastDelta time.Time
+	rising    bool
+	frame     int
+	version   uint64
+	// headers are the rendered line numbers of thinking headers, from the
+	// latest render, so a click can find them.
+	headers []int
+}
+
+func newLiveEntry(text *Text, shown *bool) *LiveEntry {
+	return &LiveEntry{text: text, shown: shown}
+}
+
+func (e *LiveEntry) touch() { e.version++ }
+
+// Version implements Entry.
+func (e *LiveEntry) Version() uint64 { return e.version }
+
+// run returns the open block of kind, starting a new one when the last
+// block is of another kind.
+func (e *LiveEntry) run(kind blockKind) *block {
+	if n := len(e.blocks); n > 0 && e.blocks[n-1].kind == kind {
+		return e.blocks[n-1]
+	}
+	b := &block{kind: kind}
+	e.blocks = append(e.blocks, b)
+	return b
+}
+
+// answer is the visible answer text so far.
+func (e *LiveEntry) answer() string {
+	var b strings.Builder
+	for _, bl := range e.blocks {
+		if bl.kind == blockText {
+			b.WriteString(bl.text.String())
+		}
+	}
+	return b.String()
+}
+
+// apply folds one chunk in.
+func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
+	if e.state == stateReconnecting {
+		if _, again := c.(domain.Reconnecting); !again {
+			e.state = stateStreaming
+		}
+	}
+	switch c := c.(type) {
+	case domain.TextDelta:
+		e.run(blockText).text.WriteString(c.Text)
+		e.lastDelta, e.rising = now, true
+	case domain.ThinkingDelta:
+		e.run(blockThinking).text.WriteString(c.Text)
+	case domain.ToolCallChunk:
+		e.blocks = append(e.blocks, &block{kind: blockTool, card: toolCard{call: c.Call}})
+	case domain.ToolResultChunk:
+		for _, b := range e.blocks {
+			if b.kind == blockTool && b.card.call.ID == c.Result.CallID {
+				b.card.status = toolDone
+				if c.Result.IsError {
+					b.card.status = toolFailed
+				}
+			}
+		}
+	case domain.Reconnecting:
+		e.state, e.reconnect = stateReconnecting, c
+	case domain.UsageChunk, domain.DoneChunk, domain.Resumed:
+	}
+	e.touch()
+}
+
+// finish ends the turn; tools still running then count as failed.
+func (e *LiveEntry) finish(state turnState, failure string) {
+	e.state, e.failure, e.rising = state, failure, false
+	for _, b := range e.blocks {
+		if b.kind == blockTool && b.card.status == toolRunning && state != stateDone {
+			b.card.status = toolFailed
+		}
+	}
+	e.touch()
+}
+
+// animating reports whether the entry needs ticks.
+func (e *LiveEntry) animating() bool {
+	return e.state == stateStreaming || e.state == stateReconnecting || e.rising
+}
+
+// tick advances the spinner and settles risen text.
+func (e *LiveEntry) tick(now time.Time, rise time.Duration) {
+	if e.rising && now.Sub(e.lastDelta) >= rise {
+		e.rising = false
+	}
+	if e.state == stateStreaming || e.state == stateReconnecting || e.runningTools() {
+		e.frame++
+	}
+	e.touch()
+}
+
+func (e *LiveEntry) runningTools() bool {
+	for _, b := range e.blocks {
+		if b.kind == blockTool && b.card.status == toolRunning {
+			return true
+		}
+	}
+	return false
+}
+
+func (e *LiveEntry) thinkingOpen() bool {
+	if e.open != nil {
+		return *e.open
+	}
+	return *e.shown
+}
+
+// Click toggles this turn's thinking when a thinking header is clicked.
+// It reports whether anything changed.
+func (e *LiveEntry) Click(line int) bool {
+	if !slices.Contains(e.headers, line) {
+		return false
+	}
+	open := !e.thinkingOpen()
+	e.open = &open
+	e.touch()
+	return true
+}
+
+// resetOpen drops the per-turn override, after a global toggle.
+func (e *LiveEntry) resetOpen() {
+	e.open = nil
+	e.touch()
+}
+
+// Lines implements Entry.
+func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
+	var out []string
+	e.headers = e.headers[:0]
+	lastText := -1
+	for i, b := range e.blocks {
+		if b.kind == blockText {
+			lastText = i
+		}
+	}
+	for i, b := range e.blocks {
+		switch b.kind {
+		case blockThinking:
+			e.headers = append(e.headers, len(out))
+			out = append(out, e.thinkingLines(k, b.text.String(), width)...)
+		case blockText:
+			lines := wrap(k, b.text.String(), width, kit.ToneText, "", "")
+			if e.rising && i == lastText {
+				rows := strings.Split(wrapPlain(b.text.String(), width), "\n")
+				lines[len(lines)-1] = k.Paint(kit.ToneDim, rows[len(rows)-1])
+			}
+			out = append(out, lines...)
+		case blockTool:
+			out = append(out, e.card(k, b.card, width))
+		}
+	}
+	if status := e.statusLine(k); status != "" {
+		out = append(out, status)
+	}
+	if len(out) == 0 {
+		out = append(out, "")
+	}
+	return out
+}
+
+func (e *LiveEntry) thinkingLines(k *kit.Kit, think string, width int) []string {
+	g := k.Glyphs()
+	if !e.thinkingOpen() {
+		label := fmt.Sprintf(e.text.ThinkingFolded, len(strings.Fields(think)))
+		return []string{k.Paint(kit.ToneMuted, g.Tree.Closed+label)}
+	}
+	gutter := k.Paint(kit.ToneDim, g.Box.Vertical) + " "
+	body := wrap(k, think, width, kit.ToneThinking, gutter, gutter)
+	return append([]string{k.Paint(kit.ToneMuted, g.Tree.Open+e.text.Thinking)}, body...)
+}
+
+func (e *LiveEntry) spinner(k *kit.Kit) string {
+	ramp := []rune(k.Glyphs().RampDense)
+	if len(ramp) == 0 {
+		return ""
+	}
+	return string(ramp[e.frame%len(ramp)])
+}
+
+// statusLine is the quiet line under the answer.
+func (e *LiveEntry) statusLine(k *kit.Kit) string {
+	switch e.state {
+	case stateStreaming:
+		if len(e.blocks) == 0 || e.blocks[len(e.blocks)-1].kind == blockThinking {
+			return k.Paint(kit.TonePrimary, e.spinner(k)) + " " + k.Paint(kit.ToneMuted, e.text.Working)
+		}
+	case stateReconnecting:
+		r := e.reconnect
+		return k.Paint(kit.ToneDim, e.spinner(k)+" "+fmt.Sprintf(e.text.Reconnecting, r.Attempt, r.Max))
+	case stateFailed:
+		return k.Paint(kit.ToneMuted, e.failure)
+	case stateInterrupted:
+		return k.Paint(kit.ToneDim, k.Glyphs().Section+" "+e.text.Interrupted)
+	case stateDone:
+	}
+	return ""
+}
+
+// argPreviewRunes bounds the argument preview on a tool card.
+const argPreviewRunes = 80
+
+// card renders one tool call: status mark, name, compact arguments.
+func (e *LiveEntry) card(k *kit.Kit, t toolCard, width int) string {
+	g := k.Glyphs()
+	var mark string
+	switch t.status {
+	case toolRunning:
+		mark = k.Paint(kit.TonePrimary, e.spinner(k))
+	case toolDone:
+		mark = k.Paint(kit.ToneSuccess, g.Check)
+	case toolFailed:
+		mark = k.Paint(kit.ToneDanger, g.Cross)
+	}
+	line := mark + " " + k.Paint(kit.ToneStrong, string(t.call.Name))
+	if args := compactArgs(t.call.Args); args != "" {
+		line += " " + k.Paint(kit.ToneMuted, args)
+	}
+	if t.status == toolRunning {
+		line += " " + k.Paint(kit.ToneDim, e.text.ToolRunning)
+	}
+	return k.Truncate(line, width)
+}
+
+// compactArgs shows tool arguments on one line: the values of a flat
+// object, or the raw JSON.
+func compactArgs(raw json.RawMessage) string {
+	var obj map[string]any
+	if json.Unmarshal(raw, &obj) != nil {
+		return truncateRunes(string(raw), argPreviewRunes)
+	}
+	keys := slices.Sorted(maps.Keys(obj))
+	parts := make([]string, 0, len(keys))
+	for _, key := range keys {
+		parts = append(parts, fmt.Sprint(obj[key]))
+	}
+	return truncateRunes(strings.Join(parts, " "), argPreviewRunes)
+}
+
+func truncateRunes(s string, n int) string {
+	if utf8.RuneCountInString(s) <= n {
+		return s
+	}
+	return string([]rune(s)[:n])
+}

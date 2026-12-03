@@ -1,0 +1,141 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"iter"
+	"sync/atomic"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/glyph"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/theme"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/tui"
+)
+
+// mainAgent is the agent the user talks to directly.
+const mainAgent domain.AgentID = "main"
+
+// shell is a wired interactive session.
+type shell struct {
+	model *tui.Model
+	rt    *stack
+	close func()
+}
+
+// newShell builds the shell model on a fresh stack and session.
+func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell, err error) {
+	var cleanup []func()
+	closeAll := func() {
+		for i := len(cleanup) - 1; i >= 0; i-- {
+			cleanup[i]()
+		}
+	}
+	defer func() {
+		if err != nil {
+			closeAll()
+		}
+	}()
+	rt, err := newStack(ctx, cfg, stateDir)
+	if err != nil {
+		return nil, err
+	}
+	cleanup = append(cleanup, rt.close)
+	model, err := rt.model(cfg.Model.Default)
+	if err != nil {
+		return nil, err
+	}
+	sess, err := rt.startSession(ctx, model.ID)
+	if err != nil {
+		return nil, err
+	}
+	cleanup = append(cleanup, sess.Close)
+	k, err := newKit(cfg)
+	if err != nil {
+		return nil, err
+	}
+	text, err := tui.LoadText(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	keys, err := tui.LoadKeymap(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+
+	conv := &chat.Conversation{Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids}
+	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
+	var lastInput atomic.Int64
+	runner := tui.RunnerFunc(func(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
+		return func(yield func(domain.Chunk, error) bool) {
+			release, err := rt.gov.Acquire(ctx, governor.ClassModel, 1)
+			if err != nil {
+				yield(nil, err)
+				return
+			}
+			defer release()
+			for c, err := range conv.Send(ctx, settings, text) {
+				if u, ok := c.(domain.UsageChunk); ok && u.Usage.InputTokens > 0 {
+					lastInput.Store(u.Usage.InputTokens)
+				}
+				if !yield(c, err) {
+					return
+				}
+			}
+		}
+	})
+	info := func() tui.Info {
+		snap := rt.meter.Snapshot()
+		return tui.Info{
+			Model: string(model.ID), Effort: settings.Effort, Usage: snap.Usage, Cost: snap.Cost,
+			Context: float64(lastInput.Load()) / float64(max(1, model.ContextTokens)),
+		}
+	}
+	m := tui.New(tui.Options{Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: runner, Info: info, Context: ctx})
+	return &shell{model: m, rt: rt, close: closeAll}, nil
+}
+
+// newKit builds the brand kit for the configured theme.
+func newKit(cfg config.Config) (*kit.Kit, error) {
+	themes, err := theme.Load(assets.FS(), theme.Dir, theme.Name(cfg.UI.Theme))
+	if err != nil {
+		return nil, err
+	}
+	reg, err := theme.NewRegistry(themes)
+	if err != nil {
+		return nil, err
+	}
+	th, ok := reg.Get(theme.Name(cfg.UI.Theme))
+	if !ok {
+		return nil, fmt.Errorf("app: unknown theme %q (have %v)", cfg.UI.Theme, reg.Keys())
+	}
+	sets, err := glyph.Load(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	return kit.New(th, sets.Pick(true)), nil
+}
+
+// runShell runs the interactive shell until the user quits or ctx ends.
+func runShell(ctx context.Context, cfg config.Config, stateDir string, stdio IO) error {
+	sh, err := newShell(ctx, cfg, stateDir)
+	if err != nil {
+		return err
+	}
+	defer sh.close()
+	p := tea.NewProgram(sh.model,
+		tea.WithContext(ctx), tea.WithInput(stdio.In), tea.WithOutput(stdio.Out), tea.WithFPS(cfg.UI.FPS))
+	_, err = p.Run()
+	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
+		// Interrupted from outside (signal): a normal way to leave.
+		return nil
+	}
+	return err
+}

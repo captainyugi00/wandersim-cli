@@ -66,6 +66,38 @@ func (t *Transcript) Scroll(k *kit.Kit, width, height, delta int) {
 	}
 }
 
+// Each calls fn for every entry, oldest first.
+func (t *Transcript) Each(fn func(Entry)) {
+	for i := range t.items {
+		fn(t.items[i].entry)
+	}
+}
+
+// Hit maps a row of the transcript window (0 is the top) to the entry
+// under it and the line within that entry.
+func (t *Transcript) Hit(k *kit.Kit, width, height, row int) (Entry, int, bool) {
+	// Rows count up from the bottom of the window.
+	fromBottom := height - 1 - row + t.offset
+	if row < 0 || row >= height {
+		return nil, 0, false
+	}
+	n := 0
+	for i := len(t.items) - 1; i >= 0; i-- {
+		block := t.items[i].render(k, width)
+		if fromBottom < n+len(block) {
+			return t.items[i].entry, len(block) - 1 - (fromBottom - n), true
+		}
+		n += len(block)
+		if i > 0 {
+			if fromBottom < n+gap {
+				return nil, 0, false
+			}
+			n += gap
+		}
+	}
+	return nil, 0, false
+}
+
 // Bottom returns to following new output.
 func (t *Transcript) Bottom() { t.offset = 0 }
 
@@ -117,8 +149,7 @@ func (t *Transcript) View(k *kit.Kit, width, height int) (lines []string, below 
 // wrap word-wraps plain text to width and paints each line in tone,
 // with prefix on the first line and indent on the rest.
 func wrap(k *kit.Kit, text string, width int, tone kit.Tone, prefix, indent string) []string {
-	avail := max(1, width-kit.Width(prefix))
-	wrapped := strings.Split(ansi.Wrap(text, avail, ""), "\n")
+	wrapped := strings.Split(wrapPlain(text, max(1, width-kit.Width(prefix))), "\n")
 	out := make([]string, len(wrapped))
 	for i, l := range wrapped {
 		lead := indent
@@ -129,3 +160,6 @@ func wrap(k *kit.Kit, text string, width int, tone kit.Tone, prefix, indent stri
 	}
 	return out
 }
+
+// wrapPlain word-wraps unstyled text to width cells.
+func wrapPlain(text string, width int) string { return ansi.Wrap(text, width, "") }

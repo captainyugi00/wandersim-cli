@@ -25,6 +25,13 @@ type Text struct {
 	ScrollMore    string `json:"scroll_more"`
 	Thinking      string `json:"thinking"`
 	Welcome       string `json:"welcome"`
+	// Streaming turns.
+	ThinkingFolded string `json:"thinking_folded"`
+	Working        string `json:"working"`
+	Reconnecting   string `json:"reconnecting"`
+	Failed         string `json:"failed"`
+	Interrupted    string `json:"interrupted"`
+	ToolRunning    string `json:"tool_running"`
 }
 
 // LoadText decodes the UI copy. Unknown or empty fields are errors, so a
