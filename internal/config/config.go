@@ -71,6 +71,9 @@ type Bus struct {
 // State configures where sessions and settings live.
 type State struct {
 	Dir string `json:"dir"`
+	// PreviewLength is how many characters of the first prompt a session
+	// listing shows.
+	PreviewLength int `json:"preview_length"`
 }
 
 // Transport configures the wreq-python sidecar.
