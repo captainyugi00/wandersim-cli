@@ -18,8 +18,13 @@ type Worktree struct {
 	Git string `json:"git"`
 	// GitTimeout bounds one git command.
 	GitTimeout Duration `json:"git_timeout"`
-	// MaxActive caps worktrees alive at once.
+	// MaxActive caps worktrees alive at once. A swarm queues writing
+	// agents for a free one rather than failing.
 	MaxActive int `json:"max_active"`
+	// AuthorName and AuthorEmail sign the commits agents' work is
+	// merged back with, on the manager's own branches.
+	AuthorName  string `json:"author_name"`
+	AuthorEmail string `json:"author_email"`
 	// Cleanup says what happens to a worktree when its agent finishes
 	// and when the CLI exits.
 	Cleanup Cleanup `json:"cleanup"`

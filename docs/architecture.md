@@ -139,6 +139,9 @@ owns one manager for the repository around the workspace.
 | call | does |
 |---|---|
 | `Create(ctx, agent, base)` | `git worktree add` on branch `<prefix>/<session>/<agent>` at `base` (HEAD when empty), under `worktree.dir` |
+| `CreateQueued(ctx, agent, base)` | `Create`, but at `worktree.max_active` it waits for a worktree to be removed instead of failing with `ErrLimit` |
+| `Commit(ctx, id, message)` | commits everything in the checkout, when anything changed |
+| `Merge(ctx, into, from, message)` | merges `from`'s branch into `into`'s checkout; a conflict aborts the merge and returns `ErrConflict` naming the paths |
 | `List()`, `Get(id)` | tracked worktrees: owner, branch, base commit, path, status |
 | `Finish(ctx, id)` | marks the agent done, runs the `OnFinish` hooks (merge-back), then applies `worktree.cleanup` |
 | `Remove(ctx, id, force)` | removes the checkout; the branch is deleted only if nothing on it is unmerged |
@@ -147,15 +150,18 @@ owns one manager for the repository around the workspace.
 
 The swarm executor's contract: call `Create` before an agent's first
 write, root that agent's file broker and shell tool at `Worktree.Path`,
-and call `Finish` when the agent ends. Every change publishes
+and call `Finish` when the agent ends (see "Worktrees in a run" under
+the executor). Every change publishes
 `WorktreeChanged` (owner in `Meta.Agent`; status `active`, `finished`,
 `removed`, `orphaned` or `failed`).
 
 The cleanup policy is `if_clean` (remove worktrees with no changes and
-no commits beyond their base), `always` or `never`. Every git command
+no commits beyond their base or the branch `Merge` merged them into),
+`always` or `never`. A merged worktree's branch is deleted with it. Every git command
 holds a CPU slot, counts as an open handle and is cut off after
 `worktree.git_timeout`; at most `worktree.max_active` worktrees exist at
-once. The manager refuses to remove the user's own worktree, a path
+once. Commands that add, list or remove worktrees run one at a time,
+because git does not guard `.git/worktrees` against concurrent changes. The manager refuses to remove the user's own worktree, a path
 outside its directory, or a branch outside its prefix, and refuses a
 worktree directory inside the repository.
 
@@ -525,8 +531,51 @@ chunks (thinking, text, tool calls and results), plus `ToolStarted` and
 ID, and the file broker's `FileWritten` events carry it too; the
 executor reads those to give `diff-scope` the paths the agent changed.
 
-Step agents write to the shared workspace for now. Per-agent worktrees
-(`mw/worktree`) are not wired into the executor yet.
+#### Worktrees in a run
+
+In a git repository every run gets worktrees (`executor.Workspaces`,
+implemented in `internal/app` over `mw/worktree`):
+
+1. **Open.** The run gets a worktree of its own, owned by the run's ID
+   and branched from `HEAD`. It collects the run's merged work.
+2. **Create.** A step whose category is in `swarm.worktrees` (default
+   implement, test and document: the steps that write) gets a worktree
+   before its agent spawns, branched from the run's branch, so it starts
+   from everything earlier layers merged. Its file broker and shell tool
+   are rooted there, and its checks (command verifiers, `file-exists`)
+   run there too. Other steps (explore, design, verify) work in the
+   run's worktree and only read it. At `worktree.max_active` a writing
+   step waits for a free worktree (the wait pauses its liveness clock);
+   it never fails for the limit.
+3. **Work.** The agent's writes land in its worktree only; the tracker
+   follows its `FileWritten` events, so `/diff` lists one worktree per
+   writing agent while the run is live.
+4. **Merge back.** Once a step's checks pass, its changes are committed
+   on its branch and merged into the run's worktree (merges run one at a
+   time). A conflict aborts the merge, leaves the run's worktree as it
+   was, and fails the step: the agent says the configured `conflict`
+   verdict (naming the paths) as `AgentSaid`, and its layer halts like
+   any failed step.
+5. **Finish.** However the step ends (passed, failed, halted, cancelled
+   or reaped, which cancels its context and so unwinds its worker), its
+   worktree is finished once, after its agent closes, and the cleanup
+   policy applies: under `if_clean` a merged or untouched worktree is
+   removed with its branch, and a failed one with changes stays for
+   review. Finishing runs on the step's worker rather than in the
+   lease's `OnRelease` hook, because hooks must be quick and git is not.
+6. **Close.** When the run ends its own worktree is finished: removed if
+   nothing was merged, otherwise kept, so the swarm's result is a branch
+   to review in `/diff` and merge, never an edit to the user's checkout.
+
+Agent commits and merges are authored as `worktree.author_name` and
+`worktree.author_email`, unsigned and without hooks; they only ever land
+on the manager's own branches. Writes in a worktree are not
+checkpointed for `/rewind`: the agent's branch is their history, and the
+user's checkout is never written. Agents start from committed work, so
+uncommitted changes in the user's checkout are not visible to them.
+Outside a repository, or without git, a run shares the workspace as
+before. `worktree.max_active` must be at least 2: the run's worktree and
+one agent's.
 
 ### Intent and consent (`swarm/intent`, `swarm/router`)
 
@@ -553,8 +602,9 @@ as a tree, at most `ui.swarm_rows` steps per layer. The turn ends with
 a one-line summary (`assets/data/router.json`). Stopping the turn
 cancels the swarm, and nothing of it outlives the turn.
 
-Step agents share one permission gate, so an "always" answer covers
-the whole swarm. While a step agent waits on a permission card its
+Step agents share one permission gate per session, so an "always"
+answer covers the whole swarm; `/resume` binds a fresh gate to the
+resumed session, as it does the main agent's. While a step agent waits on a permission card its
 liveness lease is held (`liveness.Hold(ctx)`), so it is never reaped
 for waiting on the user.
 

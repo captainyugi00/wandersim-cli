@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"sync"
@@ -10,6 +11,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 )
 
 // diffHost is /diff's host: the tracker's live targets and the
@@ -114,3 +116,69 @@ func newWorktrees(ctx context.Context, cfg config.Config, rt *stack, d dirs) (*a
 		_ = m.Close(context.WithoutCancel(ctx))
 	}, nil
 }
+
+// runSpaces gives swarm runs their worktrees: one per run, collecting
+// the work its agents merge back, and one per writing agent, branched
+// from the run's latest merged work.
+type runSpaces struct{ m *worktree.Manager }
+
+var _ executor.Workspaces = runSpaces{}
+
+// Open implements executor.Workspaces. Outside a repository (or without
+// git) the run shares the workspace.
+func (r runSpaces) Open(ctx context.Context, run string) (executor.RunSpace, error) {
+	if _, err := r.m.Repo(ctx); err != nil {
+		if errors.Is(err, worktree.ErrNotRepo) {
+			return nil, nil //nolint:nilnil // no repository: the run shares the workspace
+		}
+		return nil, err
+	}
+	wt, err := r.m.CreateQueued(ctx, domain.AgentID(run), "")
+	if err != nil {
+		return nil, err
+	}
+	return runTree{m: r.m, wt: wt}, nil
+}
+
+// runTree is a run's worktree.
+type runTree struct {
+	m  *worktree.Manager
+	wt worktree.Worktree
+}
+
+func (r runTree) Dir() string { return r.wt.Path }
+
+// Checkout implements executor.RunSpace: at worktree.max_active it
+// queues for a free worktree.
+func (r runTree) Checkout(ctx context.Context, agent domain.AgentID) (executor.Checkout, error) {
+	wt, err := r.m.CreateQueued(ctx, agent, r.wt.Branch)
+	if err != nil {
+		return nil, err
+	}
+	return agentTree{run: r, wt: wt}, nil
+}
+
+// Close implements executor.RunSpace: the if_clean policy keeps the
+// run's worktree when agents merged work into it, for review in /diff.
+func (r runTree) Close(ctx context.Context) error { return r.m.Finish(ctx, r.wt.ID) }
+
+// agentTree is a writing agent's worktree.
+type agentTree struct {
+	run runTree
+	wt  worktree.Worktree
+}
+
+func (a agentTree) Dir() string { return a.wt.Path }
+
+// Merge implements executor.Checkout: commit the agent's changes, if
+// any, and merge them into the run's worktree.
+func (a agentTree) Merge(ctx context.Context, message string) error {
+	committed, err := a.run.m.Commit(ctx, a.wt.ID, message)
+	if err != nil || !committed {
+		return err
+	}
+	return a.run.m.Merge(ctx, a.run.wt.ID, a.wt.ID, message)
+}
+
+// Finish implements executor.Checkout.
+func (a agentTree) Finish(ctx context.Context) error { return a.run.m.Finish(ctx, a.wt.ID) }

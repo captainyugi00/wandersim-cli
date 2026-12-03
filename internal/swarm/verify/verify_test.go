@@ -4,6 +4,8 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -30,7 +32,7 @@ type runner struct {
 	fail map[string]bool
 }
 
-func (r *runner) Run(_ context.Context, _ domain.AgentID, cmd string) (string, error) {
+func (r *runner) Run(_ context.Context, _ domain.AgentID, _, cmd string) (string, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.ran = append(r.ran, cmd)
@@ -158,6 +160,24 @@ func TestFileExists(t *testing.T) {
 	}
 }
 
+// TestFileExistsInCheckout looks in the agent's checkout, not the
+// shared workspace, and never outside the checkout.
+func TestFileExistsInCheckout(t *testing.T) {
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "new.go"), []byte("package x\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	v := FileExists(stater{"go.mod": true})
+	if got := v.Verify(context.Background(), Target{Dir: dir}, []string{"new.go"}); !got.Passed {
+		t.Fatalf("file in the checkout failed: %+v", got)
+	}
+	for _, p := range []string{"go.mod", "../new.go"} {
+		if got := v.Verify(context.Background(), Target{Dir: dir}, []string{p}); got.Passed {
+			t.Fatalf("%s passed outside the checkout", p)
+		}
+	}
+}
+
 func TestDiffScope(t *testing.T) {
 	v := DiffScope()
 	for name, tc := range map[string]struct {
@@ -199,10 +219,26 @@ func (slots) Acquire(context.Context, governor.Class, int64) (governor.Release, 
 func TestShellRunner(t *testing.T) {
 	cfg := config.Defaults().Tools
 	cfg.ShellTimeout = config.Duration(time.Minute)
-	r := ShellRunner(tools.Shell(t.TempDir(), slots{}, cfg))
+	shared, own := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(own, "mine"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := ShellRunner(func(dir string) tools.Tool {
+		if dir == "" {
+			dir = shared
+		}
+		return tools.Shell(dir, slots{}, cfg)
+	})
 	v := Commands(map[string]string{"build": "echo built"}, r)[0]
 	if got := v.Verify(context.Background(), Target{Agent: "a"}, nil); !got.Passed {
 		t.Fatalf("echo failed: %+v", got)
+	}
+	// "mine" exists only in the agent's checkout.
+	if got := v.Verify(context.Background(), Target{Agent: "a", Dir: own}, []string{"cat mine"}); !got.Passed {
+		t.Fatalf("command did not run in the checkout: %+v", got)
+	}
+	if got := v.Verify(context.Background(), Target{Agent: "a"}, []string{"cat mine"}); got.Passed {
+		t.Fatal("command ran in the checkout without one")
 	}
 	if got := v.Verify(context.Background(), Target{Agent: "a"}, []string{"exit 3"}); got.Passed {
 		t.Fatalf("exit 3 passed: %+v", got)

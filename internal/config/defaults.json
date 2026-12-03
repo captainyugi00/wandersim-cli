@@ -79,6 +79,7 @@
     "max_agents": 0,
     "retry_budget": 2,
     "max_steps": 24,
+    "worktrees": ["implement", "test", "document"],
     "verify": {
       "build": "go build ./...",
       "test": "go test ./...",
@@ -218,6 +219,8 @@
     "git": "git",
     "git_timeout": "30s",
     "max_active": 32,
+    "author_name": "wandersim",
+    "author_email": "agents@wandersim.lol",
     "cleanup": "if_clean",
     "diff_debounce": "25ms",
     "diff_max_size": "512KiB"

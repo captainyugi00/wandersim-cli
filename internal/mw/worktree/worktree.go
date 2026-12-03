@@ -83,6 +83,9 @@ type Worktree struct {
 	Path    string
 	Status  domain.WorktreeStatus
 	Created time.Time
+	// Merged is the branch Merge last merged this one into; commits it
+	// holds there no longer count as unreviewed work.
+	Merged string
 }
 
 // Manager creates, tracks and removes agent worktrees for one repository.
@@ -94,6 +97,16 @@ type Manager struct {
 	top     string
 	trees   map[domain.WorktreeID]*Worktree
 	pending int
+	// freed is closed, and replaced, whenever a slot under the active
+	// limit frees up; CreateQueued waits on it.
+	freed chan struct{}
+	// merging serialises merges, which move branches other worktrees
+	// may be created from.
+	merging sync.Mutex
+	// admin serialises commands that change the repository's worktree
+	// list and branches: git does not guard .git/worktrees against
+	// concurrent adds and removes.
+	admin sync.Mutex
 }
 
 // New returns a manager. It runs no git until first used, so a workspace
@@ -103,6 +116,7 @@ func New(opts Options) *Manager {
 		opts:  opts,
 		git:   newRunner(opts.Config, opts.Slots, opts.Handles),
 		trees: make(map[domain.WorktreeID]*Worktree),
+		freed: make(chan struct{}),
 	}
 }
 
@@ -146,6 +160,17 @@ const dirPerm = 0o755
 // Create checks out a new branch for owner at base (HEAD when empty) in
 // a fresh worktree under the configured directory.
 func (m *Manager) Create(ctx context.Context, owner domain.AgentID, base string) (Worktree, error) {
+	return m.create(ctx, owner, base, false)
+}
+
+// CreateQueued is Create, but at the active limit it waits for a
+// worktree to be removed instead of failing with ErrLimit. It returns
+// ctx's cause if ctx ends first.
+func (m *Manager) CreateQueued(ctx context.Context, owner domain.AgentID, base string) (Worktree, error) {
+	return m.create(ctx, owner, base, true)
+}
+
+func (m *Manager) create(ctx context.Context, owner domain.AgentID, base string, queue bool) (Worktree, error) {
 	top, err := m.Repo(ctx)
 	if err != nil {
 		return Worktree{}, err
@@ -154,7 +179,7 @@ func (m *Manager) Create(ctx context.Context, owner domain.AgentID, base string)
 		base = headRef
 	}
 	id := m.ID(owner)
-	if err := m.reserve(id); err != nil {
+	if err := m.reserveQueued(ctx, id, queue); err != nil {
 		return Worktree{}, err
 	}
 	defer m.unreserve()
@@ -171,7 +196,10 @@ func (m *Manager) Create(ctx context.Context, owner domain.AgentID, base string)
 		return Worktree{}, fmt.Errorf("worktree: %w", err)
 	}
 	branch := m.branch(m.opts.Session, owner)
-	if _, err := m.git.run(ctx, top, "worktree", "add", "--quiet", "-b", branch, path, sha); err != nil {
+	m.admin.Lock()
+	_, err = m.git.run(ctx, top, "worktree", "add", "--quiet", "-b", branch, path, sha)
+	m.admin.Unlock()
+	if err != nil {
 		return Worktree{}, err
 	}
 	wt := Worktree{
@@ -199,10 +227,35 @@ func (m *Manager) reserve(id domain.WorktreeID) error {
 	return nil
 }
 
+// reserveQueued is reserve, waiting for a free slot when queue is set.
+func (m *Manager) reserveQueued(ctx context.Context, id domain.WorktreeID, queue bool) error {
+	for {
+		m.mu.Lock()
+		freed := m.freed
+		m.mu.Unlock()
+		err := m.reserve(id)
+		if !queue || !errors.Is(err, ErrLimit) {
+			return err
+		}
+		select {
+		case <-freed:
+		case <-ctx.Done():
+			return context.Cause(ctx)
+		}
+	}
+}
+
 func (m *Manager) unreserve() {
 	m.mu.Lock()
 	m.pending--
+	m.signal()
 	m.mu.Unlock()
+}
+
+// signal wakes CreateQueued waiters; m.mu must be held.
+func (m *Manager) signal() {
+	close(m.freed)
+	m.freed = make(chan struct{})
 }
 
 // List returns every tracked worktree, oldest first.
@@ -297,7 +350,11 @@ func (m *Manager) Clean(ctx context.Context, wt Worktree) (bool, error) {
 	if strings.TrimSpace(status) != "" {
 		return false, nil
 	}
-	ahead, err := m.git.line(ctx, wt.Path, "rev-list", "--count", wt.Base+"..HEAD")
+	args := []string{"rev-list", "--count", "HEAD", "--not", wt.Base}
+	if wt.Merged != "" {
+		args = append(args, wt.Merged)
+	}
+	ahead, err := m.git.line(ctx, wt.Path, args...)
 	if err != nil {
 		return false, err
 	}
@@ -315,6 +372,7 @@ func (m *Manager) remove(ctx context.Context, wt Worktree, force bool) error {
 	}
 	m.mu.Lock()
 	delete(m.trees, wt.ID)
+	m.signal()
 	m.mu.Unlock()
 	wt.Status = domain.WorktreeRemoved
 	m.publish(wt)
@@ -329,6 +387,8 @@ func (m *Manager) drop(ctx context.Context, wt Worktree, force bool) error {
 	if err != nil {
 		return err
 	}
+	m.admin.Lock()
+	defer m.admin.Unlock()
 	if samePath(wt.Path, top) || !strings.HasPrefix(wt.Branch, m.opts.Config.BranchPrefix+branchSep) {
 		return fmt.Errorf("%w: %s", ErrRefused, wt.Path)
 	}
@@ -346,7 +406,13 @@ func (m *Manager) drop(ctx context.Context, wt Worktree, force bool) error {
 		}
 	}
 	// -d keeps a branch with unmerged commits: the agent's work survives.
-	_, _ = m.git.run(ctx, top, "branch", "-d", wt.Branch)
+	if _, err := m.git.run(ctx, top, "branch", "-d", wt.Branch); err != nil && wt.Merged != "" {
+		// Unmerged into the user's HEAD, but held by the branch Merge
+		// merged it into: nothing is lost.
+		if _, err := m.git.run(ctx, top, "merge-base", "--is-ancestor", wt.Branch, wt.Merged); err == nil {
+			_, _ = m.git.run(ctx, top, "branch", "-D", wt.Branch)
+		}
+	}
 	return nil
 }
 
@@ -358,7 +424,9 @@ func (m *Manager) Orphans(ctx context.Context) ([]Worktree, error) {
 	if err != nil {
 		return nil, err
 	}
+	m.admin.Lock()
 	out, err := m.git.run(ctx, top, "worktree", "list", "--porcelain")
+	m.admin.Unlock()
 	if err != nil {
 		return nil, err
 	}

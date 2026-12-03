@@ -79,6 +79,9 @@ func (c Config) Validate() error {
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
 	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
 	v.positive("swarm.max_steps", c.Swarm.MaxSteps)
+	for _, cat := range c.Swarm.Worktrees {
+		v.nonEmpty("swarm.worktrees", cat)
+	}
 	for name, cmd := range c.Swarm.Verify {
 		v.nonEmpty("swarm.verify."+name, cmd)
 	}
@@ -195,7 +198,11 @@ func (c Config) Validate() error {
 	v.nonEmpty("worktree.branch_prefix", c.Worktree.BranchPrefix)
 	v.nonEmpty("worktree.git", c.Worktree.Git)
 	v.positiveDur("worktree.git_timeout", c.Worktree.GitTimeout)
-	v.positive("worktree.max_active", c.Worktree.MaxActive)
+	if c.Worktree.MaxActive < minActiveWorktrees {
+		v.fail("worktree.max_active", "must be at least %d: a swarm run's own worktree and one agent's", minActiveWorktrees)
+	}
+	v.nonEmpty("worktree.author_name", c.Worktree.AuthorName)
+	v.nonEmpty("worktree.author_email", c.Worktree.AuthorEmail)
 	v.positiveDur("worktree.diff_debounce", c.Worktree.DiffDebounce)
 	v.positiveSize("worktree.diff_max_size", c.Worktree.DiffMaxSize)
 	if !c.Worktree.Cleanup.Valid() {
@@ -203,6 +210,11 @@ func (c Config) Validate() error {
 	}
 	return errors.Join(v.errs...)
 }
+
+// minActiveWorktrees is the smallest worktree.max_active a swarm can
+// run under: one worktree holds the run's merged work, the rest are
+// lent to writing agents in turn.
+const minActiveWorktrees = 2
 
 type validator struct{ errs []error }
 

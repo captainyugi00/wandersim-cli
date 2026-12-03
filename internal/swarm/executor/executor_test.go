@@ -62,10 +62,12 @@ type world struct {
 	fails    map[domain.StepID]int // verification failures before a pass
 	block    map[domain.StepID]bool
 	spawnErr map[domain.StepID]error
-	working  atomic.Int64
-	peak     atomic.Int64
-	closed   atomic.Int64
-	quiet    bool // skip the log, for benchmarks
+	// dirs records where each step's agent was spawned, when set.
+	dirs    map[domain.StepID]string
+	working atomic.Int64
+	peak    atomic.Int64
+	closed  atomic.Int64
+	quiet   bool // skip the log, for benchmarks
 }
 
 func newWorld() *world {
@@ -83,11 +85,14 @@ func (w *world) note(s string) {
 	}
 }
 
-func (w *world) Spawn(_ context.Context, _ domain.AgentID, s plan.Step) (Agent, error) {
+func (w *world) Spawn(_ context.Context, _ domain.AgentID, s plan.Step, dir string) (Agent, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	if err := w.spawnErr[s.ID]; err != nil {
 		return nil, err
+	}
+	if w.dirs != nil {
+		w.dirs[s.ID] = dir
 	}
 	return &fakeAgent{w: w, step: s}, nil
 }

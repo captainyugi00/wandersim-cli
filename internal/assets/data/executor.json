@@ -2,5 +2,7 @@
   "step": "You are one agent in a swarm working on this task:\n\n%s\n\nYour step (%s): %s\n\nDo only this step. Other agents handle the rest.",
   "retry": "Your work failed verification:\n\n%s\n\nFix it, then finish.",
   "verified": "verified",
-  "halted": "halted: another step in this layer failed"
+  "halted": "halted: another step in this layer failed",
+  "commit": "%s: %s",
+  "conflict": "could not merge this work with what the swarm already has: %v"
 }
