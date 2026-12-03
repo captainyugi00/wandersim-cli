@@ -64,7 +64,7 @@ func TestAgentsPanelInTheShell(t *testing.T) {
 func TestJoinAStepAgentThroughTheRoster(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Mock.TokenDelay = config.Duration(mailTokenDelay)
-	rig := newSwarmRig(t, cfg)
+	rig := newSwarmRig(t, cfg, false)
 	host := agentsHost{Roster: rig.rt.roster, mail: rig.rt.mail}
 	done := make(chan error, 1)
 	go func() {
