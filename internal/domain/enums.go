@@ -184,3 +184,24 @@ var marks = enum.New[Mark]("mark", "none", "clear", "compact", "rewind")
 func (m Mark) String() string                { return marks.Name(m) }
 func (m Mark) MarshalText() ([]byte, error)  { return []byte(m.String()), nil }
 func (m *Mark) UnmarshalText(b []byte) error { return marks.Unmarshal(m, b) }
+
+// Liveness is how recently a tracked agent showed signs of life.
+type Liveness uint8
+
+// Liveness states, in the order an agent that hangs passes through them.
+const (
+	// Live: the agent beat within the stale timeout.
+	Live Liveness = iota
+	// Stale: silent past the stale timeout; its next beat makes it live.
+	Stale
+	// Reaped: silent past the reap timeout too; its context was cancelled
+	// and its resources released.
+	Reaped
+)
+
+var livenesses = enum.New[Liveness]("liveness", "live", "stale", "reaped")
+
+func (l Liveness) String() string                { return livenesses.Name(l) }
+func (l Liveness) Valid() bool                   { return livenesses.Valid(l) }
+func (l Liveness) MarshalText() ([]byte, error)  { return []byte(l.String()), nil }
+func (l *Liveness) UnmarshalText(b []byte) error { return livenesses.Unmarshal(l, b) }

@@ -88,6 +88,11 @@
     "allow": [],
     "deny": []
   },
+  "liveness": {
+    "sweep": "5s",
+    "stale_after": "3m",
+    "reap_after": "5m"
+  },
   "model": {
     "default": "",
     "effort": "medium"
