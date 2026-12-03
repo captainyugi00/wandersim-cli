@@ -70,6 +70,9 @@ Packages appear as their issues land; the layout above is the target.
    immutable config plus the on-disk transcript.
 7. **Brand:** match the live site (docs/brand.md). The default theme is
    monochrome; color comes from themes, never from component code.
+8. **Browser** (docs/adr/0005): pages are driven only through obscura
+   over CDP. Google webdrivers (chromedp, Selenium, Playwright, rod) are
+   banned in every package; depguard fails the build if one is imported.
 
 ## Workflow
 

@@ -28,6 +28,22 @@ linters:
   settings:
     depguard:
       rules:
+        webdrivers:
+          files:
+            - "$all"
+          deny:
+            - pkg: "github.com/chromedp"
+              desc: "Google webdrivers are banned; browse through obscura (docs/adr/0005)"
+            - pkg: "github.com/tebeka/selenium"
+              desc: "Google webdrivers are banned; browse through obscura (docs/adr/0005)"
+            - pkg: "github.com/playwright-community/playwright-go"
+              desc: "Google webdrivers are banned; browse through obscura (docs/adr/0005)"
+            - pkg: "github.com/go-rod"
+              desc: "Google webdrivers are banned; browse through obscura (docs/adr/0005)"
+            - pkg: "github.com/sclevine/agouti"
+              desc: "Google webdrivers are banned; browse through obscura (docs/adr/0005)"
+            - pkg: "github.com/fedesog/webdriver"
+              desc: "Google webdrivers are banned; browse through obscura (docs/adr/0005)"
         domain:
           files:
             - "**/internal/domain/**"
