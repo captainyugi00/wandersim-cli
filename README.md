@@ -10,8 +10,8 @@ The command-line agent for [wandersim](https://wandersim.lol): one binary, a
 resource-bounded Go middleware under every agent, and layered agent swarms that
 slice a task into small, self-verified steps.
 
-> Status: skeleton. The terminal UI and middleware come first; the wandersim
-> API is wired in later.
+> Status: the shell and middleware run end to end. Answers come from a
+> scripted mock provider until the wandersim API is wired in.
 
 ## Build
 
@@ -22,6 +22,24 @@ make check      # lint + race tests (what CI runs)
 ```
 
 Requires Go (see `go.mod`) and, for networking, Python 3.12+ with `wreq`.
+
+## Use
+
+Run `wandersim` to open the shell. Type a prompt and press `enter`; use
+`shift+enter` for a new line. Answers stream token by token.
+
+| key | does |
+|---|---|
+| `ctrl+t` | show or hide model thinking (click a thinking header to toggle one turn) |
+| `esc` | interrupt the running answer |
+| `ctrl+r` | retry after a failed answer |
+| `pgup` / `pgdown`, wheel | scroll; `ctrl+end` follows new output again |
+| `up` / `down` | recall earlier prompts |
+| `ctrl+c` | quit |
+
+Bindings live in `internal/assets/data/keymap.json`. Settings go in
+`~/.wandersim/config.json`, or `WANDERSIM_<SECTION>__<KEY>` environment
+variables (for example `WANDERSIM_UI__THEME=forest`).
 
 ## Layout
 
@@ -39,7 +57,7 @@ More packages land with their issues; see the epics on the
 - [AGENTS.md](AGENTS.md): working rules for agents and humans
 - [CONTRIBUTING.md](CONTRIBUTING.md): GitHub flow and coding standards
 - [docs/](docs/README.md): architecture, brand, performance, commands, ADRs
-- [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
+- [CHANGELOG.md](CHANGELOG.md) Â· [SECURITY.md](SECURITY.md) Â· [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## License
 
