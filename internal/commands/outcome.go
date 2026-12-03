@@ -76,6 +76,13 @@ type Reset struct{}
 // Batch applies several outcomes in order.
 type Batch []Outcome
 
+// Edit hands the terminal to the user's editor on Path. When the editor
+// exits, the shell applies Then with its error, if any.
+type Edit struct {
+	Path string
+	Then func(ctx context.Context, err error) Outcome
+}
+
 func (Notice) isOutcome()   {}
 func (Listing) isOutcome()  {}
 func (Submit) isOutcome()   {}
@@ -89,3 +96,4 @@ func (Stream) isOutcome()   {}
 func (Replay) isOutcome()   {}
 func (Loop) isOutcome()     {}
 func (LoopStop) isOutcome() {}
+func (Edit) isOutcome()     {}

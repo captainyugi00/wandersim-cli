@@ -192,6 +192,8 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 	case commands.Reset:
 		m.transcript.Clear()
 		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Welcome, Tone: kit.ToneMuted})
+	case commands.Edit:
+		return m.editFile(o)
 	case commands.Batch:
 		cmds := make([]tea.Cmd, 0, len(o))
 		for _, each := range o {

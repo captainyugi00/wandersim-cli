@@ -104,6 +104,19 @@ type Clock interface {
 	Now() time.Time
 }
 
+// PromptLibrary stores the user's system prompts, one file each, in a
+// user directory and a project directory. A project prompt hides a user
+// prompt of the same name.
+type PromptLibrary interface {
+	// List returns the visible prompts, sorted by name.
+	List(ctx context.Context) ([]domain.Prompt, error)
+	// Save writes p in its scope, creating or replacing it, and returns it
+	// as stored, with its path.
+	Save(ctx context.Context, p domain.Prompt) (domain.Prompt, error)
+	// Delete removes the prompt name from scope.
+	Delete(ctx context.Context, name domain.PromptName, scope domain.PromptScope) error
+}
+
 // IDSource mints unique identifiers.
 type IDSource interface {
 	NewID() string

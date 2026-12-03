@@ -41,6 +41,7 @@ type Config struct {
 	Mailbox  Mailbox  `json:"mailbox"`
 	Worktree Worktree `json:"worktree"`
 	Update   Update   `json:"update"`
+	Prompts  Prompts  `json:"prompts"`
 }
 
 // Introspection bounds the self-awareness tools.
@@ -181,21 +182,47 @@ type Tools struct {
 	SkipDirs       []string `json:"skip_dirs"`
 	ShellTimeout   Duration `json:"shell_timeout"`
 	ShellMaxOutput ByteSize `json:"shell_max_output"`
-	// Shell is the command line that runs a shell command, by GOOS, with
-	// "default" for the rest; the command is appended as the last argument.
-	Shell map[string][]string `json:"shell"`
+	// Shell is the command line that runs a shell command, by GOOS; the
+	// command is appended as the last argument.
+	Shell ByOS `json:"shell"`
 }
 
 // ShellFor returns the shell command line for goos.
-func (t Tools) ShellFor(goos string) []string {
-	if s, ok := t.Shell[goos]; ok {
+func (t Tools) ShellFor(goos string) []string { return t.Shell.For(goos) }
+
+// ByOS is a command line per GOOS, with "default" for the rest.
+type ByOS map[string][]string
+
+// For returns the command line for goos.
+func (b ByOS) For(goos string) []string {
+	if s, ok := b[goos]; ok {
 		return s
 	}
-	return t.Shell[DefaultShell]
+	return b[DefaultShell]
 }
 
-// DefaultShell is the Shell key used when the OS has no entry.
+// DefaultShell is the ByOS key used when the OS has no entry.
 const DefaultShell = "default"
+
+// Prompts configure the system prompt library and which prompt each
+// model runs with.
+type Prompts struct {
+	// Dir is the user's library, relative to the state directory.
+	Dir string `json:"dir"`
+	// ProjectDir is the project's library, relative to the workspace. Its
+	// prompts win over the user's of the same name.
+	ProjectDir string `json:"project_dir"`
+	// Default is the prompt of models without one of their own; empty
+	// means none.
+	Default domain.PromptName `json:"default"`
+	// Assign maps a model to its prompt.
+	Assign map[domain.ModelID]domain.PromptName `json:"assign"`
+	// Editor edits a prompt file, by GOOS; the file is appended. $VISUAL
+	// or $EDITOR win when set.
+	Editor ByOS `json:"editor"`
+	// PreviewLines caps the prompt text /prompts previews.
+	PreviewLines int `json:"preview_lines"`
+}
 
 // Permissions decide which tool calls run without asking. Deny wins over
 // allow; anything neither names asks when its effect is in Ask.

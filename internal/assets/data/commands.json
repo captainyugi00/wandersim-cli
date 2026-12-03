@@ -338,5 +338,47 @@
       "change_deleted": "D",
       "change_renamed": "R"
     }
+  },
+  "prompts": {
+    "description": "write system prompts and pick one per model",
+    "args": [
+      {
+        "name": "action",
+        "kind": "choice",
+        "choices": [
+          "new",
+          "edit",
+          "delete",
+          "assign",
+          "default"
+        ],
+        "description": "new, edit or delete a prompt; assign it to the current model; make it the default"
+      },
+      {
+        "name": "name",
+        "kind": "text",
+        "description": "a prompt's name; assign or default without one clears it"
+      }
+    ],
+    "messages": {
+      "title": "system prompts",
+      "hint": "enter assigns or clears · type filters · esc closes",
+      "model": "%s runs %s",
+      "model_default": "%s runs %s, the default",
+      "model_none": "%s has no system prompt",
+      "default": "default",
+      "empty": "no prompts yet · /prompts new <name> writes one",
+      "no_match": "no prompt matches %q",
+      "legend": "/prompts new|edit|delete|default <name> · %s",
+      "need_name": "/prompts %s needs a prompt name",
+      "unknown": "no prompt is called %s",
+      "template": "Describe how the agent should work: its role, the conventions to follow, and what to avoid.",
+      "saved": "%s saved · /prompts assign %s gives it to the current model",
+      "deleted": "%s deleted",
+      "set": "%s now runs %s",
+      "cleared": "%s has no prompt of its own now",
+      "default_set": "%s is the default prompt",
+      "default_cleared": "no default prompt"
+    }
   }
 }

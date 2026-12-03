@@ -188,9 +188,13 @@ func TestCatalogueMessages(t *testing.T) {
 		PermissionsName: {"title", "hint", "rule_default", "rule_allow", "rule_deny", "asks", "auto", "granted", "saved", "revoked", "unknown", "legend"},
 		RewindName:      {"title", "hint", "detail", "none", "done", "done_files"},
 		GoalName:        {"set", "current", "none", "cleared", "clear_word"},
-		LoopName:        {"stop", "too_fast", "empty"},
-		ContextName:     {"title", "hint", "system", "tools", "messages", "free", "window"},
-		UsageName:       {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
+		PromptsName: {
+			"title", "hint", "model", "model_default", "model_none", "default", "empty", "no_match", "legend",
+			"need_name", "unknown", "template", "saved", "deleted", "set", "cleared", "default_set", "default_cleared",
+		},
+		LoopName:    {"stop", "too_fast", "empty"},
+		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},
+		UsageName:   {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
 	}
 	for name, keys := range want {
 		for _, k := range keys {

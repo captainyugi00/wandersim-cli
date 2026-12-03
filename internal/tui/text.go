@@ -84,6 +84,8 @@ type Text struct {
 	UnknownCommand string `json:"unknown_command"`
 	CommandUsage   string `json:"command_usage"`
 	Busy           string `json:"busy"`
+	// NoEditor says no editor is set for a command that opens one.
+	NoEditor string `json:"no_editor"`
 }
 
 // LoadText decodes the UI copy. Unknown or empty fields are errors, so a

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"os"
 	"path/filepath"
 	"time"
 
@@ -150,10 +151,14 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		}
 		return bind(s), meta, msgs, nil
 	}
+	book, err := newBook(ctx, cfg, d)
+	if err != nil {
+		return nil, err
+	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
 		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
-		Restore: rew.restore,
+		Restore: rew.restore, Prompt: book.System,
 	})
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
@@ -165,7 +170,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	rew.ctl = ctl
 	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees)
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl})
 	if err != nil {
 		return nil, err
 	}
@@ -197,7 +202,10 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
-	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages})
+	m := tui.New(tui.Options{
+		Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
+		Editor: editor(cfg.Prompts, os.Getenv),
+	})
 	return &shell{model: m, rt: rt, trees: trees, close: closeAll}, nil
 }
 
@@ -244,7 +252,7 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 // implementation here and its entry in assets/data/commands.json.
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
-	up commands.UpdateHost, trees *agentTrees,
+	up commands.UpdateHost, trees *agentTrees, prompts promptHost,
 ) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
@@ -275,6 +283,7 @@ func newCommands(
 		commands.Diff(&diffHost{trees: trees}, commands.DiffLayout{
 			Rows: cfg.UI.PickerRows, DiffRows: cfg.UI.DiffRows, TabWidth: cfg.UI.TabWidth, BarWidth: cfg.UI.PriceBarWidth,
 		}),
+		commands.Prompts(prompts, promptBrowser(cfg)),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),
