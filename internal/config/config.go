@@ -67,6 +67,12 @@ type Browser struct {
 	ReadyPoll    Duration `json:"ready_poll"`
 	// IdleTimeout stops obscura after this long without a browser call.
 	IdleTimeout Duration `json:"idle_timeout"`
+	// MaxMessage caps one CDP message; screenshots are the largest.
+	MaxMessage ByteSize `json:"max_message"`
+	// ConsoleBuffer and NetworkBuffer are how many console messages and
+	// requests each tab keeps.
+	ConsoleBuffer int `json:"console_buffer"`
+	NetworkBuffer int `json:"network_buffer"`
 }
 
 // PortRange is an inclusive range of TCP ports.

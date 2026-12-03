@@ -95,7 +95,10 @@
     "allow_private_network": false,
     "start_timeout": "15s",
     "ready_poll": "50ms",
-    "idle_timeout": "10m"
+    "idle_timeout": "10m",
+    "max_message": "64MiB",
+    "console_buffer": 200,
+    "network_buffer": 500
   },
   "permissions": {
     "ask": ["write", "exec", "net"],

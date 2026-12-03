@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/cdp"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/obscura"
@@ -44,6 +45,8 @@ type stack struct {
 	// obscura is the one browser process every agent shares; it starts
 	// on the first browser call (docs/adr/0005).
 	obscura *obscura.Manager
+	// browser drives pages in obscura over CDP.
+	browser ports.Browser
 	clock   ports.Clock
 	ids     ports.IDSource
 }
@@ -77,6 +80,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	live := liveness.New(liveness.OptionsFrom(cfg.Liveness, clock, events))
 	live.Follow(beats.C())
 	m := meter.New()
+	browserProc := obscura.New(obscura.FromConfig(cfg.Browser, m))
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
 		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
@@ -84,13 +88,18 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		meter:    m,
 		gov:      governor.New(ctx, cfg.Runtime, nil),
 		live:     live,
-		obscura:  obscura.New(obscura.FromConfig(cfg.Browser, m)),
+		obscura:  browserProc,
+		browser: cdp.New(obscuraSource{browserProc}, cdp.Options{
+			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,
+			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
+		}),
 	}, nil
 }
 
 // close releases everything, waiting for workers to stop.
 func (r *stack) close() {
 	r.live.Close()
+	_ = r.browser.Close()
 	_ = r.obscura.Close()
 	r.gov.Close()
 	r.events.Close()
@@ -122,4 +131,16 @@ func (r *stack) resumeSession(ctx context.Context, id domain.SessionID) (*sessio
 
 func (r *stack) sessionDeps() session.Deps {
 	return session.Deps{Store: r.store, Meter: r.meter, Events: r.events, Clock: r.clock, IDs: r.ids}
+}
+
+// obscuraSource hands the CDP client the shared obscura's endpoint.
+type obscuraSource struct{ m *obscura.Manager }
+
+// Acquire implements cdp.Source.
+func (s obscuraSource) Acquire(ctx context.Context) (cdp.Endpoint, func(), error) {
+	ep, release, err := s.m.Acquire(ctx)
+	if err != nil {
+		return cdp.Endpoint{}, nil, err
+	}
+	return cdp.Endpoint{URL: ep.URL(), Token: ep.Token, Generation: ep.Generation}, release, nil
 }

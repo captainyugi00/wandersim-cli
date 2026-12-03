@@ -154,6 +154,23 @@ process for every agent:
   CLI exits. On Linux, the kernel also kills it if the CLI dies.
 - The process counts as one handle in `/usage`.
 
+`adapters/cdp` implements `ports.Browser` on top of it. It speaks CDP
+over one loopback WebSocket, using a small RFC 6455 client written for
+this purpose, with no `net/http` and no third-party module. It refuses
+any address that is not loopback and sends the start's bearer token.
+
+- Calls and answers match by id. Events go to the tab they belong to.
+- Each tab is a flattened session (`Target.attachToTarget` with
+  `flatten: true`) with `Page`, `Runtime` and `Network` enabled. Every
+  tab keeps its last `browser.console_buffer` console messages and
+  `browser.network_buffer` requests in rings.
+- A message larger than `browser.max_message` closes the connection.
+- When obscura restarts (a new endpoint generation) or the socket
+  drops, the next call reconnects. The old tabs are gone, and calls on
+  them fail with `ports.ErrNoTab`.
+- Tests run against a fake CDP server. `WANDERSIM_OBSCURA_IT=1` also
+  runs one test against a real obscura on `PATH`.
+
 ## Swarm (`internal/swarm`)
 
 A task becomes a **plan**: ordered **layers** of **steps**, each with a

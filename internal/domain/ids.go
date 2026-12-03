@@ -11,6 +11,8 @@ type (
 	LayerID    string
 	StepID     string
 	ToolName   string
+	// TabID names a browser tab (its CDP target id).
+	TabID string
 )
 
 // ID is the constraint satisfied by every typed identifier.
