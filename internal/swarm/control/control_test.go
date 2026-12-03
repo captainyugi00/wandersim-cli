@@ -81,7 +81,7 @@ var models = []domain.Model{{ID: "a", ContextTokens: 1000}, {ID: "b", ContextTok
 
 func TestSettingsReachTurnsAndPersist(t *testing.T) {
 	conv, sl, st := &echo{}, &slots{}, &store{}
-	c := New(conv, sl, st, models, chat.Settings{Model: models[0], Effort: domain.EffortMedium}, Options{})
+	c := New(Binding{Conv: conv, Store: st}, sl, models, chat.Settings{Model: models[0], Effort: domain.EffortMedium}, Options{})
 	drain := func() {
 		for _, err := range c.Send(context.Background(), "x") {
 			if err != nil {
@@ -120,7 +120,7 @@ func TestSettingsReachTurnsAndPersist(t *testing.T) {
 
 func TestRename(t *testing.T) {
 	st := &store{}
-	c := New(&echo{}, &slots{}, st, models, chat.Settings{Model: models[0]}, Options{})
+	c := New(Binding{Conv: &echo{}, Store: st}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})
 	if err := c.Rename(context.Background(), "auth refactor"); err != nil {
 		t.Fatal(err)
 	}
@@ -131,7 +131,7 @@ func TestRename(t *testing.T) {
 
 func TestClear(t *testing.T) {
 	conv := &echo{}
-	c := New(conv, &slots{}, &store{}, models, chat.Settings{Model: models[0]}, Options{})
+	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})
 	for _, err := range c.Send(context.Background(), "x") {
 		if err != nil {
 			t.Fatal(err)
@@ -146,7 +146,7 @@ func TestClear(t *testing.T) {
 }
 
 func compactCtl(conv *echo, auto float64) *Controller {
-	return New(conv, &slots{}, &store{}, models, chat.Settings{Model: models[0]}, Options{AutoCompactAt: auto, CompactPrompt: "summarize"})
+	return New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{AutoCompactAt: auto, CompactPrompt: "summarize"})
 }
 
 func drain(t *testing.T, seq iter.Seq2[domain.Chunk, error]) ([]domain.Chunk, error) {
@@ -214,5 +214,58 @@ func TestAutoCompact(t *testing.T) {
 		if compacted != tt.want || (compacted && !last.Auto) {
 			t.Errorf("%s: %+v", tt.name, out)
 		}
+	}
+}
+
+func TestResume(t *testing.T) {
+	high := domain.EffortHigh
+	closed := 0
+	stored := []domain.Message{{Role: domain.RoleUser, Text: "earlier"}}
+	next := &echo{}
+	open := func(_ context.Context, id domain.SessionID) (Binding, ports.SessionMeta, []domain.Message, error) {
+		if id != "s2" {
+			return Binding{}, ports.SessionMeta{}, nil, errors.New("no such session")
+		}
+		meta := ports.SessionMeta{ID: id, Name: "auth refactor", Model: "b", Effort: &high}
+		return Binding{ID: id, Conv: next, Store: &store{}, Close: func() { closed += 10 }}, meta, stored, nil
+	}
+	c := New(Binding{ID: "s1", Conv: &echo{}, Store: &store{}, Close: func() { closed++ }}, &slots{}, models,
+		chat.Settings{Model: models[0], Effort: domain.EffortLow}, Options{Open: open})
+
+	if _, err := c.Resume(context.Background(), "nope"); err == nil || c.ID() != "s1" || closed != 0 {
+		t.Fatal("a failed resume keeps the current session")
+	}
+	msgs, err := c.Resume(context.Background(), "s2")
+	if err != nil || len(msgs) != 1 || msgs[0].Text != "earlier" {
+		t.Fatalf("%v %v", msgs, err)
+	}
+	s := c.Settings()
+	if c.ID() != "s2" || c.Name() != "auth refactor" || s.Model.ID != "b" || s.Effort != domain.EffortHigh || closed != 1 {
+		t.Fatalf("id %s name %q settings %+v closed %d", c.ID(), c.Name(), s, closed)
+	}
+	if c.ContextUsed() != 900.0/500 {
+		t.Fatalf("context fill comes from the resumed transcript: %v", c.ContextUsed())
+	}
+	if _, err := drain(t, c.Send(context.Background(), "hi")); err != nil {
+		t.Fatal(err)
+	}
+	if len(next.seen) != 1 {
+		t.Fatal("turns go to the resumed session")
+	}
+	c.Close()
+	if closed != 11 {
+		t.Fatalf("Close closes the resumed session: %d", closed)
+	}
+}
+
+func TestResumeRefusedMidTurn(t *testing.T) {
+	c := New(Binding{ID: "s1", Conv: &echo{}, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})
+	next, stop := iter.Pull2(c.Send(context.Background(), "x"))
+	defer stop()
+	if _, err, _ := next(); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.Resume(context.Background(), "s2"); !errors.Is(err, ErrBusy) {
+		t.Fatalf("err %v", err)
 	}
 }

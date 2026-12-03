@@ -91,6 +91,14 @@ func (r *stack) model(id domain.ModelID) (domain.Model, error) {
 
 // startSession opens a new session on model.
 func (r *stack) startSession(ctx context.Context, model domain.ModelID) (*session.Session, error) {
-	deps := session.Deps{Store: r.store, Meter: r.meter, Events: r.events, Clock: r.clock, IDs: r.ids}
-	return session.Start(ctx, r.cfg, deps, model)
+	return session.Start(ctx, r.cfg, r.sessionDeps(), model)
+}
+
+// resumeSession reopens a stored session.
+func (r *stack) resumeSession(ctx context.Context, id domain.SessionID) (*session.Session, error) {
+	return session.Resume(ctx, r.cfg, r.sessionDeps(), id)
+}
+
+func (r *stack) sessionDeps() session.Deps {
+	return session.Deps{Store: r.store, Meter: r.meter, Events: r.events, Clock: r.clock, IDs: r.ids}
 }

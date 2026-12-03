@@ -109,3 +109,14 @@ Every change goes through `config.File.Patch`. The whole configuration
 must load and validate, or nothing is written. The file is
 `~/.wandersim/config.json`, written atomically. Changes apply on the
 next start. `/model`, `/effort` and `/color` change the running session.
+
+## Sessions
+
+`/resume [query]` lists stored sessions, newest first. Each row shows
+the session's name (or first prompt), its age, its message count and
+its model. Empty sessions are left out, and the current one has a check
+mark. Picking one switches the controller to it: the old session
+closes, the new one's model, effort and name become current, and its
+transcript replays on screen through the same live entries that
+streamed it. Clear and compact boundaries show where they happened. A
+running turn blocks the switch (`control.ErrBusy`).

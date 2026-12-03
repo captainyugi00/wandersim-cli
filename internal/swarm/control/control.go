@@ -12,6 +12,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
@@ -26,6 +27,22 @@ var ErrUnknownModel = errors.New("unknown model")
 // context is left as it was.
 var ErrEmptySummary = errors.New("the model returned an empty summary")
 
+// ErrBusy is returned when a session cannot change while a turn runs.
+var ErrBusy = errors.New("a turn is running; wait for it or press esc")
+
+// Binding is the session a controller drives: its conversation, its
+// settings store, and how to close it.
+type Binding struct {
+	ID    domain.SessionID
+	Conv  Sender
+	Store Store
+	Close func()
+}
+
+// Opener reopens a stored session, returning it bound, its settings and
+// its transcript.
+type Opener func(ctx context.Context, id domain.SessionID) (Binding, ports.SessionMeta, []domain.Message, error)
+
 // Options are a controller's fixed policies.
 type Options struct {
 	// AutoCompactAt is the context fill, as a fraction of the window,
@@ -33,6 +50,8 @@ type Options struct {
 	AutoCompactAt float64
 	// CompactPrompt asks the model for the summary.
 	CompactPrompt string
+	// Open reopens stored sessions, for Resume.
+	Open Opener
 }
 
 // Slots is the slice of the governor a turn needs.
@@ -55,21 +74,70 @@ type Sender interface {
 
 // Controller holds one session's settings.
 type Controller struct {
-	conv   Sender
 	slots  Slots
-	store  Store
 	models []domain.Model
 	opts   Options
+	// busy counts running turns and compactions; Resume waits for none.
+	busy atomic.Int32
 
 	mu        sync.Mutex
+	binding   Binding
 	settings  chat.Settings
 	name      string
 	lastInput int64
 }
 
-// New returns a controller starting from settings.
-func New(conv Sender, slots Slots, store Store, models []domain.Model, settings chat.Settings, opts Options) *Controller {
-	return &Controller{conv: conv, slots: slots, store: store, models: models, settings: settings, opts: opts}
+// New returns a controller driving b, starting from settings.
+func New(b Binding, slots Slots, models []domain.Model, settings chat.Settings, opts Options) *Controller {
+	return &Controller{binding: b, slots: slots, models: models, settings: settings, opts: opts}
+}
+
+// bound returns the session the controller drives now.
+func (c *Controller) bound() Binding {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.binding
+}
+
+// ID returns the current session's ID.
+func (c *Controller) ID() domain.SessionID { return c.bound().ID }
+
+// Close closes the current session.
+func (c *Controller) Close() {
+	if b := c.bound(); b.Close != nil {
+		b.Close()
+	}
+}
+
+// Resume switches to a stored session: its model, effort and name become
+// current, and the old session closes. It returns the transcript.
+func (c *Controller) Resume(ctx context.Context, id domain.SessionID) ([]domain.Message, error) {
+	if c.busy.Load() > 0 {
+		return nil, ErrBusy
+	}
+	b, meta, msgs, err := c.opts.Open(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	c.mu.Lock()
+	old := c.binding
+	c.binding, c.name, c.lastInput = b, meta.Name, 0
+	if i := slices.IndexFunc(c.models, func(m domain.Model) bool { return m.ID == meta.Model }); i >= 0 {
+		c.settings.Model = c.models[i]
+	}
+	if meta.Effort != nil {
+		c.settings.Effort = *meta.Effort
+	}
+	c.mu.Unlock()
+	if old.Close != nil {
+		old.Close()
+	}
+	if f, err := b.Conv.Footprint(ctx, c.Settings()); err == nil {
+		c.mu.Lock()
+		c.lastInput = f.Total()
+		c.mu.Unlock()
+	}
+	return msgs, nil
 }
 
 // Models returns the catalogue.
@@ -91,7 +159,7 @@ func (c *Controller) Name() string {
 
 // Rename sets the session's display name and stores it.
 func (c *Controller) Rename(ctx context.Context, name string) error {
-	if err := c.store.Update(ctx, ports.MetaPatch{Name: &name}); err != nil {
+	if err := c.bound().Store.Update(ctx, ports.MetaPatch{Name: &name}); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -112,7 +180,7 @@ func (c *Controller) SetModel(ctx context.Context, id domain.ModelID) (domain.Mo
 	if i < 0 {
 		return domain.Model{}, fmt.Errorf("%w: %s", ErrUnknownModel, id)
 	}
-	if err := c.store.Update(ctx, ports.MetaPatch{Model: &id}); err != nil {
+	if err := c.bound().Store.Update(ctx, ports.MetaPatch{Model: &id}); err != nil {
 		return domain.Model{}, err
 	}
 	c.mu.Lock()
@@ -124,7 +192,7 @@ func (c *Controller) SetModel(ctx context.Context, id domain.ModelID) (domain.Mo
 
 // SetEffort changes reasoning effort for the next turns and stores it.
 func (c *Controller) SetEffort(ctx context.Context, e domain.Effort) error {
-	if err := c.store.Update(ctx, ports.MetaPatch{Effort: &e}); err != nil {
+	if err := c.bound().Store.Update(ctx, ports.MetaPatch{Effort: &e}); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -136,7 +204,7 @@ func (c *Controller) SetEffort(ctx context.Context, e domain.Effort) error {
 // Clear starts a fresh context: later turns see nothing said before. The
 // transcript keeps everything, so /resume and /rewind still can.
 func (c *Controller) Clear(ctx context.Context) error {
-	if err := c.conv.Mark(ctx, c.Settings(), domain.MarkClear, "", domain.Usage{}); err != nil {
+	if err := c.bound().Conv.Mark(ctx, c.Settings(), domain.MarkClear, "", domain.Usage{}); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -147,7 +215,7 @@ func (c *Controller) Clear(ctx context.Context) error {
 
 // Footprint estimates the context the next turn would start with.
 func (c *Controller) Footprint(ctx context.Context) (domain.Footprint, error) {
-	return c.conv.Footprint(ctx, c.Settings())
+	return c.bound().Conv.Footprint(ctx, c.Settings())
 }
 
 // ContextUsed is the fraction of the model's context window the last
@@ -161,13 +229,15 @@ func (c *Controller) ContextUsed() float64 {
 // Send runs a turn with the settings current when it starts.
 func (c *Controller) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
+		c.busy.Add(1)
+		defer c.busy.Add(-1)
 		release, err := c.slots.Acquire(ctx, governor.ClassModel, 1)
 		if err != nil {
 			yield(nil, err)
 			return
 		}
 		defer release()
-		for ch, err := range c.conv.Send(ctx, c.Settings(), text) {
+		for ch, err := range c.bound().Conv.Send(ctx, c.Settings(), text) {
 			if u, ok := ch.(domain.UsageChunk); ok && u.Usage.InputTokens > 0 {
 				c.mu.Lock()
 				c.lastInput = u.Usage.InputTokens
@@ -187,6 +257,8 @@ func (c *Controller) Send(ctx context.Context, text string) iter.Seq2[domain.Chu
 // the summary as it is written. focus, if any, says what to keep.
 func (c *Controller) Compact(ctx context.Context, focus string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
+		c.busy.Add(1)
+		defer c.busy.Add(-1)
 		release, err := c.slots.Acquire(ctx, governor.ClassModel, 1)
 		if err != nil {
 			yield(nil, err)
@@ -199,8 +271,8 @@ func (c *Controller) Compact(ctx context.Context, focus string) iter.Seq2[domain
 
 // compact runs one compaction while the caller holds a model slot.
 func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield func(domain.Chunk, error) bool) {
-	s := c.Settings()
-	before, err := c.conv.Footprint(ctx, s)
+	s, conv := c.Settings(), c.bound().Conv
+	before, err := conv.Footprint(ctx, s)
 	if err != nil {
 		yield(nil, err)
 		return
@@ -211,7 +283,7 @@ func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield
 	}
 	var summary strings.Builder
 	var usage domain.Usage
-	for ch, err := range c.conv.Summarize(ctx, s, instruction) {
+	for ch, err := range conv.Summarize(ctx, s, instruction) {
 		switch ch := ch.(type) {
 		case domain.TextDelta:
 			summary.WriteString(ch.Text)
@@ -227,11 +299,11 @@ func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield
 		yield(nil, ErrEmptySummary)
 		return
 	}
-	if err := c.conv.Mark(ctx, s, domain.MarkCompact, text, usage); err != nil {
+	if err := conv.Mark(ctx, s, domain.MarkCompact, text, usage); err != nil {
 		yield(nil, err)
 		return
 	}
-	after, err := c.conv.Footprint(ctx, s)
+	after, err := conv.Footprint(ctx, s)
 	if err != nil {
 		yield(nil, err)
 		return

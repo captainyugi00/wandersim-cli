@@ -1,6 +1,9 @@
 package kit
 
-import "strconv"
+import (
+	"strconv"
+	"time"
+)
 
 // Counts above these thresholds are shown as 12.3k and 4.5M.
 const (
@@ -39,3 +42,21 @@ func Bytes(n uint64) string {
 	}
 	return strconv.FormatUint(n, 10) + "B"
 }
+
+// Ago renders an elapsed time in its largest whole unit: 45s, 12m, 3h,
+// 2d. Under a second is 0s.
+func Ago(d time.Duration) string {
+	switch {
+	case d >= day:
+		return strconv.FormatInt(int64(d/day), 10) + "d"
+	case d >= time.Hour:
+		return strconv.FormatInt(int64(d/time.Hour), 10) + "h"
+	case d >= time.Minute:
+		return strconv.FormatInt(int64(d/time.Minute), 10) + "m"
+	default:
+		return strconv.FormatInt(int64(max(0, d/time.Second)), 10) + "s"
+	}
+}
+
+// day is the largest unit Ago uses.
+const day = 24 * time.Hour

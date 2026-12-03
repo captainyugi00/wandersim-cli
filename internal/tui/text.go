@@ -34,6 +34,9 @@ type Text struct {
 	ToolRunning    string `json:"tool_running"`
 	Compacted      string `json:"compacted"`
 	AutoCompacted  string `json:"auto_compacted"`
+	// Replayed history.
+	HistoryCleared   string `json:"history_cleared"`
+	HistoryCompacted string `json:"history_compacted"`
 	// Permission cards.
 	PermissionQuestion string `json:"permission_question"`
 	PermissionHint     string `json:"permission_hint"`

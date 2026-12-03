@@ -49,6 +49,12 @@ type Stream struct {
 	Run func(ctx context.Context) iter.Seq2[domain.Chunk, error]
 }
 
+// Replay replaces the transcript on screen with a stored one, as when a
+// session is resumed.
+type Replay struct {
+	Messages []domain.Message
+}
+
 // Reset empties the transcript on screen and shows the welcome again.
 type Reset struct{}
 
@@ -65,3 +71,4 @@ func (Restyle) isOutcome() {}
 func (Batch) isOutcome()   {}
 func (Reset) isOutcome()   {}
 func (Stream) isOutcome()  {}
+func (Replay) isOutcome()  {}
