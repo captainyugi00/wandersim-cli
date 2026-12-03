@@ -119,7 +119,7 @@
   },
   "send_message": {
     "effect": "read",
-    "description": "Send a short message to another agent, by its id from list_agents. The user sees it as a speech bubble.",
+    "description": "Send a short message to another agent, by its id from list_agents. It lands in the agent's mailbox and joins its conversation at its next turn boundary; it fails if the agent has ended or its mailbox is full. The user sees it as a speech bubble.",
     "schema": {
       "type": "object",
       "properties": {

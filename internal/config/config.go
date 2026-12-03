@@ -37,8 +37,10 @@ type Config struct {
 	Browser     Browser     `json:"browser"`
 	// Introspection bounds what agents can read about the CLI itself.
 	Introspection Introspection `json:"introspection"`
-	Worktree      Worktree      `json:"worktree"`
-	Update        Update        `json:"update"`
+	// Mailbox bounds agents' mailboxes.
+	Mailbox  Mailbox  `json:"mailbox"`
+	Worktree Worktree `json:"worktree"`
+	Update   Update   `json:"update"`
 }
 
 // Introspection bounds the self-awareness tools.
@@ -50,6 +52,15 @@ type Introspection struct {
 	// MaxEventSize caps one event as the model sees it; larger events
 	// are summarised.
 	MaxEventSize ByteSize `json:"max_event_size"`
+}
+
+// Mailbox bounds every agent's mailbox.
+type Mailbox struct {
+	// Capacity is the most letters one box holds before its agent takes
+	// them; a full box refuses new letters.
+	Capacity int `json:"capacity"`
+	// MaxLetter caps one letter's text.
+	MaxLetter ByteSize `json:"max_letter"`
 }
 
 // Liveness configures how the middleware finds and reaps hung agents.

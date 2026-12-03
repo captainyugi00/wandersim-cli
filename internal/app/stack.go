@@ -18,6 +18,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/journal"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/mailbox"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
@@ -58,6 +59,8 @@ type stack struct {
 	ids     ports.IDSource
 	// changes records which files each agent wrote, for diff-scope.
 	changes *executor.Changes
+	// mail holds every running agent's mailbox.
+	mail *mailbox.Mailboxes
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -117,6 +120,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		}),
 		journal: jour,
 		changes: executor.NewChanges(),
+		mail:    mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
 		pages:   tui.NewPageFeed(cfg.UI.Page.Pending),
 	}, nil
 }

@@ -48,6 +48,14 @@ type Runtime struct {
 	Events   Publisher
 	Clock    ports.Clock
 	Limits   config.Introspection
+	// Mail, when set, delivers send_message into the recipient's
+	// mailbox; a message it refuses (no such agent, full box) fails.
+	Mail Mail
+}
+
+// Mail posts letters into agents' mailboxes.
+type Mail interface {
+	Post(from, to domain.AgentID, text string) error
 }
 
 // Self returns the self-awareness tools over rt.
@@ -134,6 +142,11 @@ func (s self) sendMessage(_ context.Context, c Call, a messageArgs) (string, err
 	}
 	if a.To == c.Agent {
 		return "", fmt.Errorf("%w: cannot message yourself", ErrBadArgs)
+	}
+	if s.rt.Mail != nil {
+		if err := s.rt.Mail.Post(c.Agent, a.To, a.Text); err != nil {
+			return "", err
+		}
 	}
 	s.rt.Events.Publish(domain.AgentSaid{Meta: s.meta(c), To: a.To, Text: a.Text})
 	return "sent to " + string(a.To), nil

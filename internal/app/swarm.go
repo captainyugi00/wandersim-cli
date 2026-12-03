@@ -74,11 +74,22 @@ func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step) (
 	if err != nil {
 		return nil, err
 	}
+	// The agent's mailbox lives as long as it does: peers and the user
+	// can write to it until the step ends.
+	box, err := s.rt.mail.Open(id)
+	if err != nil {
+		sess.Close()
+		return nil, err
+	}
 	conv := &chat.Conversation{
 		Session: sess, Provider: s.rt.provider, Agent: id, Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids,
-		Prompts: s.prompts, Tools: s.tools(sess.ID(), id),
+		Prompts: s.prompts, Tools: s.tools(sess.ID(), id), Inbox: box,
 	}
-	return &executor.Conversation{Conv: conv, Settings: set, Done: sess.Close}, nil
+	done := func() {
+		box.Close()
+		sess.Close()
+	}
+	return &executor.Conversation{Conv: conv, Settings: set, Done: done}, nil
 }
 
 // newSwarm wires the swarm over rt. Command verifiers run in workspace
