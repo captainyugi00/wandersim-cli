@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
 )
@@ -252,5 +253,38 @@ func TestRiseSettles(t *testing.T) {
 	e.tick(start.Add(200*time.Millisecond), 150*time.Millisecond)
 	if e.rising {
 		t.Fatal("settled after the rise duration")
+	}
+}
+
+// streamOf is a command's Stream outcome playing s.
+func streamOf(s *script) commands.Stream {
+	return commands.Stream{Run: func(ctx context.Context) iter.Seq2[domain.Chunk, error] { return s.Send(ctx, "") }}
+}
+
+func TestCommandStream(t *testing.T) {
+	m := testModel(t, fullTurn())
+	compact := &script{chunks: []domain.Chunk{
+		domain.TextDelta{Text: "**Goal:** ship the auth refactor."},
+		domain.Compacted{Before: 120_345, After: 4_012},
+		domain.DoneChunk{},
+	}}
+	drive(m, m.apply(streamOf(compact)))
+	golden.Assert(t, "compact_stream", screen(m))
+
+	auto := &script{chunks: []domain.Chunk{domain.Compacted{Before: 900_000, After: 3_000, Auto: true}}}
+	drive(m, m.apply(streamOf(auto)))
+	if !strings.Contains(screen(m), "automatically") {
+		t.Fatalf("automatic compaction says so:\n%s", screen(m))
+	}
+}
+
+func TestCommandStreamRetries(t *testing.T) {
+	m := testModel(t, fullTurn())
+	s := &script{err: errors.New("upstream unavailable")}
+	drive(m, m.apply(streamOf(s)))
+	s.err = nil
+	drive(m, pressCmd(m, "ctrl+r"))
+	if s.calls != 2 {
+		t.Fatalf("retry reruns the command's stream, not a prompt: %d calls", s.calls)
 	}
 }

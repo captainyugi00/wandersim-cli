@@ -32,6 +32,8 @@ type Text struct {
 	Failed         string `json:"failed"`
 	Interrupted    string `json:"interrupted"`
 	ToolRunning    string `json:"tool_running"`
+	Compacted      string `json:"compacted"`
+	AutoCompacted  string `json:"auto_compacted"`
 	// Permission cards.
 	PermissionQuestion string `json:"permission_question"`
 	PermissionHint     string `json:"permission_hint"`

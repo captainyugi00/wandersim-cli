@@ -67,3 +67,31 @@ selection bar is `kit.Row`.
 
 A command's own copy (titles, hints, confirmations) lives in its
 `messages` in `commands.json` and is read with `Spec.Msg`.
+
+A view that implements `Ticker` is live: while it is open the shell
+keeps its animation ticks running and calls `Tick` each frame, and the
+view rereads its source at its own pace. `/usage` does this.
+
+## Streams
+
+A command that talks to the model returns `Stream`. The shell runs it
+the way it runs a prompt: chunks render live in the transcript, `esc`
+interrupts, and after a failure `ctrl+r` reruns the command's stream.
+`/compact` uses it to show the summary as the model writes it.
+
+## Context boundaries
+
+The transcript on disk is append-only. `/clear` and `/compact` add a
+boundary message instead of deleting anything, and `domain.Context`
+cuts a transcript at the last one:
+
+- **clear**: the model sees nothing from before the boundary.
+- **compact**: the boundary carries a summary, which stands in for
+  everything before it.
+
+`/compact [focus]` asks the model for the summary, using the prompt in
+`internal/assets/data/prompts.json` plus the optional focus. An empty
+summary leaves the context as it was. After any turn that leaves the
+context fuller than `context.auto_compact_at` (0.85 by default), the
+controller compacts automatically. The turn ends with a note of the
+token counts before and after.

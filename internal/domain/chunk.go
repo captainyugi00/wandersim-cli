@@ -23,6 +23,15 @@ type UsageChunk struct{ Usage Usage }
 // it: results are transcript messages of their own.
 type ToolResultChunk struct{ Result ToolResult }
 
+// Compacted reports that a summary replaced the context: estimated
+// context tokens before and after, and whether the threshold triggered
+// it rather than the user.
+type Compacted struct {
+	Before int64
+	After  int64
+	Auto   bool
+}
+
 // DoneChunk ends the stream.
 type DoneChunk struct{ Reason StopReason }
 
@@ -44,6 +53,7 @@ type Resumed struct {
 }
 
 func (TextDelta) isChunk()       {}
+func (Compacted) isChunk()       {}
 func (ThinkingDelta) isChunk()   {}
 func (ToolCallChunk) isChunk()   {}
 func (UsageChunk) isChunk()      {}

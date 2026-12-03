@@ -1,6 +1,12 @@
 {
   "scenes": [
     {
+      "name": "summary",
+      "match": ["summarize"],
+      "thinking": "I need notes that can stand in for the whole conversation: goals, decisions, files, open problems.",
+      "text": "**Goal:** explore the wandersim CLI with the mock provider.\n\n**So far:** greeted the user; read README.md; outlined a survey, edit and verify plan.\n\n**Open:** nothing is running; the next real task starts from this summary."
+    },
+    {
       "name": "greeting",
       "match": ["hello", "hi", "hey", "ciao", "yo"],
       "thinking": "The user is saying hello. Keep it short, friendly, and point at what I can do in this workspace.",

@@ -30,9 +30,12 @@ func (f RunnerFunc) Send(ctx context.Context, text string) iter.Seq2[domain.Chun
 // turn is the running stream. The provider's iterator is pulled one
 // chunk per command, so each chunk becomes one Update with no buffering
 // and no goroutine of our own.
+// source starts a stream of chunks: a prompt's turn, or a command's.
+type source func(ctx context.Context) iter.Seq2[domain.Chunk, error]
+
 type turn struct {
 	id          int
-	prompt      string
+	src         source
 	entry       *LiveEntry
 	next        func() (domain.Chunk, error, bool)
 	stop        func()
@@ -64,14 +67,19 @@ func (m *Model) startTurn(text string) tea.Cmd {
 	if m.opts.Runner == nil {
 		return nil
 	}
+	return m.stream(func(ctx context.Context) iter.Seq2[domain.Chunk, error] { return m.opts.Runner.Send(ctx, text) })
+}
+
+// stream runs src as the current turn, shown as a live entry.
+func (m *Model) stream(src source) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.opts.context())
 	m.turnSeq++
 	entry := newLiveEntry(&m.opts.Text, &m.showThinking)
-	next, stop := iter.Pull2(m.opts.Runner.Send(ctx, text))
-	m.turn = &turn{id: m.turnSeq, prompt: text, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel}
+	next, stop := iter.Pull2(src(ctx))
+	m.turn = &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel}
 	m.transcript.Append(entry)
 	m.transcript.Bottom()
-	m.failedPrompt = ""
+	m.failed = nil
 	return tea.Batch(m.turn.pull(), m.animate(entry), m.opts.Prompts.listen(ctx, m.turnSeq))
 }
 
@@ -90,7 +98,7 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 			m.endTurn(stateInterrupted, "")
 		} else {
 			m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, msg.err, m.retryKey()))
-			m.failedPrompt = t.prompt
+			m.failed = t.src
 		}
 		return nil
 	}

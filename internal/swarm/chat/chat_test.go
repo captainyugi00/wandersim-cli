@@ -223,7 +223,7 @@ func TestClearHidesEarlierTurns(t *testing.T) {
 	if _, err := collect(c.Send(context.Background(), settings(), "before")); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Mark(context.Background(), settings(), domain.MarkClear, ""); err != nil {
+	if err := c.Mark(context.Background(), settings(), domain.MarkClear, "", domain.Usage{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := collect(c.Send(context.Background(), settings(), "after")); err != nil {
@@ -234,5 +234,28 @@ func TestClearHidesEarlierTurns(t *testing.T) {
 	}
 	if len(store.msgs) != 5 {
 		t.Fatalf("the transcript keeps everything: %d", len(store.msgs))
+	}
+}
+
+func TestSummarize(t *testing.T) {
+	p := &scripted{scripts: [][]domain.Chunk{{domain.TextDelta{Text: "ok"}, domain.DoneChunk{}}}}
+	c, store, _ := newConv(t, p, nil)
+	if _, err := collect(c.Send(context.Background(), settings(), "before")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Mark(context.Background(), settings(), domain.MarkCompact, "old summary", domain.Usage{}); err != nil {
+		t.Fatal(err)
+	}
+	stored := len(store.msgs)
+	out, err := collect(c.Summarize(context.Background(), settings(), "summarize"))
+	if err != nil || len(out) == 0 {
+		t.Fatalf("%v %v", out, err)
+	}
+	req := p.reqs[len(p.reqs)-1]
+	if len(req.Tools) != 0 || len(req.Messages) != 2 || req.Messages[0].Text != "old summary" || req.Messages[1].Text != "summarize" {
+		t.Fatalf("the context after the last boundary, then the instruction, no tools: %+v", req)
+	}
+	if len(store.msgs) != stored {
+		t.Fatal("summarizing stores nothing")
 	}
 }

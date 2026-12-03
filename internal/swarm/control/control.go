@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"iter"
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -20,6 +21,19 @@ import (
 
 // ErrUnknownModel is returned for a model that is not in the catalogue.
 var ErrUnknownModel = errors.New("unknown model")
+
+// ErrEmptySummary is returned when the model's summary has no text; the
+// context is left as it was.
+var ErrEmptySummary = errors.New("the model returned an empty summary")
+
+// Options are a controller's fixed policies.
+type Options struct {
+	// AutoCompactAt is the context fill, as a fraction of the window,
+	// after which a turn ends by compacting. Zero turns it off.
+	AutoCompactAt float64
+	// CompactPrompt asks the model for the summary.
+	CompactPrompt string
+}
 
 // Slots is the slice of the governor a turn needs.
 type Slots interface {
@@ -34,7 +48,8 @@ type Store interface {
 // Sender runs one conversation turn.
 type Sender interface {
 	Send(ctx context.Context, s chat.Settings, text string) iter.Seq2[domain.Chunk, error]
-	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string) error
+	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string, usage domain.Usage) error
+	Summarize(ctx context.Context, s chat.Settings, instruction string) iter.Seq2[domain.Chunk, error]
 	Footprint(ctx context.Context, s chat.Settings) (domain.Footprint, error)
 }
 
@@ -44,6 +59,7 @@ type Controller struct {
 	slots  Slots
 	store  Store
 	models []domain.Model
+	opts   Options
 
 	mu        sync.Mutex
 	settings  chat.Settings
@@ -52,8 +68,8 @@ type Controller struct {
 }
 
 // New returns a controller starting from settings.
-func New(conv Sender, slots Slots, store Store, models []domain.Model, settings chat.Settings) *Controller {
-	return &Controller{conv: conv, slots: slots, store: store, models: models, settings: settings}
+func New(conv Sender, slots Slots, store Store, models []domain.Model, settings chat.Settings, opts Options) *Controller {
+	return &Controller{conv: conv, slots: slots, store: store, models: models, settings: settings, opts: opts}
 }
 
 // Models returns the catalogue.
@@ -120,7 +136,7 @@ func (c *Controller) SetEffort(ctx context.Context, e domain.Effort) error {
 // Clear starts a fresh context: later turns see nothing said before. The
 // transcript keeps everything, so /resume and /rewind still can.
 func (c *Controller) Clear(ctx context.Context) error {
-	if err := c.conv.Mark(ctx, c.Settings(), domain.MarkClear, ""); err != nil {
+	if err := c.conv.Mark(ctx, c.Settings(), domain.MarkClear, "", domain.Usage{}); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -157,9 +173,71 @@ func (c *Controller) Send(ctx context.Context, text string) iter.Seq2[domain.Chu
 				c.lastInput = u.Usage.InputTokens
 				c.mu.Unlock()
 			}
-			if !yield(ch, err) {
+			if !yield(ch, err) || err != nil {
 				return
 			}
 		}
+		if c.opts.AutoCompactAt > 0 && c.ContextUsed() >= c.opts.AutoCompactAt {
+			c.compact(ctx, "", true, yield)
+		}
 	}
+}
+
+// Compact replaces the context with the model's summary of it, streaming
+// the summary as it is written. focus, if any, says what to keep.
+func (c *Controller) Compact(ctx context.Context, focus string) iter.Seq2[domain.Chunk, error] {
+	return func(yield func(domain.Chunk, error) bool) {
+		release, err := c.slots.Acquire(ctx, governor.ClassModel, 1)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		defer release()
+		c.compact(ctx, focus, false, yield)
+	}
+}
+
+// compact runs one compaction while the caller holds a model slot.
+func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield func(domain.Chunk, error) bool) {
+	s := c.Settings()
+	before, err := c.conv.Footprint(ctx, s)
+	if err != nil {
+		yield(nil, err)
+		return
+	}
+	instruction := c.opts.CompactPrompt
+	if focus != "" {
+		instruction += "\n\n" + focus
+	}
+	var summary strings.Builder
+	var usage domain.Usage
+	for ch, err := range c.conv.Summarize(ctx, s, instruction) {
+		switch ch := ch.(type) {
+		case domain.TextDelta:
+			summary.WriteString(ch.Text)
+		case domain.UsageChunk:
+			usage = usage.Add(ch.Usage)
+		}
+		if !yield(ch, err) || err != nil {
+			return
+		}
+	}
+	text := strings.TrimSpace(summary.String())
+	if text == "" {
+		yield(nil, ErrEmptySummary)
+		return
+	}
+	if err := c.conv.Mark(ctx, s, domain.MarkCompact, text, usage); err != nil {
+		yield(nil, err)
+		return
+	}
+	after, err := c.conv.Footprint(ctx, s)
+	if err != nil {
+		yield(nil, err)
+		return
+	}
+	c.mu.Lock()
+	c.lastInput = after.Total()
+	c.mu.Unlock()
+	yield(domain.Compacted{Before: before.Total(), After: after.Total(), Auto: auto}, nil)
 }

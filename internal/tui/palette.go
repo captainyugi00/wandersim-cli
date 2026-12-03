@@ -174,6 +174,11 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 		}
 	case commands.Restyle:
 		m.opts.Kit = o.Kit
+	case commands.Stream:
+		if m.turn == nil {
+			return m.stream(o.Run)
+		}
+		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Busy, Tone: kit.ToneMuted})
 	case commands.Reset:
 		m.transcript.Clear()
 		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Welcome, Tone: kit.ToneMuted})

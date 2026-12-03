@@ -1,0 +1,3 @@
+{
+  "compact": "Summarize the conversation so far so that it can replace it. Keep the user's goals, decisions made, files and code touched with their paths, commands run and their outcome, open problems and the next steps. Write it as dense notes for yourself, not for the user. Do not call tools."
+}
