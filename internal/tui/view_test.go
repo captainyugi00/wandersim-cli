@@ -123,3 +123,13 @@ func TestRestyleRepaints(t *testing.T) {
 		t.Fatal("a restyle repaints everything, the transcript included")
 	}
 }
+
+func TestResetEmptiesTheScreen(t *testing.T) {
+	m := testModel(t, fullTurn())
+	submit(m, "go")
+	m.apply(commands.Batch{commands.Reset{}, commands.Notice{Text: "fresh context"}})
+	s := screen(m)
+	if strings.Contains(s, "> go") || !strings.Contains(s, "fresh context") || !strings.Contains(s, m.opts.Text.Welcome) {
+		t.Fatalf("reset shows the welcome and the notice only:\n%s", s)
+	}
+}

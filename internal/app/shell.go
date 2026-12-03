@@ -147,6 +147,7 @@ func newCommands(cfg config.Config, ctl *control.Controller, th *themes) (*comma
 		commands.Effort(ctl),
 		commands.Color(th),
 		commands.Rename(ctl),
+		commands.Clear(ctl),
 	)
 	return set, err
 }

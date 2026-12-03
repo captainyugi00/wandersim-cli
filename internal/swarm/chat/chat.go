@@ -51,6 +51,14 @@ type Conversation struct {
 	IDs      ports.IDSource
 }
 
+// Mark appends a context boundary. A compact mark carries the summary
+// that stands in for everything before it.
+func (c *Conversation) Mark(ctx context.Context, s Settings, mark domain.Mark, summary string) error {
+	m := c.message(domain.RoleSystem)
+	m.Mark, m.Text = mark, summary
+	return c.Session.Append(ctx, c.Agent, s.Model, m)
+}
+
 // Send runs a turn for the user's text under settings s.
 func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
@@ -65,7 +73,7 @@ func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.S
 			yield(nil, err)
 			return
 		}
-		msgs := append(slices.Clip(history), user)
+		msgs := append(slices.Clip(domain.Context(history)), user)
 		for range s.MaxSteps {
 			reply, stop, ok := c.step(ctx, s, msgs, yield)
 			if !ok {

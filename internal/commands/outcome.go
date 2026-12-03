@@ -37,6 +37,9 @@ type Open struct{ View View }
 // Restyle repaints the shell with another kit, for a theme change.
 type Restyle struct{ Kit *kit.Kit }
 
+// Reset empties the transcript on screen and shows the welcome again.
+type Reset struct{}
+
 // Batch applies several outcomes in order.
 type Batch []Outcome
 
@@ -48,3 +51,4 @@ func (None) isOutcome()    {}
 func (Open) isOutcome()    {}
 func (Restyle) isOutcome() {}
 func (Batch) isOutcome()   {}
+func (Reset) isOutcome()   {}

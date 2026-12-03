@@ -81,5 +81,11 @@
       "set": "session · %s",
       "empty": "a name needs at least one visible character"
     }
+  },
+  "clear": {
+    "description": "start a fresh context",
+    "messages": {
+      "done": "fresh context · the model no longer sees earlier turns · /resume still has them"
+    }
   }
 }
