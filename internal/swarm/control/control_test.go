@@ -81,3 +81,14 @@ func TestSettingsReachTurnsAndPersist(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestRename(t *testing.T) {
+	st := &store{}
+	c := New(&echo{}, &slots{}, st, models, chat.Settings{Model: models[0]})
+	if err := c.Rename(context.Background(), "auth refactor"); err != nil {
+		t.Fatal(err)
+	}
+	if c.Name() != "auth refactor" || len(st.patches) != 1 || *st.patches[0].Name != "auth refactor" {
+		t.Fatalf("name %q patches %+v", c.Name(), st.patches)
+	}
+}

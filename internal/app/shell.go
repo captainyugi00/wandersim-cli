@@ -99,7 +99,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		snap := rt.meter.Snapshot()
 		set := ctl.Settings()
 		return tui.Info{
-			Model: string(set.Model.ID), Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
+			Model: string(set.Model.ID), Session: ctl.Name(), Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
 			Context: ctl.ContextUsed(),
 		}
 	}
@@ -146,6 +146,7 @@ func newCommands(cfg config.Config, ctl *control.Controller, th *themes) (*comma
 		commands.Model(ctl, commands.Picker{Rows: cfg.UI.PickerRows, BarWidth: cfg.UI.PriceBarWidth}),
 		commands.Effort(ctl),
 		commands.Color(th),
+		commands.Rename(ctl),
 	)
 	return set, err
 }
