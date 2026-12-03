@@ -1,0 +1,8 @@
+// config (↑↓ move · enter edits · esc closes)
+  // ui
+  animations         off
+› frames per second  60▮                        
+  // model
+  default effort     medium
+  default model      unset
+  redraws per second

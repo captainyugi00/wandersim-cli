@@ -183,6 +183,7 @@ func TestCatalogueMessages(t *testing.T) {
 		ColorName:   {"title", "hint", "set"},
 		RenameName:  {"set", "empty"},
 		ClearName:   {"done"},
+		ConfigName:  {"title", "hint", "saved", "unknown", "on", "off", "unset"},
 		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},
 		UsageName:   {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
 	}

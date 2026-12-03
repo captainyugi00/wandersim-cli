@@ -1,0 +1,8 @@
+// config (↑↓ move · enter edits · esc closes)
+  // ui
+› animations         on                         
+  frames per second  30
+  // model
+  default effort     medium
+  default model      unset
+  spinners and motion

@@ -148,6 +148,11 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 	if err != nil {
 		return nil, err
 	}
+	settings, err := commands.LoadSettings(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	panel := commands.Panel{Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std()}
 	var set *commands.Set
 	set, err = commands.NewSet(cat,
 		commands.Help(func() []commands.Spec { return set.Specs() }),
@@ -157,10 +162,9 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Rename(ctl),
 		commands.Clear(ctl),
 		commands.Compact(ctl),
+		commands.Config(newSettingsHost(th.settings, rt.models), settings, panel),
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
-		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, commands.Panel{
-			Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std(),
-		}),
+		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, panel),
 	)
 	return set, err
 }

@@ -2,6 +2,7 @@ package config
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -74,4 +75,27 @@ func writeAtomic(path string, data []byte) error {
 		return fmt.Errorf("config: %w", err)
 	}
 	return nil
+}
+
+// ErrNoSetting reports a key that names no setting.
+var ErrNoSetting = errors.New("no such setting")
+
+// Lookup returns the value of key (for example "ui.fps") in c, as JSON.
+func Lookup(c Config, key string) (json.RawMessage, error) {
+	raw, err := json.Marshal(c)
+	if err != nil {
+		return nil, err
+	}
+	for _, seg := range strings.Split(key, keySep) {
+		var obj map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &obj); err != nil {
+			return nil, fmt.Errorf("%w: %s", ErrNoSetting, key)
+		}
+		next, ok := obj[seg]
+		if !ok {
+			return nil, fmt.Errorf("%w: %s", ErrNoSetting, key)
+		}
+		raw = next
+	}
+	return raw, nil
 }
