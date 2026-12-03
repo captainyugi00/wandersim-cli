@@ -38,7 +38,13 @@ type UI struct {
 
 // Runtime configures the middleware governor.
 type Runtime struct {
-	Workers      int      `json:"workers"`
+	// Workers caps the pool; workers start on demand and exit when idle.
+	Workers int `json:"workers"`
+	// Queue bounds tasks waiting for a worker; a full queue applies
+	// backpressure to submitters.
+	Queue int `json:"queue"`
+	// WorkerIdle is how long an idle worker waits before exiting.
+	WorkerIdle   Duration `json:"worker_idle"`
 	Slots        Slots    `json:"slots"`
 	MemoryBudget ByteSize `json:"memory_budget"`
 }
