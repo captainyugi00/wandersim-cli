@@ -31,7 +31,11 @@ func (h harness) idle() bool { return h.m.turn == nil }
 
 // gated is a Runner whose one tool call needs consent, like the real
 // chat loop behind a permission gate.
-type gated struct{ prompts *Prompts }
+type gated struct {
+	prompts *Prompts
+	// req is the question; zero asks about writeCall.
+	req permission.Request
+}
 
 var writeCall = domain.ToolCall{ID: "w1", Name: "write_file", Args: []byte(`{"path":"main.go"}`)}
 
@@ -40,7 +44,11 @@ func (g gated) Send(ctx context.Context, _ string) iter.Seq2[domain.Chunk, error
 		if !yield(domain.ToolCallChunk{Call: writeCall}, nil) {
 			return
 		}
-		d, err := g.prompts.Ask(ctx, permission.Request{Agent: "main", Call: writeCall, Effect: domain.EffectWrite})
+		req := g.req
+		if req.Call.Name == "" {
+			req = permission.Request{Agent: "main", Call: writeCall, Effect: domain.EffectWrite}
+		}
+		d, err := g.prompts.Ask(ctx, req)
 		if err != nil {
 			yield(nil, err)
 			return
@@ -55,8 +63,13 @@ func (g gated) Send(ctx context.Context, _ string) iter.Seq2[domain.Chunk, error
 
 func gatedModel(t *testing.T) (*Model, harness) {
 	t.Helper()
+	return askingModel(t, permission.Request{})
+}
+
+func askingModel(t *testing.T, req permission.Request) (*Model, harness) {
+	t.Helper()
 	prompts := NewPrompts()
-	m := testModel(t, gated{prompts: prompts})
+	m := testModel(t, gated{prompts: prompts, req: req})
 	m.opts.Prompts = prompts
 	h := harness{m: m, Runner: teaexec.New(t, m, func() { m.interrupt() })}
 	press(m, "g", "o")
@@ -138,5 +151,36 @@ func TestPermissionUnansweredWhenTurnEnds(t *testing.T) {
 	r.Run(nil, r.idle)
 	if !strings.Contains(screen(m), "not answered") {
 		t.Fatalf("an open question must close when the turn ends:\n%s", screen(m))
+	}
+}
+
+func TestSiteQuestions(t *testing.T) {
+	click := domain.ToolCall{ID: "w1", Name: "browser_click", Args: []byte(`{"ref":"3"}`)}
+	site := permission.Request{Agent: "main", Call: click, Effect: domain.EffectNet, PerSite: true, Site: "shop.test"}
+	m, r := askingModel(t, site)
+	s := ansi.Strip(screen(m))
+	if !strings.Contains(s, "Let browser_click act on shop.test?") || !strings.Contains(s, "always allow shop.test this session") {
+		t.Fatalf("site question:\n%s", s)
+	}
+	r.press("down")
+	r.answer("enter")
+	if !strings.Contains(screen(m), "answer was allow_always") {
+		t.Fatalf("always for the site:\n%s", screen(m))
+	}
+
+	confirm := site
+	confirm.Note = "submit a form"
+	m, r = askingModel(t, confirm)
+	s = ansi.Strip(screen(m))
+	if !strings.Contains(s, "browser_click on shop.test will submit a form. Go ahead?") || strings.Contains(s, "always") {
+		t.Fatalf("a confirmation is once or never:\n%s", s)
+	}
+	r.press("3")
+	if !r.asking() {
+		t.Fatal("there is no third choice")
+	}
+	r.answer("2")
+	if !strings.Contains(screen(m), "answer was deny") {
+		t.Fatalf("2 denies:\n%s", screen(m))
 	}
 }

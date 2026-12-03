@@ -13,7 +13,24 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
 )
 
-type gatekeeper struct{ tools []ToolAccess }
+type gatekeeper struct {
+	tools []ToolAccess
+	sites []SiteAccess
+}
+
+func (g *gatekeeper) Sites() []SiteAccess {
+	out := slices.Clone(g.sites)
+	slices.SortFunc(out, func(a, b SiteAccess) int { return strings.Compare(a.Site, b.Site) })
+	return out
+}
+
+func (g *gatekeeper) SetSite(site string, r permission.Rule) error {
+	g.sites = slices.DeleteFunc(g.sites, func(s SiteAccess) bool { return s.Site == site })
+	if r != permission.RuleDefault {
+		g.sites = append(g.sites, SiteAccess{Site: site, Rule: r})
+	}
+	return nil
+}
 
 func (g *gatekeeper) Access() []ToolAccess { return g.tools }
 
@@ -33,7 +50,8 @@ func toolsAccess() *gatekeeper {
 		{Name: "read_file", Effect: domain.EffectRead},
 		{Name: "write_file", Effect: domain.EffectWrite, Asks: true, Granted: true},
 		{Name: "shell", Effect: domain.EffectExec, Asks: true, Rule: permission.RuleDeny},
-	}}
+		{Name: "browser_click", Effect: domain.EffectNet, Asks: true, PerSite: true},
+	}, sites: []SiteAccess{{Site: "example.com", Rule: permission.RuleAllow}}}
 }
 
 func permissionsSet(t *testing.T, g *gatekeeper) *Set {
@@ -94,5 +112,33 @@ func TestPermissionsDirect(t *testing.T) {
 	}
 	if !slices.Equal(spec.Args[0].Choices, names) {
 		t.Fatalf("catalogue choices %v drift from the rules %v", spec.Args[0].Choices, names)
+	}
+}
+
+func TestPermissionsSites(t *testing.T) {
+	g := toolsAccess()
+	s := permissionsSet(t, g)
+	n, ok := mustRun(t, s, "/permissions deny site:Shop.Example").(Notice)
+	if !ok || n.Tone != kit.ToneSuccess || !slices.Contains(g.sites, SiteAccess{Site: "shop.example", Rule: permission.RuleDeny}) {
+		t.Fatalf("%+v %+v", n, g.sites)
+	}
+	if n, ok := mustRun(t, s, "/permissions allow site:a/b").(Notice); !ok || n.Tone != kit.ToneDanger {
+		t.Fatal("a site is a bare host")
+	}
+	v := mustRun(t, s, "/permissions").(Open).View
+	out := render(t, v)
+	for _, want := range []string{"browser_click", "asks per site", "site:example.com", "site:shop.example", "always denied"} {
+		if !strings.Contains(out, want) {
+			t.Fatalf("missing %q:\n%s", want, out)
+		}
+	}
+	// The first site row: allow cycles to deny, then default drops it.
+	nav(v, NavDown, NavDown, NavDown, NavDown, NavSelect)
+	if g.sites[len(g.sites)-1] != (SiteAccess{Site: "example.com", Rule: permission.RuleDeny}) {
+		t.Fatalf("sites = %+v", g.sites)
+	}
+	nav(v, NavSelect)
+	if len(g.sites) != 1 || strings.Contains(render(t, v), "site:example.com  ") {
+		t.Fatalf("default removes the site: %+v", g.sites)
 	}
 }

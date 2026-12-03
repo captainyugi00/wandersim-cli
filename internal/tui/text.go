@@ -50,14 +50,18 @@ type Text struct {
 	HistoryRewound   string `json:"history_rewound"`
 	// Permission cards.
 	PermissionQuestion string `json:"permission_question"`
-	PermissionHint     string `json:"permission_hint"`
-	AllowOnce          string `json:"allow_once"`
-	AllowAlways        string `json:"allow_always"`
-	Deny               string `json:"deny"`
-	AllowedOnce        string `json:"allowed_once"`
-	AllowedAlways      string `json:"allowed_always"`
-	Denied             string `json:"denied"`
-	Unanswered         string `json:"unanswered"`
+	// SiteQuestion asks whether a tool may act on a site; ConfirmQuestion
+	// confirms one sensitive action there.
+	SiteQuestion    string `json:"site_question"`
+	ConfirmQuestion string `json:"confirm_question"`
+	PermissionHint  string `json:"permission_hint"`
+	AllowOnce       string `json:"allow_once"`
+	AllowAlways     string `json:"allow_always"`
+	Deny            string `json:"deny"`
+	AllowedOnce     string `json:"allowed_once"`
+	AllowedAlways   string `json:"allowed_always"`
+	Denied          string `json:"denied"`
+	Unanswered      string `json:"unanswered"`
 	// Commands.
 	PaletteTitle   string `json:"palette_title"`
 	PaletteHint    string `json:"palette_hint"`

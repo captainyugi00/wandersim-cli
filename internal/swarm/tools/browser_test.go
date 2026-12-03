@@ -96,8 +96,12 @@ func (f *fakeBrowser) Navigate(_ context.Context, id domain.TabID, url string) (
 func (f *fakeBrowser) Evaluate(_ context.Context, id domain.TabID, expr string) (json.RawMessage, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if _, err := f.find(id); err != nil {
+	i, err := f.find(id)
+	if err != nil {
 		return nil, err
+	}
+	if expr == locationExpr {
+		return json.Marshal(f.tabs[i].URL)
 	}
 	for src, out := range f.pages {
 		if strings.HasPrefix(expr, "("+src+")(") {
@@ -170,29 +174,71 @@ func (s *countSlots) Acquire(_ context.Context, c governor.Class, n int64) (gove
 	return func() {}, nil
 }
 
-func browserSet(t *testing.T) (*fakeBrowser, *countSlots, map[domain.ToolName]Tool) {
+// fakeConsent answers site questions and confirmations.
+type fakeConsent struct {
+	mu       sync.Mutex
+	deny     map[string]bool
+	refuse   bool
+	sites    []string
+	confirms []string
+}
+
+var errNo = errors.New("the user said no")
+
+func (c *fakeConsent) Site(_ context.Context, _ domain.AgentID, _ domain.ToolCall, site string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.sites = append(c.sites, site)
+	if c.deny[site] {
+		return errNo
+	}
+	return nil
+}
+
+func (c *fakeConsent) Confirm(_ context.Context, _ domain.AgentID, call domain.ToolCall, site, note string) error {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.confirms = append(c.confirms, string(call.Name)+" "+site+" "+note)
+	if c.refuse {
+		return errNo
+	}
+	return nil
+}
+
+// browserTools are the tools by name, run under a consent.
+type browserTools struct {
+	byName  map[domain.ToolName]Tool
+	consent *fakeConsent
+}
+
+func browserSet(t *testing.T) (*fakeBrowser, *countSlots, browserTools) {
 	t.Helper()
 	scripts, err := LoadBrowserScripts(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	safety, err := LoadBrowserSafety(assets.FS())
 	if err != nil {
 		t.Fatal(err)
 	}
 	fb := newFakeBrowser(scripts)
 	slots := &countSlots{}
 	cfg := config.Defaults().Browser
-	byName := map[domain.ToolName]Tool{}
-	for _, tl := range Browser(BrowserOptions{Browser: fb, Slots: slots, Scripts: scripts, Config: cfg}) {
-		byName[tl.Name()] = tl
+	bt := browserTools{byName: map[domain.ToolName]Tool{}, consent: &fakeConsent{deny: map[string]bool{}}}
+	for _, tl := range Browser(BrowserOptions{Browser: fb, Slots: slots, Scripts: scripts, Safety: safety, Config: cfg}) {
+		bt.byName[tl.Name()] = tl
 	}
-	return fb, slots, byName
+	return fb, slots, bt
 }
 
-func browse(t *testing.T, tools map[domain.ToolName]Tool, agent domain.AgentID, name domain.ToolName, args string) (string, error) {
+func browse(t *testing.T, tools browserTools, agent domain.AgentID, name domain.ToolName, args string) (string, error) {
 	t.Helper()
-	tl, ok := tools[name]
+	tl, ok := tools.byName[name]
 	if !ok {
 		t.Fatalf("no tool %s", name)
 	}
-	return tl.Run(context.Background(), Call{Agent: agent, Args: json.RawMessage(args)})
+	ctx := withConsent(context.Background(), tools.consent, domain.ToolCall{ID: "c", Name: name, Args: json.RawMessage(args)})
+	return tl.Run(ctx, Call{Agent: agent, Args: json.RawMessage(args)})
 }
 
 func TestBrowserToolsHaveCatalogueEntries(t *testing.T) {
@@ -201,7 +247,7 @@ func TestBrowserToolsHaveCatalogueEntries(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, _, tools := browserSet(t)
-	for name := range tools {
+	for name := range tools.byName {
 		e, ok := cat[name]
 		if !ok {
 			t.Errorf("%s has no catalogue entry", name)
@@ -343,7 +389,7 @@ func TestEvalConsoleNetworkScreenshot(t *testing.T) {
 	if _, err := browse(t, tools, "a", "browser_navigate", `{"url":"https://example.com"}`); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := browse(t, tools, "a", "browser_eval", `{"expression":"window.answer"}`); err != nil || out != `{"answer":42}` {
+	if out, err := browse(t, tools, "a", "browser_eval", `{"expression":"window.answer"}`); err != nil || !strings.Contains(out, "\n{\"answer\":42}\n") {
 		t.Fatalf("eval = %q, %v", out, err)
 	}
 	if out, _ := browse(t, tools, "a", "browser_console", `{}`); !strings.Contains(out, "error: TypeError: x") {

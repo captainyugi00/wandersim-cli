@@ -110,7 +110,9 @@
   "permissions": {
     "ask": ["write", "exec", "net"],
     "allow": [],
-    "deny": []
+    "deny": [],
+    "allow_sites": [],
+    "deny_sites": []
   },
   "liveness": {
     "sweep": "5s",

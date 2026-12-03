@@ -29,6 +29,9 @@ type ToolSpec struct {
 	// Effect decides whether calling the tool needs the user's consent.
 	// It is not sent to the model.
 	Effect ToolEffect `json:"-"`
+	// PerSite marks a browser tool: the user is asked per site it acts
+	// on, not per tool.
+	PerSite bool `json:"-"`
 }
 
 // Message is one transcript entry. Exactly the fields relevant to its role

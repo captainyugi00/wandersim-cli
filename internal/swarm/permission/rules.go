@@ -2,6 +2,7 @@ package permission
 
 import (
 	"slices"
+	"strings"
 	"sync"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -38,16 +39,67 @@ type RuleSet struct {
 
 // NewRuleSet starts from the configured rules.
 func NewRuleSet(p config.Permissions) *RuleSet {
-	return &RuleSet{p: config.Permissions{
-		Ask: slices.Clone(p.Ask), Allow: slices.Clone(p.Allow), Deny: slices.Clone(p.Deny),
-	}}
+	return &RuleSet{p: clonePermissions(p)}
 }
 
 // Permissions returns a copy of the current rules.
 func (s *RuleSet) Permissions() config.Permissions {
 	s.mu.RLock()
 	defer s.mu.RUnlock()
-	return config.Permissions{Ask: slices.Clone(s.p.Ask), Allow: slices.Clone(s.p.Allow), Deny: slices.Clone(s.p.Deny)}
+	return clonePermissions(s.p)
+}
+
+func clonePermissions(p config.Permissions) config.Permissions {
+	return config.Permissions{
+		Ask: slices.Clone(p.Ask), Allow: slices.Clone(p.Allow), Deny: slices.Clone(p.Deny),
+		AllowSites: slices.Clone(p.AllowSites), DenySites: slices.Clone(p.DenySites),
+	}
+}
+
+// SiteRule returns the rule for a site. A rule for a site covers its
+// subdomains, and deny wins over allow.
+func (s *RuleSet) SiteRule(site string) Rule {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	covers := func(rule string) bool { return site == rule || strings.HasSuffix(site, "."+rule) }
+	switch {
+	case slices.ContainsFunc(s.p.DenySites, covers):
+		return RuleDeny
+	case slices.ContainsFunc(s.p.AllowSites, covers):
+		return RuleAllow
+	}
+	return RuleDefault
+}
+
+// SiteRules returns every site that has a rule.
+func (s *RuleSet) SiteRules() map[string]Rule {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	out := map[string]Rule{}
+	for _, site := range s.p.AllowSites {
+		out[site] = RuleAllow
+	}
+	for _, site := range s.p.DenySites {
+		out[site] = RuleDeny
+	}
+	return out
+}
+
+// SetSite changes the rule for one site and returns the rules as they
+// now are, to be stored.
+func (s *RuleSet) SetSite(site string, r Rule) config.Permissions {
+	s.mu.Lock()
+	s.p.AllowSites = slices.DeleteFunc(s.p.AllowSites, func(n string) bool { return n == site })
+	s.p.DenySites = slices.DeleteFunc(s.p.DenySites, func(n string) bool { return n == site })
+	switch r {
+	case RuleAllow:
+		s.p.AllowSites = append(s.p.AllowSites, site)
+	case RuleDeny:
+		s.p.DenySites = append(s.p.DenySites, site)
+	case RuleDefault:
+	}
+	s.mu.Unlock()
+	return s.Permissions()
 }
 
 // Rule returns the rule for one tool.

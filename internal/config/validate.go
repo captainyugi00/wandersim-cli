@@ -125,6 +125,8 @@ func (c Config) Validate() error {
 	v.positive("browser.read_max_depth", c.Browser.ReadMaxDepth)
 	v.positive("browser.find_max_matches", c.Browser.FindMaxMatches)
 	v.positive("browser.scroll_step", c.Browser.ScrollStep)
+	v.sites("permissions.allow_sites", c.Permissions.AllowSites)
+	v.sites("permissions.deny_sites", c.Permissions.DenySites)
 
 	if !c.Update.Policy.Valid() {
 		v.fail("update.policy", "unknown policy")
@@ -172,6 +174,15 @@ type validator struct{ errs []error }
 
 func (v *validator) fail(path, format string, args ...any) {
 	v.errs = append(v.errs, FieldError{Path: path, Reason: fmt.Sprintf(format, args...)})
+}
+
+// sites checks site rules: lowercase hosts, without a scheme or path.
+func (v *validator) sites(path string, sites []string) {
+	for i, s := range sites {
+		if s == "" || s != strings.ToLower(s) || strings.ContainsAny(s, "/ \t") {
+			v.fail(fmt.Sprintf("%s[%d]", path, i), "must be a lowercase host, like example.com")
+		}
+	}
 }
 
 func (v *validator) positive(path string, n int) {
