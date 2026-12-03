@@ -3,6 +3,7 @@ package world
 import (
 	"cmp"
 	"fmt"
+	"hash/fnv"
 	"slices"
 	"time"
 
@@ -202,7 +203,7 @@ func (w *World) agent(id domain.AgentID) *agent {
 		return a
 	}
 	a := &agent{id: id, order: len(w.order), desk: none, slot: none}
-	a.variant = a.order % len(w.c.file.Variants)
+	a.variant = lookOf(id, w.c.lookCount())
 	w.agents[id] = a
 	w.order = append(w.order, a)
 	w.counts[bucketOf(a.status)]++
@@ -428,4 +429,12 @@ func (w *World) rank(a, b *agent) int {
 		return c
 	}
 	return cmp.Compare(a.order, b.order)
+}
+
+// lookOf picks one of n looks for id. It depends only on the ID, so an
+// agent looks the same in every session, room and redraw.
+func lookOf(id domain.AgentID, n int) int {
+	h := fnv.New32a()
+	_, _ = h.Write([]byte(id))
+	return int(h.Sum32()>>1) % n
 }

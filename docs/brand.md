@@ -25,6 +25,12 @@ CSS also defines two more palettes; we ship them as alternative themes.
 | stream-packet | `#8f8f8f` | `#8fd3a8` | `#3ecf8e` |
 | chart 1–5 | `#f2f2f2 #cfcfcf #9a9a9a #6f6f6f #4a4a4a` | `#f0cf5e #8fd3a8 #5fa87a #8fa69a #f07a6a` | — |
 
+The `/world` sprites add terminal-only tokens with no site
+counterpart: `outline`, three skin tones, four hair colors and four
+shirts (each with a `_shade` or `_light` partner for one-side shading),
+and `trousers`. Mono keeps them greyscale; the people read through
+value contrast and the outline.
+
 Values live in `internal/assets/data/themes/*.json`, never in Go code.
 
 ## Type

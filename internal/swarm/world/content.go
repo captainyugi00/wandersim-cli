@@ -107,14 +107,14 @@ type DemoText struct {
 }
 
 type contentFile struct {
-	Sheet      string                            `json:"sheet"`
-	Background theme.Token                       `json:"background"`
-	Variants   []map[string]theme.Token          `json:"variants"`
-	Tints      map[string]map[string]theme.Token `json:"tints"`
-	Styles     Styles                            `json:"styles"`
-	Layout     Layout                            `json:"layout"`
-	Text       Text                              `json:"text"`
-	Demo       DemoText                          `json:"demo"`
+	Sheet      string                              `json:"sheet"`
+	Background theme.Token                         `json:"background"`
+	Looks      map[string][]map[string]theme.Token `json:"looks"`
+	Tints      map[string]map[string]theme.Token   `json:"tints"`
+	Styles     Styles                              `json:"styles"`
+	Layout     Layout                              `json:"layout"`
+	Text       Text                                `json:"text"`
+	Demo       DemoText                            `json:"demo"`
 }
 
 // sprites are the decoded sprites the world draws.
@@ -219,11 +219,16 @@ func (c *Content) validate() error {
 			fail("unknown token %q", tok)
 		}
 	}
-	if len(f.Variants) == 0 {
-		fail("no variants")
+	if len(f.Looks) == 0 {
+		fail("no looks")
 	}
-	for _, o := range f.Variants {
-		errs = append(errs, c.sheet.CheckOverride(o))
+	for slot, opts := range f.Looks {
+		if len(opts) == 0 {
+			fail("look %q has no options", slot)
+		}
+		for _, o := range opts {
+			errs = append(errs, c.sheet.CheckOverride(o))
+		}
 	}
 	for _, o := range f.Tints {
 		errs = append(errs, c.sheet.CheckOverride(o))
@@ -260,9 +265,36 @@ func (c *Content) palette(th theme.Theme) *palette {
 		bubble: pair(f.Styles.Bubble), title: pair(f.Styles.Title), label: pair(f.Styles.Label),
 		counter: pair(f.Styles.Counter),
 	}
-	for _, v := range f.Variants {
-		p.variants = append(p.variants, c.sheet.Paint(th, v))
-		p.failed = append(p.failed, c.sheet.Paint(th, v, f.Tints[tintFailed]))
+	for i := range c.lookCount() {
+		look := c.look(i)
+		p.variants = append(p.variants, c.sheet.Paint(th, look...))
+		p.failed = append(p.failed, c.sheet.Paint(th, append(look, f.Tints[tintFailed])...))
 	}
 	return p
+}
+
+// lookCount is how many distinct looks the slots combine into.
+func (c *Content) lookCount() int {
+	n := 1
+	for _, opts := range c.file.Looks {
+		n *= len(opts)
+	}
+	return n
+}
+
+// look returns the overrides of look i: one option per slot, read as the
+// digits of i in the slots' mixed radix, slots in name order.
+func (c *Content) look(i int) []map[string]theme.Token {
+	slots := make([]string, 0, len(c.file.Looks))
+	for slot := range c.file.Looks {
+		slots = append(slots, slot)
+	}
+	slices.Sort(slots)
+	out := make([]map[string]theme.Token, 0, len(slots))
+	for _, slot := range slots {
+		opts := c.file.Looks[slot]
+		out = append(out, opts[i%len(opts)])
+		i /= len(opts)
+	}
+	return out
 }

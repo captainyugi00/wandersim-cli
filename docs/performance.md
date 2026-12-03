@@ -77,8 +77,8 @@ the pool.
 | `tui.BenchmarkPagePane`: add one browser frame, render the page pane in theme shades and draw the screen, 120×40 | 0.17 ms, 321 allocs | #59 |
 | `tui.BenchmarkPrepareShot`: decode a 320×200 PNG screenshot and reduce it, off the update loop | 1.4 ms, 20 allocs | #59 |
 | `pixel.BenchmarkReduceScreenshot`: reduce a 1280×800 screenshot to 240×150 luminance pixels | 7.1 ms, 2 allocs | #59 |
-| `pixel.BenchmarkEncode`: draw 40 moving sprites on a 160×80-pixel canvas and encode the changed rows | 0.25–0.27 ms, 254 allocs | #45 |
-| `world.BenchmarkFrame1000`: one `/world` frame of a 1 000-agent demo mid-run (apply due events, step, draw, encode, dialogue box), 120×40 | 0.15–0.17 ms, 375 allocs | #45 |
+| `pixel.BenchmarkEncode`: draw 40 moving sprites on a 160×80-pixel canvas and encode the changed rows | 0.37–0.42 ms, 275 allocs (12×16 sprites) | #45, #141 |
+| `world.BenchmarkFrame1000`: one `/world` frame of a 1 000-agent demo mid-run (apply due events, step, draw, encode, dialogue box), 120×40 | 0.20–0.25 ms, 360 allocs (12×16 sprites) | #45, #141 |
 
 The world stays flat as the swarm grows because each room draws at most
 its capacity (`world.max_room_agents`, or what fits) and counts the

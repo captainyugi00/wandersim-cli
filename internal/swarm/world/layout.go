@@ -161,8 +161,10 @@ func (w *World) seat(r *room) {
 	}
 	for _, a := range r.seated {
 		if !a.shown || !r.contains(a.x, a.y) {
-			// Newcomers walk in through the door.
-			a.shown, a.x, a.y = true, r.doorX, r.doorY
+			// Newcomers walk in through the door, each on a spot of
+			// its own so arrivals never stack into one sprite.
+			a.x, a.y = w.spawn(r, a)
+			a.shown = true
 		}
 		switch {
 		case a.desk != none:
@@ -191,4 +193,40 @@ func (w *World) freeDesk(r *room, a *agent) int {
 		}
 	}
 	return none
+}
+
+// spawn finds where newcomer a appears in r: the door when it is free,
+// else the free spot nearest to it on the floor, so arrivals never
+// stack into one sprite. A room with no free spot uses the door.
+func (w *World) spawn(r *room, a *agent) (x, y int) {
+	sp, l := w.c.sp, w.c.file.Layout
+	top := r.y + sp.wallTop.H
+	right := r.x + r.w - sp.wallSide.W - sp.agent.W
+	bottom := r.y + r.h - sp.wallBottom.H - sp.agent.H
+	x, y = r.doorX, r.doorY
+	best := -1
+	for cy := top; cy <= bottom; cy += pixel.PixelsPerCell {
+		for cx := r.doorX; cx <= right; cx += l.SlotGap {
+			d := cx - r.doorX + abs(cy-r.doorY)
+			if (best < 0 || d < best) && !w.covered(r, a, cx, cy) {
+				x, y, best = cx, cy, d
+			}
+		}
+	}
+	return x, y
+}
+
+// covered reports whether a sprite of a's size at x,y would overlap
+// another agent shown in r.
+func (w *World) covered(r *room, a *agent, x, y int) bool {
+	sw, sh := w.c.sp.agent.W, w.c.sp.agent.H
+	for _, o := range r.seated {
+		if o == a || !o.shown || !r.contains(o.x, o.y) {
+			continue
+		}
+		if x < o.x+sw && o.x < x+sw && y < o.y+sh && o.y < y+sh {
+			return true
+		}
+	}
+	return false
 }

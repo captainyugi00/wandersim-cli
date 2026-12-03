@@ -1,27 +1,33 @@
 {
   "transparent": ".",
   "palette": {
-    "h": "chart_4",
-    "s": "foreground",
-    "e": "background",
-    "b": "primary",
-    "l": "muted_foreground",
-    "f": "faint",
+    "O": "outline",
+    "s": "skin_1",
+    "z": "skin_1_shade",
+    "h": "hair_1",
+    "j": "hair_1_light",
+    "b": "shirt_1",
+    "n": "shirt_1_shade",
+    "t": "trousers",
+    "r": "trousers_shade",
+    "C": "chart_4",
+    "D": "muted_foreground",
+    "d": "faint",
+    "M": "border",
+    "K": "muted",
+    "S": "stream",
+    "P": "foreground",
     "F": "card",
     "G": "muted",
     "W": "accent",
     "T": "border",
-    "K": "faint",
-    "D": "chart_4",
-    "L": "faint",
-    "M": "muted_foreground",
-    "S": "stream",
-    "P": "stream_packet",
+    "k": "faint",
     "g": "chart_2",
+    "v": "chart_3",
     "u": "chart_5",
-    "c": "success",
-    "x": "destructive",
-    "o": "thinking",
+    "V": "success",
+    "X": "destructive",
+    "y": "thinking",
     "p": "primary"
   },
   "sprites": {
@@ -30,63 +36,437 @@
         "walk_down": {
           "hold": 2,
           "frames": [
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbb.", ".l..l.", ".f...."],
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", ".bbbbs", ".l..l.", "....f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOOOO..",
+              "..OOO......."
+            ],
+            [
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO..",
+              "............"
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OOOOOtrO..",
+              ".......OOO.."
+            ],
+            [
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO..",
+              "............"
+            ]
           ]
         },
         "walk_up": {
           "hold": 2,
           "frames": [
-            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", ".bbbbs", ".l..l.", ".f...."],
-            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", "sbbbb.", ".l..l.", "....f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OzhhhhhhzO.",
+              ".OhhhhhhhhO.",
+              "..OOzzzzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OzObbbnOzO.",
+              "..OtttttrO..",
+              "..OOOOOtrO..",
+              ".......OOO.."
+            ],
+            [
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OzhhhhhhzO.",
+              ".OhhhhhhhhO.",
+              "..OOzzzzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OzObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO..",
+              "............"
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OzhhhhhhzO.",
+              ".OhhhhhhhhO.",
+              "..OOzzzzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OzObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOOOO..",
+              "..OOO......."
+            ],
+            [
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OzhhhhhhzO.",
+              ".OhhhhhhhhO.",
+              "..OOzzzzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OzObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO..",
+              "............"
+            ]
           ]
         },
         "walk_left": {
           "hold": 2,
           "frames": [
-            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", "..bsb.", "..ll..", "..ff.."],
-            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", ".sbbb.", ".l..l.", "f....f"],
-            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", "..bsb.", "..ll..", "..ff.."],
-            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", "..bbbs", "..l.l.", ".f..f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhjjhhhO..",
+              ".OhjjhhhhhO.",
+              ".OsshhhhhhO.",
+              ".OsOsszhhhO.",
+              "OssOsszhhhO.",
+              ".OsssssshhO.",
+              "..OOsszOOO..",
+              "..OObbbbOO..",
+              "..ObbbbbnO..",
+              "..ObOnbbnO..",
+              "..OsObbnOO..",
+              "..OtttrrO...",
+              ".OtOO.OrO...",
+              "OOOO..OOO..."
+            ],
+            [
+              "...OOOOOO...",
+              "..OhjjhhhO..",
+              ".OhjjhhhhhO.",
+              ".OsshhhhhhO.",
+              ".OsOsszhhhO.",
+              "OssOsszhhhO.",
+              ".OsssssshhO.",
+              "..OOsszOOO..",
+              "..OObbbbOO..",
+              "..ObbOObnO..",
+              "..ObbOnbnO..",
+              "..OObsOnOO..",
+              "...OttrO....",
+              "...OtrrO....",
+              "..OOOOO.....",
+              "............"
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhjjhhhO..",
+              ".OhjjhhhhhO.",
+              ".OsshhhhhhO.",
+              ".OsOsszhhhO.",
+              "OssOsszhhhO.",
+              ".OsssssshhO.",
+              "..OOsszOOO..",
+              "..OObbbbOO..",
+              "..ObbbbbnO..",
+              "..ObbbOnnO..",
+              "..OObbbOsO..",
+              "..OtttrrO...",
+              ".OrOO.OtO...",
+              "OOOO..OOO..."
+            ],
+            [
+              "...OOOOOO...",
+              "..OhjjhhhO..",
+              ".OhjjhhhhhO.",
+              ".OsshhhhhhO.",
+              ".OsOsszhhhO.",
+              "OssOsszhhhO.",
+              ".OsssssshhO.",
+              "..OOsszOOO..",
+              "..OObbbbOO..",
+              "..ObbOObnO..",
+              "..ObbOnbnO..",
+              "..OObsOnOO..",
+              "...OttrO....",
+              "...OtrrO....",
+              "..OOOOO.....",
+              "............"
+            ]
           ]
         },
         "idle": {
           "hold": 9,
           "frames": [
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hssssh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OssssssszO.",
+              ".OsOOssOOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ]
           ]
         },
         "work": {
-          "hold": 2,
+          "hold": 3,
           "frames": [
-            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "sbbbb.", ".bbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", ".bbbbs", "sbbbb.", ".l..l.", ".f..f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OzhhhhhhzO.",
+              ".OhhhhhhhhO.",
+              "..OOzzzzOO..",
+              ".OObbbbbnOO.",
+              "ObbObbbbOnnO",
+              ".OOObbbnOOO.",
+              ".OCCCCCCCCO.",
+              ".OCCCCCCCCO.",
+              ".OOOOOOOOOO.",
+              "....OCCO...."
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OhhhhhhhhO.",
+              ".OzhhhhhhzO.",
+              ".OhhhhhhhhO.",
+              "..OOzzzzOO..",
+              ".OObbbbbnOO.",
+              ".ObObbbbOnO.",
+              ".ObObbbnOnO.",
+              ".OCCCCCCCCO.",
+              ".OCCCCCCCCO.",
+              ".OOOOOOOOOO.",
+              "....OCCO...."
+            ]
           ]
         },
         "talk": {
           "hold": 3,
           "frames": [
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
-            [".hhhh.", "hhhhhh", "hesseh", ".sees.", "bbbbbb", "sbbbb.", ".l..l.", ".f..f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OssssssszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ],
+            [
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OsOssssOzO.",
+              ".OsOssssOzO.",
+              ".OsssOOsszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".ObbbbbbbnO.",
+              ".ObObbbbOnO.",
+              ".OsObbbnOzO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ]
           ]
         },
         "done": {
           "hold": 1,
           "frames": [
-            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "sbbbbs", ".bbbb.", ".l..l.", ".f..f."]
+            [
+              "............",
+              "...OOOOOO...",
+              "O.OhhjjhhO.O",
+              "sOhjjhhhhhOs",
+              "bOhsssssshOb",
+              "bOsOssssOzOb",
+              "bOsOssssOzOb",
+              "bOsssOOsszOb",
+              "b.OOsszzOO.b",
+              "OObbbbbbbnOO",
+              ".ObbbbbbbnO.",
+              ".ObbbbbbbnO.",
+              ".OObbbbnnOO.",
+              "..OtttttrO..",
+              "..OttOOtrO..",
+              "..OOO..OOO.."
+            ]
           ]
         },
         "failed": {
           "hold": 1,
           "frames": [
-            ["......", ".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sl..ls", ".f..f."]
+            [
+              "............",
+              "............",
+              "............",
+              "...OOOOOO...",
+              "..OhhjjhhO..",
+              ".OhjjhhhhhO.",
+              ".OhsssssshO.",
+              ".OssssssszO.",
+              ".OsOOssOOzO.",
+              ".OsssOOsszO.",
+              "..OOsszzOO..",
+              ".OObbbbbnOO.",
+              ".OsbbbbbnzO.",
+              "..ObbbbnnO..",
+              "..OtttttrO..",
+              ".OOOOOOOOOO."
+            ]
           ]
         }
       },
@@ -99,15 +479,95 @@
         "idle": {
           "hold": 1,
           "frames": [
-            ["..MMMMMM..", "..MSSSSM..", "..MSSSSM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"]
+            [
+              "...OOOOOOOOOO...",
+              "...OMMMMMMMMO...",
+              "...OMKKKKKKMO...",
+              "...OMKKKKKKMO...",
+              "...OMKKKKKKMO...",
+              "...OMMMMMMMMO...",
+              "...OOOOMMOOOO...",
+              "......OMMO......",
+              "OOOOOOOOOOOOOOOO",
+              "ODDDDDDDDDDDDDDO",
+              "ODDDDDDDDDDDDDDO",
+              "OddddddddddddddO",
+              "OOOOOOOOOOOOOOOO",
+              ".Od..........dO.",
+              ".Od..........dO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOOOOOOOOOOdO.",
+              "......OCCO......"
+            ]
           ]
         },
         "busy": {
           "hold": 2,
           "frames": [
-            ["..MMMMMM..", "..MPPSSM..", "..MSPPPM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"],
-            ["..MMMMMM..", "..MPSPPM..", "..MPPSSM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"],
-            ["..MMMMMM..", "..MSPPSM..", "..MPSPPM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"]
+            [
+              "...OOOOOOOOOO...",
+              "...OMMMMMMMMO...",
+              "...OMPPSPPPMO...",
+              "...OMSPPPSSMO...",
+              "...OMPPSSSSMO...",
+              "...OMMMMMMMMO...",
+              "...OOOOMMOOOO...",
+              "......OMMO......",
+              "OOOOOOOOOOOOOOOO",
+              "ODDDDDDDDDDDDDDO",
+              "ODDDDDDDDDDDDDDO",
+              "OddddddddddddddO",
+              "OOOOOOOOOOOOOOOO",
+              ".Od..........dO.",
+              ".Od..........dO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOOOOOOOOOOdO.",
+              "......OCCO......"
+            ],
+            [
+              "...OOOOOOOOOO...",
+              "...OMMMMMMMMO...",
+              "...OMPSPPPSMO...",
+              "...OMPPPSSSMO...",
+              "...OMSPPPPSMO...",
+              "...OMMMMMMMMO...",
+              "...OOOOMMOOOO...",
+              "......OMMO......",
+              "OOOOOOOOOOOOOOOO",
+              "ODDDDDDDDDDDDDDO",
+              "ODDDDDDDDDDDDDDO",
+              "OddddddddddddddO",
+              "OOOOOOOOOOOOOOOO",
+              ".Od..........dO.",
+              ".Od..........dO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOOOOOOOOOOdO.",
+              "......OCCO......"
+            ],
+            [
+              "...OOOOOOOOOO...",
+              "...OMMMMMMMMO...",
+              "...OMPPPPSSMO...",
+              "...OMPSPPPPMO...",
+              "...OMSSPPSSMO...",
+              "...OMMMMMMMMO...",
+              "...OOOOMMOOOO...",
+              "......OMMO......",
+              "OOOOOOOOOOOOOOOO",
+              "ODDDDDDDDDDDDDDO",
+              "ODDDDDDDDDDDDDDO",
+              "OddddddddddddddO",
+              "OOOOOOOOOOOOOOOO",
+              ".Od..........dO.",
+              ".Od..........dO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOCCCCCCCCOdO.",
+              ".OdOOOOOOOOOOdO.",
+              "......OCCO......"
+            ]
           ]
         }
       }
@@ -117,7 +577,12 @@
         "tile": {
           "hold": 1,
           "frames": [
-            ["FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "GFFFFFFF"]
+            [
+              "FFFFFFFF",
+              "FFFFFFFF",
+              "FFFFFFFF",
+              "GFFFFFFF"
+            ]
           ]
         }
       }
@@ -127,7 +592,12 @@
         "tile": {
           "hold": 1,
           "frames": [
-            ["TTTT", "WWWW", "WWWW", "KKKK"]
+            [
+              "TTTT",
+              "WWWW",
+              "WWWW",
+              "kkkk"
+            ]
           ]
         }
       }
@@ -137,7 +607,10 @@
         "tile": {
           "hold": 1,
           "frames": [
-            ["WWWW", "TTTT"]
+            [
+              "WWWW",
+              "TTTT"
+            ]
           ]
         }
       }
@@ -147,7 +620,9 @@
         "tile": {
           "hold": 1,
           "frames": [
-            ["T"]
+            [
+              "T"
+            ]
           ]
         }
       }
@@ -157,7 +632,20 @@
         "idle": {
           "hold": 1,
           "frames": [
-            [".g.g.", "ggggg", ".ggg.", "..g..", ".uuu.", ".uuu.", "..u.."]
+            [
+              "...OO...",
+              "..OgvO..",
+              ".OggvgO.",
+              "OgvggvgO",
+              "OggvgggO",
+              ".OvggvO.",
+              "..OOOO..",
+              ".OuuuuO.",
+              ".OuuuuO.",
+              ".OuuuuO.",
+              "..OuuO..",
+              "..OOOO.."
+            ]
           ]
         }
       }
@@ -167,28 +655,84 @@
         "done": {
           "hold": 1,
           "frames": [
-            ["....c", "...c.", "c.c..", ".c...", "....."]
+            [
+              ".......",
+              ".....OO",
+              "....OVO",
+              "OO.OVO.",
+              "OVOVO..",
+              ".OVO...",
+              "..O...."
+            ]
           ]
         },
         "failed": {
           "hold": 1,
           "frames": [
-            ["x...x", ".x.x.", "..x..", ".x.x.", "x...x"]
+            [
+              ".......",
+              "OO...OO",
+              "OXO.OXO",
+              ".OXOXO.",
+              "..OXO..",
+              ".OXOXO.",
+              "OXO.OXO"
+            ]
           ]
         },
         "think": {
           "hold": 4,
           "frames": [
-            [".....", ".....", ".....", ".....", "o...."],
-            [".....", ".....", ".....", ".....", "o.o.."],
-            [".....", ".....", ".....", ".....", "o.o.o"]
+            [
+              ".......",
+              ".......",
+              ".......",
+              ".......",
+              ".......",
+              "OO.....",
+              "yO....."
+            ],
+            [
+              ".......",
+              ".......",
+              ".......",
+              ".......",
+              ".......",
+              "OO.OO..",
+              "yO.yO.."
+            ],
+            [
+              ".......",
+              ".......",
+              ".......",
+              ".......",
+              ".......",
+              "OO.OO.O",
+              "yO.yO.y"
+            ]
           ]
         },
         "cursor": {
           "hold": 6,
           "frames": [
-            [".....", ".....", ".....", "ppppp", ".ppp."],
-            [".....", ".....", ".....", ".....", "ppppp"]
+            [
+              ".......",
+              ".......",
+              "OOOOOOO",
+              "OpppppO",
+              ".OpppO.",
+              "..OpO..",
+              "...O..."
+            ],
+            [
+              ".......",
+              ".......",
+              ".......",
+              "OOOOOOO",
+              "OpppppO",
+              ".OpppO.",
+              "..OpO.."
+            ]
           ]
         }
       }

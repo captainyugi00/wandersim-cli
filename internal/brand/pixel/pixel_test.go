@@ -102,7 +102,7 @@ func legend(c *Canvas, th theme.Theme) string {
 	for i, tok := range theme.Required() {
 		col := th.Color(tok)
 		if _, ok := names[col]; !ok {
-			names[col] = "0123456789abcdefghijklmnopqrstuvwxyz"[i]
+			names[col] = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"[i]
 		}
 	}
 	var b strings.Builder
@@ -164,6 +164,21 @@ func TestDegradesTo256(t *testing.T) {
 		for _, tok := range []theme.Token{theme.Primary, theme.Foreground} {
 			if ansi.Convert256(th.Color(tok)) == bg {
 				t.Errorf("%s: %s collapses into the background", name, tok)
+			}
+		}
+		// A person reads through its outline: in 256 colors the outline
+		// must still differ from the floor, skin, hair and shirt.
+		floor := ansi.Convert256(th.Color(theme.Card))
+		outline := ansi.Convert256(th.Color(theme.Outline))
+		if outline == floor {
+			t.Errorf("%s: outline collapses into the floor", name)
+		}
+		for _, tok := range []theme.Token{
+			theme.Skin1, theme.Skin2, theme.Skin3, theme.Hair1, theme.Hair2, theme.Hair3, theme.Hair4,
+			theme.Shirt1, theme.Shirt2, theme.Shirt3, theme.Shirt4, theme.Trousers,
+		} {
+			if c := ansi.Convert256(th.Color(tok)); c == outline || c == floor {
+				t.Errorf("%s: %s collapses into the outline or floor", name, tok)
 			}
 		}
 	}
