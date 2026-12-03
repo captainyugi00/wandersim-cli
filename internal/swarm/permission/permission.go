@@ -10,7 +10,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
@@ -41,7 +40,7 @@ type Publisher interface{ Publish(e domain.Event) int }
 
 // Gate holds one session's rules, grants and history.
 type Gate struct {
-	rules   config.Permissions
+	rules   *RuleSet
 	asker   Asker
 	events  Publisher
 	clock   ports.Clock
@@ -53,7 +52,7 @@ type Gate struct {
 }
 
 // NewGate returns a gate for one session.
-func NewGate(rules config.Permissions, asker Asker, events Publisher, clock ports.Clock, session domain.SessionID) *Gate {
+func NewGate(rules *RuleSet, asker Asker, events Publisher, clock ports.Clock, session domain.SessionID) *Gate {
 	return &Gate{rules: rules, asker: asker, events: events, clock: clock, session: session, granted: map[domain.ToolName]bool{}}
 }
 
@@ -75,13 +74,15 @@ func (g *Gate) Decide(ctx context.Context, r Request) (domain.Decision, error) {
 // settled applies rules and grants.
 func (g *Gate) settled(r Request) (domain.Decision, domain.DecisionSource, bool) {
 	name := r.Call.Name
-	switch {
-	case slices.Contains(g.rules.Deny, name):
+	switch g.rules.Rule(name) {
+	case RuleDeny:
 		return domain.Deny, domain.ByRule, true
-	case slices.Contains(g.rules.Allow, name):
+	case RuleAllow:
 		return domain.AllowOnce, domain.ByRule, true
-	case !slices.Contains(g.rules.Ask, r.Effect):
-		return domain.AllowOnce, domain.ByRule, true
+	case RuleDefault:
+		if !g.rules.Asks(r.Effect) {
+			return domain.AllowOnce, domain.ByRule, true
+		}
 	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
@@ -111,6 +112,14 @@ func (g *Gate) Records() []Record {
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	return slices.Clone(g.records)
+}
+
+// Granted reports whether the user answered "always" for the tool in
+// this session.
+func (g *Gate) Granted(name domain.ToolName) bool {
+	g.mu.Lock()
+	defer g.mu.Unlock()
+	return g.granted[name]
 }
 
 // Revoke drops an "always" grant.

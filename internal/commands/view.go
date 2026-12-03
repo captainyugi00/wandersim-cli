@@ -123,3 +123,8 @@ func panelHead(k *kit.Kit, spec Spec, width int) string {
 	return k.Truncate(k.Paint(kit.TonePrimary, k.Glyphs().Section)+" "+k.Paint(kit.ToneStrong, spec.Msg("title"))+" "+
 		k.Paint(kit.ToneMuted, "("+spec.Msg("hint")+")"), width)
 }
+
+// pad fills s with spaces to w cells, for columns.
+func pad(s string, w int) string {
+	return s + strings.Repeat(" ", max(0, w-kit.Width(s)))
+}

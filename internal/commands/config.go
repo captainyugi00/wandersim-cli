@@ -207,8 +207,7 @@ func (v *configView) Lines(k *kit.Kit, width int) []string {
 			section = sec
 			out = append(out, k.Paint(kit.ToneMuted, "  "+k.Glyphs().Section+" "+sec))
 		}
-		label := s.Label + strings.Repeat(" ", labelWidth-kit.Width(s.Label))
-		out = append(out, k.Truncate(k.Row(label+"  "+v.shown(k, s, i == v.list.sel), i == v.list.sel, w), width))
+		out = append(out, k.Truncate(k.Row(pad(s.Label, labelWidth)+"  "+v.shown(k, s, i == v.list.sel), i == v.list.sel, w), width))
 	}
 	foot := k.Paint(kit.ToneMuted, "  "+v.selected().Description)
 	if v.status != "" {
