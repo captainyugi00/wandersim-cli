@@ -9,6 +9,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/obscura"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -39,9 +40,12 @@ type stack struct {
 	meter    *meter.Meter
 	gov      *governor.Governor
 	// live tracks agent heartbeats and reaps hung agents.
-	live  *liveness.Tracker
-	clock ports.Clock
-	ids   ports.IDSource
+	live *liveness.Tracker
+	// obscura is the one browser process every agent shares; it starts
+	// on the first browser call (docs/adr/0005).
+	obscura *obscura.Manager
+	clock   ports.Clock
+	ids     ports.IDSource
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -72,19 +76,22 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	}
 	live := liveness.New(liveness.OptionsFrom(cfg.Liveness, clock, events))
 	live.Follow(beats.C())
+	m := meter.New()
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
 		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
 		events:   events,
-		meter:    meter.New(),
+		meter:    m,
 		gov:      governor.New(ctx, cfg.Runtime, nil),
 		live:     live,
+		obscura:  obscura.New(obscura.FromConfig(cfg.Browser, m)),
 	}, nil
 }
 
 // close releases everything, waiting for workers to stop.
 func (r *stack) close() {
 	r.live.Close()
+	_ = r.obscura.Close()
 	r.gov.Close()
 	r.events.Close()
 	_ = r.store.Close()

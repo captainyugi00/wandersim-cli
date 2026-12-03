@@ -12,6 +12,8 @@ const (
 	maxFPS   = 120
 	minRatio = 0
 	maxRatio = 1
+	minPort  = 1
+	maxPort  = 65535
 )
 
 // FieldError is a validation failure on one config path.
@@ -101,6 +103,15 @@ func (c Config) Validate() error {
 		v.fail("liveness.sweep", "must not exceed liveness.stale_after")
 	}
 
+	v.port("browser.ports.first", c.Browser.Ports.First)
+	v.port("browser.ports.last", c.Browser.Ports.Last)
+	if c.Browser.Ports.Last < c.Browser.Ports.First {
+		v.fail("browser.ports", "last must not be below first")
+	}
+	v.positiveDur("browser.start_timeout", c.Browser.StartTimeout)
+	v.positiveDur("browser.ready_poll", c.Browser.ReadyPoll)
+	v.positiveDur("browser.idle_timeout", c.Browser.IdleTimeout)
+
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
 	v.positiveDur("retry.max_delay", c.Retry.MaxDelay)
@@ -124,6 +135,12 @@ func (v *validator) fail(path, format string, args ...any) {
 func (v *validator) positive(path string, n int) {
 	if n <= 0 {
 		v.fail(path, "must be > 0")
+	}
+}
+
+func (v *validator) port(path string, n int) {
+	if n < minPort || n > maxPort {
+		v.fail(path, "must be a port between %d and %d", minPort, maxPort)
 	}
 }
 

@@ -137,6 +137,23 @@ the workspace, reads are rationed, and writes are atomic and published
 as `FileWritten`. Their limits come from the `tools` config section, as
 does the shell command line for each OS.
 
+## Browser (obscura)
+
+Agents browse through [obscura](https://github.com/h4ckf0r0day/obscura)
+only (ADR 0005). `adapters/obscura` runs one shared `obscura serve`
+process for every agent:
+
+- The binary comes from `browser.obscura`, or `obscura` on `PATH`. If
+  neither exists, the error explains how to install it. The CLI never
+  downloads it.
+- It starts on the first browser call, on the first free loopback port
+  in `browser.ports`, with a fresh `OBSCURA_CDP_TOKEN`. The call waits
+  until the CDP port accepts connections (`browser.start_timeout`).
+- After `browser.idle_timeout` without a call it is stopped. If it
+  crashes, the next call starts a new one. The stack kills it when the
+  CLI exits. On Linux, the kernel also kills it if the CLI dies.
+- The process counts as one handle in `/usage`.
+
 ## Swarm (`internal/swarm`)
 
 A task becomes a **plan**: ordered **layers** of **steps**, each with a

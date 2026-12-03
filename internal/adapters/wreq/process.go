@@ -12,6 +12,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/proc"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
@@ -36,7 +37,7 @@ type stream struct {
 type process struct {
 	cmd    *exec.Cmd
 	stdin  io.WriteCloser
-	stderr *tail
+	stderr *proc.Tail
 	wmu    sync.Mutex
 
 	mu      sync.Mutex
@@ -59,7 +60,7 @@ func spawn(life context.Context, opts Options, buffer int) (*process, error) {
 		return nil, unavailable(err.Error())
 	}
 	p := &process{
-		cmd: cmd, stdin: stdin, stderr: &tail{max: stderrTail},
+		cmd: cmd, stdin: stdin, stderr: proc.NewTail(stderrTail),
 		streams: make(map[uint32]*stream), done: make(chan struct{}),
 	}
 	cmd.Stderr = p.stderr
@@ -77,11 +78,11 @@ func spawn(life context.Context, opts Options, buffer int) (*process, error) {
 		}
 		p.kill()
 		<-p.done
-		return nil, unavailable(fmt.Sprintf("%v%s", err, p.stderr.suffix()))
+		return nil, unavailable(fmt.Sprintf("%v%s", err, p.stderr.Suffix()))
 	case <-timer.C:
 		p.kill()
 		<-p.done
-		return nil, unavailable("no handshake within " + opts.StartTimeout.String() + p.stderr.suffix())
+		return nil, unavailable("no handshake within " + opts.StartTimeout.String() + p.stderr.Suffix())
 	}
 }
 
@@ -141,7 +142,7 @@ func (p *process) exit() {
 	if err == nil {
 		err = errors.New("sidecar exited")
 	}
-	p.exitErr = fmt.Errorf("%w%s", err, p.stderr.suffix())
+	p.exitErr = fmt.Errorf("%w%s", err, p.stderr.Suffix())
 	close(p.done)
 }
 
@@ -198,30 +199,4 @@ func (p *process) exited() error {
 
 func unavailable(msg string) error {
 	return &ports.TransportError{Kind: ports.TransportUnavailable, Msg: msg}
-}
-
-// tail keeps the last max bytes written to it.
-type tail struct {
-	mu  sync.Mutex
-	max int
-	buf []byte
-}
-
-func (t *tail) Write(b []byte) (int, error) {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	t.buf = append(t.buf, b...)
-	if over := len(t.buf) - t.max; over > 0 {
-		t.buf = t.buf[over:]
-	}
-	return len(b), nil
-}
-
-func (t *tail) suffix() string {
-	t.mu.Lock()
-	defer t.mu.Unlock()
-	if len(t.buf) == 0 {
-		return ""
-	}
-	return ": " + string(t.buf)
 }

@@ -33,6 +33,7 @@ type Config struct {
 	Permissions Permissions `json:"permissions"`
 	Tools       Tools       `json:"tools"`
 	Liveness    Liveness    `json:"liveness"`
+	Browser     Browser     `json:"browser"`
 }
 
 // Liveness configures how the middleware finds and reaps hung agents.
@@ -44,6 +45,33 @@ type Liveness struct {
 	// ReapAfter is the further silence, once stale, after which the
 	// agent is reaped: its context is cancelled and its resources freed.
 	ReapAfter Duration `json:"reap_after"`
+}
+
+// Browser configures browsing through obscura (docs/adr/0005).
+type Browser struct {
+	// Obscura is the path to the obscura binary; empty searches PATH. The
+	// CLI never downloads it.
+	Obscura string `json:"obscura"`
+	// Ports bounds the loopback ports obscura may listen on.
+	Ports PortRange `json:"ports"`
+	// Stealth starts obscura with --stealth (anti-fingerprinting and
+	// tracker blocking; needs a stealth build).
+	Stealth bool `json:"stealth"`
+	// AllowPrivateNetwork lets pages load loopback and LAN addresses,
+	// such as a local dev server.
+	AllowPrivateNetwork bool `json:"allow_private_network"`
+	// StartTimeout bounds how long obscura gets to open its CDP port;
+	// ReadyPoll is how often the port is tried meanwhile.
+	StartTimeout Duration `json:"start_timeout"`
+	ReadyPoll    Duration `json:"ready_poll"`
+	// IdleTimeout stops obscura after this long without a browser call.
+	IdleTimeout Duration `json:"idle_timeout"`
+}
+
+// PortRange is an inclusive range of TCP ports.
+type PortRange struct {
+	First int `json:"first"`
+	Last  int `json:"last"`
 }
 
 // Tools bounds what the coding tools return and run.
