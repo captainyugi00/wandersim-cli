@@ -98,7 +98,14 @@
     "idle_timeout": "10m",
     "max_message": "64MiB",
     "console_buffer": 200,
-    "network_buffer": 500
+    "network_buffer": 500,
+    "call_timeout": "60s",
+    "max_result": "32KiB",
+    "read_max_nodes": 400,
+    "read_max_text": 120,
+    "read_max_depth": 12,
+    "find_max_matches": 30,
+    "scroll_step": 600
   },
   "permissions": {
     "ask": ["write", "exec", "net"],

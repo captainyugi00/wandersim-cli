@@ -88,6 +88,20 @@ type Browser struct {
 	// requests each tab keeps.
 	ConsoleBuffer int `json:"console_buffer"`
 	NetworkBuffer int `json:"network_buffer"`
+	// CallTimeout bounds one browser tool call; MaxResult caps the text
+	// it returns to the model.
+	CallTimeout Duration `json:"call_timeout"`
+	MaxResult   ByteSize `json:"max_result"`
+	// ReadMaxNodes, ReadMaxText and ReadMaxDepth bound browser_read_page:
+	// lines, characters per name, and indentation depth.
+	ReadMaxNodes int `json:"read_max_nodes"`
+	ReadMaxText  int `json:"read_max_text"`
+	ReadMaxDepth int `json:"read_max_depth"`
+	// FindMaxMatches caps browser_find's results.
+	FindMaxMatches int `json:"find_max_matches"`
+	// ScrollStep is how far browser_scroll moves without an amount, in
+	// CSS pixels.
+	ScrollStep int `json:"scroll_step"`
 }
 
 // PortRange is an inclusive range of TCP ports.

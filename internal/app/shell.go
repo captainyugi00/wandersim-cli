@@ -190,7 +190,14 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 		Slots: rt.gov, Agents: rt.live, Governor: rt.gov, Meter: rt.meter, Journal: rt.journal,
 		Events: rt.events, Clock: rt.clock, Limits: cfg.Introspection,
 	})
-	set, err := tools.NewSet(cat, append(append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools)), self...)...)
+	scripts, err := tools.LoadBrowserScripts(assets.FS())
+	if err != nil {
+		_ = br.Close()
+		return nil, nil, err
+	}
+	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Config: cfg.Browser})
+	all := append(append(append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools)), self...), browser...)
+	set, err := tools.NewSet(cat, all...)
 	if err != nil {
 		_ = br.Close()
 		return nil, nil, err
