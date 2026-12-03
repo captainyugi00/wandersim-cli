@@ -86,5 +86,14 @@
   ],
   "complete": [
     "tab"
+  ],
+  "toggle_page": [
+    "ctrl+o"
+  ],
+  "page_prev": [
+    "ctrl+pgup"
+  ],
+  "page_next": [
+    "ctrl+pgdown"
   ]
 }

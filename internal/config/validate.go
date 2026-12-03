@@ -38,6 +38,13 @@ func (c Config) Validate() error {
 	v.positive("ui.history_size", c.UI.HistorySize)
 	v.positive("ui.diff_rows", c.UI.DiffRows)
 	v.positive("ui.tab_width", c.UI.TabWidth)
+	v.between("ui.page.ratio", c.UI.Page.Ratio, minRatio, maxRatio)
+	v.positive("ui.page.min_width", c.UI.Page.MinWidth)
+	v.positive("ui.page.history", c.UI.Page.History)
+	v.positive("ui.page.pending", c.UI.Page.Pending)
+	v.notNegative("ui.page.log_rows", c.UI.Page.LogRows)
+	v.positive("ui.page.shades", c.UI.Page.Shades)
+	v.positive("ui.page.shot_width", c.UI.Page.ShotWidth)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

@@ -104,6 +104,9 @@ func (b *browsing) open(ctx context.Context, agent domain.AgentID, raw string) (
 	if t.ID != "" {
 		b.use(agent, t.ID)
 	}
+	if err == nil {
+		b.report(ctx, agent, t.ID, "open "+raw, nil, true)
+	}
 	return describe(t), err
 }
 
@@ -124,6 +127,9 @@ func (b *browsing) navigate(ctx context.Context, agent domain.AgentID, a navigat
 			t, err = b.o.Browser.Navigate(ctx, id, a.URL)
 			return err
 		})
+		if err == nil {
+			b.report(ctx, agent, id, "navigate "+a.URL, nil, true)
+		}
 		return describe(t), err
 	})
 }
@@ -167,6 +173,7 @@ func (b *browsing) readPage(ctx context.Context, agent domain.AgentID, a readPag
 		var sb strings.Builder
 		fmt.Fprintf(&sb, "%s\n%s\n\n", page.Title, page.URL)
 		sb.WriteString(strings.Join(page.Lines, "\n"))
+		b.report(ctx, agent, id, "read page", nil, false)
 		out := b.fence(site, sb.String())
 		if page.Truncated {
 			out += fmt.Sprintf("\n(page cut at %d nodes; use browser_find to look for something specific)", b.o.Config.ReadMaxNodes)
@@ -192,6 +199,7 @@ func (b *browsing) find(ctx context.Context, agent domain.AgentID, a findArgs) (
 		if err := b.held(ctx, func(ctx context.Context) error { return b.script(ctx, id, b.o.Scripts.Find, args, &res) }); err != nil {
 			return "", err
 		}
+		b.report(ctx, agent, id, fmt.Sprintf("find %q", a.Query), nil, false)
 		if len(res.Matches) == 0 {
 			return "no matches", nil
 		}
@@ -277,7 +285,9 @@ func (b *browsing) click(ctx context.Context, agent domain.AgentID, a pointArgs)
 		if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.Click(ctx, id, p) }); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("clicked%s at (%.0f, %.0f)", what, p.X, p.Y), nil
+		out := fmt.Sprintf("clicked%s at (%.0f, %.0f)", what, p.X, p.Y)
+		b.report(ctx, agent, id, out, nil, true)
+		return out, nil
 	})
 }
 
@@ -298,7 +308,9 @@ func (b *browsing) typeText(ctx context.Context, agent domain.AgentID, a typeArg
 		if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.Type(ctx, id, a.Text) }); err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("typed %d characters", len([]rune(a.Text))), nil
+		out := fmt.Sprintf("typed %d characters", len([]rune(a.Text)))
+		b.report(ctx, agent, id, out, nil, true)
+		return out, nil
 	})
 }
 
@@ -328,6 +340,7 @@ func (b *browsing) key(ctx context.Context, agent domain.AgentID, a keyArgs) (st
 		if err := b.held(ctx, func(ctx context.Context) error { return b.o.Browser.Key(ctx, id, a.Key) }); err != nil {
 			return "", err
 		}
+		b.report(ctx, agent, id, "pressed "+a.Key, nil, true)
 		return "pressed " + a.Key, nil
 	})
 }
@@ -389,7 +402,9 @@ func (b *browsing) scroll(ctx context.Context, agent domain.AgentID, a scrollArg
 			if err != nil {
 				return "", err
 			}
-			return fmt.Sprintf("scrolled %s %q into view", el.Tag, el.Label), nil
+			out := fmt.Sprintf("scrolled %s %q into view", el.Tag, el.Label)
+			b.report(ctx, agent, id, out, nil, true)
+			return out, nil
 		}
 		err = b.held(ctx, func(ctx context.Context) error {
 			var center ports.Point
@@ -405,7 +420,9 @@ func (b *browsing) scroll(ctx context.Context, agent domain.AgentID, a scrollArg
 		if err != nil {
 			return "", err
 		}
-		return fmt.Sprintf("scrolled %s by %.0f px", cmp.Or(a.Direction, scrollDown), amount), nil
+		out := fmt.Sprintf("scrolled %s by %.0f px", cmp.Or(a.Direction, scrollDown), amount)
+		b.report(ctx, agent, id, out, nil, true)
+		return out, nil
 	})
 }
 
@@ -423,6 +440,7 @@ func (b *browsing) screenshot(ctx context.Context, agent domain.AgentID, a tabAr
 		if err != nil {
 			return "", err
 		}
+		b.report(ctx, agent, id, "screenshot", png, true)
 		return fmt.Sprintf("captured a %d-byte screenshot of %s; it shows in the live page view", len(png), id), nil
 	})
 }
@@ -444,6 +462,7 @@ func (b *browsing) eval(ctx context.Context, agent domain.AgentID, a evalArgs) (
 		if err != nil {
 			return "", err
 		}
+		b.report(ctx, agent, id, "eval", nil, false)
 		return b.fence(site, string(v)), nil
 	})
 }

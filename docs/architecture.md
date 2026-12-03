@@ -278,6 +278,33 @@ instead of returning DOM handles. Results are capped at
 `browser.max_result`. The read and find limits, the call timeout and
 the scroll step come from the `browser` config section.
 
+### Live page view
+
+The shell shows what the browsing agents see, in a pane to the right
+of the transcript. It opens with the first browser action once the
+terminal is at least `ui.page.min_width` wide, and it takes
+`ui.page.ratio` of the width.
+
+- Every browser tool publishes a frame to a `tui.PageFeed`. A frame
+  holds the agent, tab, URL, title and action. After an acting tool
+  (open, navigate, click, type, key, scroll, screenshot), the frame
+  also carries a screenshot when `browser.live_view` is on. Publishing
+  never blocks: past `ui.page.pending` unread frames, the oldest are
+  dropped.
+- The shell's listen command decodes the PNG off the update loop and
+  reduces it to `ui.page.shot_width` luminance pixels.
+- On the loop, the pane fits the image to its size and draws it with
+  the brand's half-block pixel renderer (`brand/pixel`). It uses
+  `ui.page.shades` shades from the theme's darker base color to its
+  lighter one, so a page reads in the theme's palette (monochrome by
+  default).
+- Under the image, the pane lists the last `ui.page.log_rows` actions.
+- `ctrl+pgup` and `ctrl+pgdown` step through the last `ui.page.history`
+  frames. Stepping back holds the view; stepping to the newest frame
+  follows live again. `ctrl+o` hides or shows the pane.
+- The pane renders after each update and caches its lines, so `View`
+  only reads them. It needs no ticks.
+
 ### Browser safety
 
 Browser tools ask per site, not per tool. The gate lets a browser call

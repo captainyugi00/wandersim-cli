@@ -168,7 +168,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	ctl.SetSystem(guide)
-	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: ctl, Info: info, Context: ctx, Prompts: prompts})
+	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: ctl, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages})
 	return &shell{model: m, rt: rt, trees: trees, close: closeAll}, nil
 }
 
@@ -201,7 +201,7 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 		_ = br.Close()
 		return nil, nil, err
 	}
-	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Safety: safety, Config: cfg.Browser})
+	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Safety: safety, Config: cfg.Browser, Pages: rt.pages})
 	all := append(append(append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools)), self...), browser...)
 	set, err := tools.NewSet(cat, all...)
 	if err != nil {

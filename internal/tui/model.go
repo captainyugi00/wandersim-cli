@@ -63,6 +63,8 @@ type Options struct {
 	Commands *commands.Set
 	// Prompts brings permission questions from turns into the shell.
 	Prompts *Prompts
+	// Pages brings browser actions to the live page view.
+	Pages *PageFeed
 	// Now is the clock for motion; nil means time.Now.
 	Now func() time.Time
 	// After delivers msg after d; nil means tea.Tick. Tests make it
@@ -127,6 +129,8 @@ type Model struct {
 	animated []*LiveEntry
 	ticking  bool
 	animGen  int
+	// page is the live page view.
+	page pageView
 }
 
 // Fixed rows around the transcript: header, rule, rule, status bar.
@@ -148,7 +152,15 @@ func New(opts Options) *Model {
 type caretTick struct{ gen int }
 
 // Init starts the caret blink.
-func (m *Model) Init() tea.Cmd { return m.tick() }
+func (m *Model) Init() tea.Cmd { return tea.Batch(m.tick(), m.listenPages()) }
+
+// listenPages waits for the next browser frames, if browsing is wired.
+func (m *Model) listenPages() tea.Cmd {
+	if m.opts.Pages == nil {
+		return nil
+	}
+	return m.opts.Pages.listen(m.opts.context(), m.opts.UI.Page.ShotWidth)
+}
 
 func (m *Model) tick() tea.Cmd {
 	if !m.opts.UI.Animations {
@@ -168,6 +180,12 @@ func (m *Model) resetCaret() tea.Cmd {
 
 // Update handles one message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	model, cmd := m.handle(msg)
+	m.layoutPage()
+	return model, cmd
+}
+
+func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -194,6 +212,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onAnim(msg)
 	case loopMsg:
 		return m, m.onLoop(msg)
+	case pageMsg:
+		m.page.add(msg.frames, m.opts.UI.Page.History)
+		return m, m.listenPages()
 	case tea.MouseClickMsg:
 		return m, m.click(msg.Mouse())
 	case tea.PasteMsg:
@@ -220,7 +241,7 @@ func (m *Model) wheel(ev tea.Mouse) {
 }
 
 func (m *Model) scroll(delta int) {
-	m.transcript.Scroll(m.opts.Kit, m.width, m.transcriptHeight(), delta)
+	m.transcript.Scroll(m.opts.Kit, m.bodyWidth(), m.transcriptHeight(), delta)
 }
 
 // key runs the action bound to a key, or types its text.
@@ -265,6 +286,15 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case ActToggleThinking:
 		m.toggleThinking()
 		return nil
+	case ActTogglePage:
+		m.page.toggle()
+		return nil
+	case ActPagePrev:
+		m.page.step(-1)
+		return nil
+	case ActPageNext:
+		m.page.step(1)
+		return nil
 	case ActScrollUp, ActScrollDown, ActPageUp, ActPageDown, ActTop, ActBottom:
 		m.view(act)
 		return nil
@@ -290,7 +320,7 @@ func (m *Model) view(act Action) {
 	case ActPageDown:
 		m.scroll(-page)
 	case ActTop:
-		m.transcript.Top(m.opts.Kit, m.width, m.transcriptHeight())
+		m.transcript.Top(m.opts.Kit, m.bodyWidth(), m.transcriptHeight())
 	case ActBottom:
 		m.transcript.Bottom()
 	default:
@@ -379,7 +409,7 @@ func (m *Model) click(ev tea.Mouse) tea.Cmd {
 	} else if cmd, ran := m.clickPalette(ev.Y); ran {
 		return cmd
 	}
-	e, line, ok := m.transcript.Hit(m.opts.Kit, m.width, m.transcriptHeight(), ev.Y-transcriptTop)
+	e, line, ok := m.transcript.Hit(m.opts.Kit, m.bodyWidth(), m.transcriptHeight(), ev.Y-transcriptTop)
 	if !ok {
 		return nil
 	}
@@ -445,6 +475,33 @@ func (m *Model) transcriptHeight() int {
 	return max(0, m.height-chromeRows-len(m.footerLines()))
 }
 
+// paneWidth is the live page view's width beside the transcript: none
+// until a page shows, or when the terminal is too narrow.
+func (m *Model) paneWidth() int {
+	cfg := m.opts.UI.Page
+	if !m.page.visible() || m.width < cfg.MinWidth {
+		return 0
+	}
+	return int(float64(m.width) * cfg.Ratio)
+}
+
+// bodyWidth is the transcript's width: the whole terminal, less the page
+// view and its separator column.
+func (m *Model) bodyWidth() int {
+	if w := m.paneWidth(); w > 0 {
+		return m.width - w - 1
+	}
+	return m.width
+}
+
+// layoutPage renders the page view for the current size. It runs after
+// every update, so View only reads its lines.
+func (m *Model) layoutPage() {
+	if w := m.paneWidth(); w > 0 {
+		m.page.render(m.opts.Kit, &m.opts.Text, m.opts.UI.Page, w, m.transcriptHeight())
+	}
+}
+
 // View renders the whole screen: exactly height lines of width cells.
 func (m *Model) View() tea.View {
 	v := tea.NewView(m.render())
@@ -462,7 +519,10 @@ func (m *Model) render() string {
 	}
 	k := m.opts.Kit
 	prompt := m.footerLines()
-	body, below := m.transcript.View(k, m.width, max(0, m.height-chromeRows-len(prompt)))
+	body, below := m.transcript.View(k, m.bodyWidth(), max(0, m.height-chromeRows-len(prompt)))
+	if bw := m.bodyWidth(); bw < m.width {
+		body = besides(body, m.page.lines, bw, k.Paint(kit.ToneDim, k.Glyphs().Box.Vertical))
+	}
 	rule := k.Rule(m.width)
 	if below > 0 {
 		note := " " + fmt.Sprintf(m.opts.Text.ScrollMore, below) + " "
