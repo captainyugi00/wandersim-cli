@@ -1,0 +1,35 @@
+package domain
+
+import "slices"
+
+// Pricing is the per-million-token price of a model.
+type Pricing struct {
+	InputPerM  Micros `json:"input_per_m"`
+	OutputPerM Micros `json:"output_per_m"`
+	// ListInputPerM and ListOutputPerM hold the undiscounted prices while a
+	// promo runs; zero otherwise.
+	ListInputPerM  Micros `json:"list_input_per_m,omitempty"`
+	ListOutputPerM Micros `json:"list_output_per_m,omitempty"`
+}
+
+// Discounted reports whether a promo price is in effect.
+func (p Pricing) Discounted() bool { return p.ListInputPerM > 0 || p.ListOutputPerM > 0 }
+
+// Model is one entry of the model catalogue.
+type Model struct {
+	ID            ModelID    `json:"id"`
+	Family        string     `json:"family"`
+	Tags          []ModelTag `json:"tags"`
+	Pricing       Pricing    `json:"pricing"`
+	ContextTokens int64      `json:"context_tokens"`
+	Thinking      bool       `json:"thinking"`
+}
+
+// Has reports whether the model carries tag.
+func (m Model) Has(tag ModelTag) bool { return slices.Contains(m.Tags, tag) }
+
+// Cost prices a usage record at this model's rates.
+func (m Model) Cost(u Usage) Micros {
+	return CostOf(u.InputTokens, m.Pricing.InputPerM) +
+		CostOf(u.OutputTokens+u.ThinkingTokens, m.Pricing.OutputPerM)
+}
