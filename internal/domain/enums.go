@@ -1,5 +1,7 @@
 package domain
 
+import "github.com/captainyugi00/wandersim-cli/internal/enum"
+
 // Role is the author of a message.
 type Role uint8
 
@@ -11,13 +13,13 @@ const (
 	RoleTool
 )
 
-var roles = newEnum[Role]("role", "system", "user", "assistant", "tool")
+var roles = enum.New[Role]("role", "system", "user", "assistant", "tool")
 
-func (r Role) String() string                { return roles.name(r) }
-func (r Role) Valid() bool                   { return roles.valid(r) }
+func (r Role) String() string                { return roles.Name(r) }
+func (r Role) Valid() bool                   { return roles.Valid(r) }
 func (r Role) MarshalText() ([]byte, error)  { return []byte(r.String()), nil }
-func (r *Role) UnmarshalText(b []byte) error { return roles.unmarshal(r, b) }
-func ParseRole(s string) (Role, error)       { return roles.parse(s) }
+func (r *Role) UnmarshalText(b []byte) error { return roles.Unmarshal(r, b) }
+func ParseRole(s string) (Role, error)       { return roles.Parse(s) }
 
 // Effort is how hard the model reasons before answering.
 type Effort uint8
@@ -30,14 +32,14 @@ const (
 	EffortMax
 )
 
-var efforts = newEnum[Effort]("effort", "low", "medium", "high", "max")
+var efforts = enum.New[Effort]("effort", "low", "medium", "high", "max")
 
-func (e Effort) String() string                { return efforts.name(e) }
-func (e Effort) Valid() bool                   { return efforts.valid(e) }
+func (e Effort) String() string                { return efforts.Name(e) }
+func (e Effort) Valid() bool                   { return efforts.Valid(e) }
 func (e Effort) MarshalText() ([]byte, error)  { return []byte(e.String()), nil }
-func (e *Effort) UnmarshalText(b []byte) error { return efforts.unmarshal(e, b) }
-func ParseEffort(s string) (Effort, error)     { return efforts.parse(s) }
-func Efforts() []Effort                        { return efforts.all() }
+func (e *Effort) UnmarshalText(b []byte) error { return efforts.Unmarshal(e, b) }
+func ParseEffort(s string) (Effort, error)     { return efforts.Parse(s) }
+func Efforts() []Effort                        { return efforts.All() }
 
 // ModelTag classifies a model the way the wandersim catalogue does.
 type ModelTag uint8
@@ -49,13 +51,13 @@ const (
 	TagPromo
 )
 
-var modelTags = newEnum[ModelTag]("model tag", "abliterated", "uncensored", "promo")
+var modelTags = enum.New[ModelTag]("model tag", "abliterated", "uncensored", "promo")
 
-func (t ModelTag) String() string                { return modelTags.name(t) }
-func (t ModelTag) Valid() bool                   { return modelTags.valid(t) }
+func (t ModelTag) String() string                { return modelTags.Name(t) }
+func (t ModelTag) Valid() bool                   { return modelTags.Valid(t) }
 func (t ModelTag) MarshalText() ([]byte, error)  { return []byte(t.String()), nil }
-func (t *ModelTag) UnmarshalText(b []byte) error { return modelTags.unmarshal(t, b) }
-func ParseModelTag(s string) (ModelTag, error)   { return modelTags.parse(s) }
+func (t *ModelTag) UnmarshalText(b []byte) error { return modelTags.Unmarshal(t, b) }
+func ParseModelTag(s string) (ModelTag, error)   { return modelTags.Parse(s) }
 
 // StopReason says why a model stream ended.
 type StopReason uint8
@@ -68,12 +70,12 @@ const (
 	StopCancelled
 )
 
-var stopReasons = newEnum[StopReason]("stop reason", "end", "tool_use", "max_tokens", "cancelled")
+var stopReasons = enum.New[StopReason]("stop reason", "end", "tool_use", "max_tokens", "cancelled")
 
-func (s StopReason) String() string                { return stopReasons.name(s) }
-func (s StopReason) Valid() bool                   { return stopReasons.valid(s) }
+func (s StopReason) String() string                { return stopReasons.Name(s) }
+func (s StopReason) Valid() bool                   { return stopReasons.Valid(s) }
 func (s StopReason) MarshalText() ([]byte, error)  { return []byte(s.String()), nil }
-func (s *StopReason) UnmarshalText(b []byte) error { return stopReasons.unmarshal(s, b) }
+func (s *StopReason) UnmarshalText(b []byte) error { return stopReasons.Unmarshal(s, b) }
 
 // AgentStatus is the lifecycle state of one agent; the UI and the swarm
 // world animate from it.
@@ -90,14 +92,14 @@ const (
 	AgentFailed
 )
 
-var agentStatuses = newEnum[AgentStatus]("agent status",
+var agentStatuses = enum.New[AgentStatus]("agent status",
 	"idle", "thinking", "working", "talking", "verifying", "done", "failed")
 
-func (s AgentStatus) String() string               { return agentStatuses.name(s) }
-func (s AgentStatus) Valid() bool                  { return agentStatuses.valid(s) }
+func (s AgentStatus) String() string               { return agentStatuses.Name(s) }
+func (s AgentStatus) Valid() bool                  { return agentStatuses.Valid(s) }
 func (s AgentStatus) MarshalText() ([]byte, error) { return []byte(s.String()), nil }
 func (s *AgentStatus) UnmarshalText(b []byte) error {
-	return agentStatuses.unmarshal(s, b)
+	return agentStatuses.Unmarshal(s, b)
 }
 
 // Terminal reports whether no further transitions follow.

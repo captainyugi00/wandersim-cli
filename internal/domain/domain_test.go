@@ -5,6 +5,8 @@ import (
 	"errors"
 	"testing"
 	"time"
+
+	"github.com/captainyugi00/wandersim-cli/internal/enum"
 )
 
 func TestEnumRoundTrip(t *testing.T) {
@@ -18,7 +20,7 @@ func TestEnumRoundTrip(t *testing.T) {
 			t.Fatalf("%s: got %v %v", b, got, err)
 		}
 	}
-	if _, err := ParseEffort("ultra"); !errors.Is(err, ErrUnknownEnum) {
+	if _, err := ParseEffort("ultra"); !errors.Is(err, enum.ErrUnknown) {
 		t.Fatalf("err = %v", err)
 	}
 	if Effort(99).Valid() || Effort(99).String() != "effort(99)" {
