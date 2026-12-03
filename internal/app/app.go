@@ -9,8 +9,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 
 	"github.com/captainyugi00/wandersim-cli/internal/buildinfo"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
 )
 
 // ExitCode is the process exit status returned by [Run].
@@ -55,6 +58,27 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 		_, _ = fmt.Fprintln(stdio.Err, err)
 		return ExitError
 	}
-	_, _ = fmt.Fprintf(stdio.Out, "%s %s\n", Name, buildinfo.Get().Version)
+	if err := start(ctx, stdio); err != nil {
+		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
+		return ExitError
+	}
 	return ExitOK
+}
+
+// settingsFile is the user's settings, inside the state directory.
+const settingsFile = "config.json"
+
+// start loads the configuration (defaults, the settings file, then the
+// environment) and runs the shell.
+func start(ctx context.Context, stdio IO) error {
+	home, err := os.UserHomeDir()
+	if err != nil {
+		return err
+	}
+	stateDir := config.Defaults().State.ResolveDir(home)
+	cfg, err := config.Load(config.File{Path: filepath.Join(stateDir, settingsFile)}, config.Env{})
+	if err != nil {
+		return err
+	}
+	return runShell(ctx, cfg, cfg.State.ResolveDir(home), stdio)
 }

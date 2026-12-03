@@ -1,0 +1,96 @@
+package app
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path/filepath"
+	"slices"
+
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
+)
+
+// sessionsDir is where transcripts live under the state directory.
+const sessionsDir = "sessions"
+
+// ErrUnknownModel is returned when the configured model is not in the
+// catalogue.
+var ErrUnknownModel = errors.New("app: unknown model")
+
+// stack is the middleware stack every agent runs on: one provider,
+// store, bus, meter and governor shared by all sessions.
+type stack struct {
+	cfg      config.Config
+	models   []domain.Model
+	provider ports.Provider
+	store    *diskstore.Store
+	events   *bus.Bus[domain.Event]
+	meter    *meter.Meter
+	gov      *governor.Governor
+	clock    ports.Clock
+	ids      ports.IDSource
+}
+
+// newStack wires the stack for cfg, keeping state under stateDir. The
+// provider is the mock until the wandersim API lands; swapping it is a
+// change to this function only.
+func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, error) {
+	models, scenes, err := mock.Load(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	clock, ids := ports.SystemClock{}, ports.RandomIDs{}
+	inner, err := mock.New(mock.Options{Models: models, Scenes: scenes, TokenDelay: cfg.Mock.TokenDelay.Std(), IDs: ids})
+	if err != nil {
+		return nil, err
+	}
+	store, err := diskstore.Open(diskstore.Options{
+		Dir: filepath.Join(stateDir, sessionsDir), Clock: clock, PreviewLength: cfg.State.PreviewLength,
+	})
+	if err != nil {
+		return nil, err
+	}
+	return &stack{
+		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
+		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
+		events:   bus.New[domain.Event](),
+		meter:    meter.New(),
+		gov:      governor.New(ctx, cfg.Runtime, nil),
+	}, nil
+}
+
+// close releases everything, waiting for workers to stop.
+func (r *stack) close() {
+	r.gov.Close()
+	r.events.Close()
+	_ = r.store.Close()
+}
+
+// model returns the catalogue entry for id, or the first model when id
+// is empty.
+func (r *stack) model(id domain.ModelID) (domain.Model, error) {
+	if id == "" && len(r.models) > 0 {
+		return r.models[0], nil
+	}
+	i := slices.IndexFunc(r.models, func(m domain.Model) bool { return m.ID == id })
+	if i < 0 {
+		return domain.Model{}, fmt.Errorf("%w: %q", ErrUnknownModel, id)
+	}
+	return r.models[i], nil
+}
+
+// startSession opens a new session on model.
+func (r *stack) startSession(ctx context.Context, model domain.ModelID) (*session.Session, error) {
+	deps := session.Deps{Store: r.store, Meter: r.meter, Events: r.events, Clock: r.clock, IDs: r.ids}
+	return session.Start(ctx, r.cfg, deps, model)
+}

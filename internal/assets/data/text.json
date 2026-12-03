@@ -9,5 +9,11 @@
   "status_context": "ctx %d%%",
   "scroll_more": "%d more below · end to follow",
   "thinking": "thinking",
-  "welcome": "// ready. type a prompt, or / for commands."
+  "welcome": "// ready. type a prompt, or / for commands.",
+  "thinking_folded": "thinking · %d words · click or ctrl+t",
+  "working": "working",
+  "reconnecting": "reconnecting… attempt %d of %d",
+  "failed": "%s · %s to retry",
+  "interrupted": "interrupted",
+  "tool_running": "running"
 }

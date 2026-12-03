@@ -18,6 +18,11 @@ type ToolCallChunk struct{ Call ToolCall }
 // UsageChunk reports token usage, possibly incrementally.
 type UsageChunk struct{ Usage Usage }
 
+// ToolResultChunk reports a tool call's outcome inside an agent's
+// stream, so views can settle the call's card. The Accumulator ignores
+// it: results are transcript messages of their own.
+type ToolResultChunk struct{ Result ToolResult }
+
 // DoneChunk ends the stream.
 type DoneChunk struct{ Reason StopReason }
 
@@ -38,10 +43,11 @@ type Resumed struct {
 	Overlap int
 }
 
-func (TextDelta) isChunk()     {}
-func (ThinkingDelta) isChunk() {}
-func (ToolCallChunk) isChunk() {}
-func (UsageChunk) isChunk()    {}
-func (DoneChunk) isChunk()     {}
-func (Reconnecting) isChunk()  {}
-func (Resumed) isChunk()       {}
+func (TextDelta) isChunk()       {}
+func (ThinkingDelta) isChunk()   {}
+func (ToolCallChunk) isChunk()   {}
+func (UsageChunk) isChunk()      {}
+func (DoneChunk) isChunk()       {}
+func (Reconnecting) isChunk()    {}
+func (ToolResultChunk) isChunk() {}
+func (Resumed) isChunk()         {}

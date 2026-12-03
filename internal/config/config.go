@@ -7,6 +7,8 @@ import (
 	_ "embed"
 	"path/filepath"
 	"strings"
+
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
 //go:embed defaults.json
@@ -25,6 +27,15 @@ type Config struct {
 	Swarm     Swarm     `json:"swarm"`
 	Mock      Mock      `json:"mock"`
 	Retry     Retry     `json:"retry"`
+	Model     Model     `json:"model"`
+}
+
+// Model configures which model answers and how hard it thinks.
+type Model struct {
+	// Default is the model a new session uses; empty picks the first in
+	// the catalogue.
+	Default domain.ModelID `json:"default"`
+	Effort  domain.Effort  `json:"effort"`
 }
 
 // UI configures rendering and motion.
@@ -117,6 +128,9 @@ type Swarm struct {
 	// MaxAgents caps agents per swarm; 0 means unlimited.
 	MaxAgents   int `json:"max_agents"`
 	RetryBudget int `json:"retry_budget"`
+	// MaxSteps caps model calls in one agent turn (each tool round trip
+	// is a step), so a looping model cannot run forever.
+	MaxSteps int `json:"max_steps"`
 }
 
 // Mock configures the scripted provider that drives the UI until the
