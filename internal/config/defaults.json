@@ -10,7 +10,14 @@
   },
   "runtime": {
     "workers": 32,
-    "slots": { "cpu": 8, "fs": 16, "net": 64, "model": 64 },
+    "queue": 4096,
+    "worker_idle": "5s",
+    "slots": {
+      "cpu": 8,
+      "fs": 16,
+      "net": 64,
+      "model": 64
+    },
     "memory_budget": "256MiB"
   },
   "files": {

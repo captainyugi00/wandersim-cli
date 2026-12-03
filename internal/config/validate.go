@@ -32,6 +32,8 @@ func (c Config) Validate() error {
 	v.positiveDur("ui.splash_duration", c.UI.SplashDuration)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
+	v.positive("runtime.queue", c.Runtime.Queue)
+	v.positiveDur("runtime.worker_idle", c.Runtime.WorkerIdle)
 	v.positive("runtime.slots.cpu", c.Runtime.Slots.CPU)
 	v.positive("runtime.slots.fs", c.Runtime.Slots.FS)
 	v.positive("runtime.slots.net", c.Runtime.Slots.Net)
