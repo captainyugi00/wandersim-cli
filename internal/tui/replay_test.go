@@ -20,6 +20,7 @@ func TestReplay(t *testing.T) {
 		{Role: domain.RoleAssistant, Text: "Fixed the retry."},
 		{Role: domain.RoleSystem, Mark: domain.MarkCompact, Text: "summary"},
 		{Role: domain.RoleUser, Text: "now the docs"},
+		{Role: domain.RoleSystem, Mark: domain.MarkRewind, Target: "x"},
 		{Role: domain.RoleAssistant, Text: "Docs updated."},
 	}})
 	s := screen(m)

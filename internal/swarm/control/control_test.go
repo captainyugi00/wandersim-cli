@@ -6,6 +6,7 @@ import (
 	"errors"
 	"iter"
 	"testing"
+	"time"
 
 	"go.uber.org/goleak"
 
@@ -43,6 +44,15 @@ type echo struct {
 	summary string
 	// input is what each turn reports as its input tokens.
 	input int64
+	// history is the stored transcript; rewinds are appended to it.
+	history []domain.Message
+}
+
+func (e *echo) Transcript(context.Context) ([]domain.Message, error) { return e.history, nil }
+
+func (e *echo) Rewind(_ context.Context, _ chat.Settings, to domain.MessageID) error {
+	e.history = append(e.history, domain.Message{Role: domain.RoleSystem, Mark: domain.MarkRewind, Target: to})
+	return nil
 }
 
 func (e *echo) Footprint(context.Context, chat.Settings) (domain.Footprint, error) {
@@ -289,5 +299,47 @@ func TestGoal(t *testing.T) {
 	}
 	if c.Goal() != "ship it" || c.Settings().Goal != "ship it" || *st.patches[0].Goal != "ship it" {
 		t.Fatalf("goal %q patches %+v", c.Goal(), st.patches)
+	}
+}
+
+func TestRewind(t *testing.T) {
+	at := func(sec int64) time.Time { return time.Unix(sec, 0) }
+	conv := &echo{history: []domain.Message{
+		{ID: "u1", Role: domain.RoleUser, Text: "first", At: at(10)},
+		{ID: "a1", Role: domain.RoleAssistant, Text: "done", At: at(11)},
+		{ID: "u2", Role: domain.RoleUser, Text: "second", At: at(20)},
+		{ID: "a2", Role: domain.RoleAssistant, Text: "done too", At: at(21)},
+	}}
+	var since []time.Time
+	restore := func(_ context.Context, t time.Time) ([]string, error) {
+		since = append(since, t)
+		return []string{"main.go"}, nil
+	}
+	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{Restore: restore})
+	turns, err := c.Turns(context.Background())
+	if err != nil || len(turns) != 2 || turns[1].ID != "u2" {
+		t.Fatalf("prompts are the rewind points: %+v %v", turns, err)
+	}
+	ctxNow, files, err := c.Rewind(context.Background(), "u2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(since) != 1 || !since[0].Equal(at(20)) || len(files) != 1 {
+		t.Fatalf("files changed since the prompt are restored: %v %v", since, files)
+	}
+	if len(ctxNow) != 2 || ctxNow[1].ID != "a1" {
+		t.Fatalf("the context ends before the prompt: %+v", ctxNow)
+	}
+	if _, _, err := c.Rewind(context.Background(), "u2"); !errors.Is(err, ErrNoTurn) {
+		t.Fatalf("a prompt already rewound past is gone: %v", err)
+	}
+}
+
+func TestRewindKeepsConversationWhenRestoreFails(t *testing.T) {
+	conv := &echo{history: []domain.Message{{ID: "u1", Role: domain.RoleUser, Text: "first"}}}
+	restore := func(context.Context, time.Time) ([]string, error) { return nil, errors.New("disk full") }
+	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{Restore: restore})
+	if _, _, err := c.Rewind(context.Background(), "u1"); err == nil || len(conv.history) != 1 {
+		t.Fatalf("no boundary without the files: %v %d", err, len(conv.history))
 	}
 }

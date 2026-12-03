@@ -46,6 +46,7 @@ type Text struct {
 	// Replayed history.
 	HistoryCleared   string `json:"history_cleared"`
 	HistoryCompacted string `json:"history_compacted"`
+	HistoryRewound   string `json:"history_rewound"`
 	// Permission cards.
 	PermissionQuestion string `json:"permission_question"`
 	PermissionHint     string `json:"permission_hint"`

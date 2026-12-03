@@ -42,6 +42,7 @@ app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports �
 |---|---|
 | governor | bounded workers, weighted semaphores per resource class, memory budget, backpressure |
 | fsbroker | jailed, atomic file I/O; deduplicated reads; per-path write ordering; checkpoints for `/rewind` |
+| checkpoint | per-session logs of files' previous content, read by `/rewind` |
 | bus | non-blocking fan-out of typed events; slow subscribers drop, publishers never block |
 | meter | goroutines, heap, process memory, tokens; read by `/usage` |
 | session | stateless sessions: immutable config + append-only transcript on disk |

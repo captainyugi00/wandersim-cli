@@ -24,6 +24,7 @@
   "loop_finished": "loop finished: %d runs",
   "loop_halted": "loop stopped after run %d failed or was interrupted",
   "loop_none": "no loop is running",
+  "history_rewound": "rewound here; the model no longer sees the turns since the prompt it returned to",
   "history_cleared": "context cleared here",
   "history_compacted": "context compacted here; the summary stands in for what came before",
   "compacted": "context compacted · %s → %s tokens",

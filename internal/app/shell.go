@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"path/filepath"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -12,6 +13,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/checkpoint"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
@@ -96,11 +98,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	// Every tool call passes the session's permission gate, which asks
 	// through the shell. The coding tools plug in here as Tools.
 	prompts := tui.NewPrompts()
-	toolset, closeTools, err := newTools(cfg, rt, d.Workspace)
+	cps := checkpoint.New(filepath.Join(d.State, checkpointDir), rt.clock)
+	toolset, broker, err := newTools(cfg, rt, d.Workspace, cps)
 	if err != nil {
 		return nil, err
 	}
-	cleanup = append(cleanup, closeTools)
+	cleanup = append(cleanup, func() { _ = broker.Close() })
+	rew := &rewinder{cps: cps, broker: broker, clock: rt.clock}
 	builtin, err := chat.LoadPrompts(assets.FS())
 	if err != nil {
 		return nil, err
@@ -110,6 +114,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	bind := func(sess *session.Session) control.Binding {
 		gate := permission.NewGate(rules, prompts, rt.events, rt.clock, sess.ID())
 		perms.bind(gate)
+		cps.Bind(sess.ID())
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
 			Prompts: builtin, Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
@@ -131,6 +136,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
 		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
+		Restore: rew.restore,
 	})
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
@@ -140,7 +146,8 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 			Context: ctl.ContextUsed(),
 		}
 	}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms)
+	rew.ctl = ctl
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew)
 	if err != nil {
 		return nil, err
 	}
@@ -148,11 +155,12 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	return &shell{model: m, rt: rt, close: closeAll}, nil
 }
 
-// newTools builds the coding toolset over a broker rooted at workspace.
-func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(), error) {
+// newTools builds the coding toolset over a broker rooted at workspace
+// that checkpoints every change into cps.
+func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.Store) (*tools.Set, *fsbroker.Broker, error) {
 	br, err := fsbroker.Open(fsbroker.Options{
 		Root: workspace, MaxReadSize: int64(cfg.Files.MaxReadSize), LockStripes: cfg.Files.WriteLockStripes,
-		Rationer: rt.gov, Events: rt.events, Clock: rt.clock,
+		Rationer: rt.gov, Events: rt.events, Clock: rt.clock, Checkpoint: cps,
 	})
 	if err != nil {
 		return nil, nil, err
@@ -167,12 +175,12 @@ func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(
 		_ = br.Close()
 		return nil, nil, err
 	}
-	return set, func() { _ = br.Close() }, nil
+	return set, br, nil
 }
 
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
-func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions) (*commands.Set, error) {
+func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -194,6 +202,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Btw(ctl),
 		commands.Goal(ctl),
 		commands.Permissions(perms),
+		commands.Rewind(rew, cfg.UI.PickerRows),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),

@@ -34,6 +34,9 @@ func (m *Model) replay(msgs []domain.Message) {
 		case msg.Mark == domain.MarkCompact:
 			end()
 			m.transcript.Append(&NoticeEntry{Text: m.opts.Text.HistoryCompacted, Tone: kit.ToneMuted})
+		case msg.Mark == domain.MarkRewind:
+			end()
+			m.transcript.Append(&NoticeEntry{Text: m.opts.Text.HistoryRewound, Tone: kit.ToneMuted})
 		case msg.Role == domain.RoleUser:
 			end()
 			m.transcript.Append(&UserEntry{Text: msg.Text})

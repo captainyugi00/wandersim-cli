@@ -72,6 +72,20 @@ func (c *Conversation) request(s Settings, msgs []domain.Message) domain.Request
 	return req
 }
 
+// Transcript returns the session's whole transcript.
+func (c *Conversation) Transcript(ctx context.Context) ([]domain.Message, error) {
+	_, msgs, err := c.Session.Transcript(ctx)
+	return msgs, err
+}
+
+// Rewind appends a boundary that returns the context to just before the
+// message to.
+func (c *Conversation) Rewind(ctx context.Context, s Settings, to domain.MessageID) error {
+	m := c.message(domain.RoleSystem)
+	m.Mark, m.Target = domain.MarkRewind, to
+	return c.Session.Append(ctx, c.Agent, s.Model, m)
+}
+
 // Footprint estimates the context the next turn would start with.
 func (c *Conversation) Footprint(ctx context.Context, s Settings) (domain.Footprint, error) {
 	_, history, err := c.Session.Transcript(ctx)
