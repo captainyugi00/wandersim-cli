@@ -4,8 +4,7 @@
 
 ## Budgets
 
-Targets the middleware must hold. CI benchmarks publish numbers to every
-run's summary; this table gets real numbers as each issue lands (#17).
+Targets the middleware must hold. Measured results are below.
 
 | scenario | target |
 |---|---|
@@ -18,9 +17,36 @@ run's summary; this table gets real numbers as each issue lands (#17).
 
 ## Measured
 
+Numbers from `make bench` and the stress test on a 16-thread Windows 11
+laptop (Go 1.27). CI reruns everything on every push and publishes the
+results in the run summary.
+
+### 1 000 agents (`internal/app`, `TestThousandAgentsStayInBudget`)
+
+1 000 agents each take a model slot, stream a full answer from the mock
+provider through `mw/resilience`, and append to one disk-backed session.
+The governor queues them, so concurrency stays at the configured caps.
+
+| measure | result | budget |
+|---|---|---|
+| peak goroutines | 57–58: the 32-worker cap plus a constant base | workers + base + 16 |
+| peak live heap | 2.8–3.0 MiB | 64 MiB |
+| wall time (8 model slots, 200 µs/token) | 4.8 s | n/a |
+| leaks after shutdown | none (goleak) | none |
+
+The CI job fails if either ceiling is crossed, and every package with
+tests runs `goleak.VerifyTestMain`. `internal/archtest` enforces that.
+
+### Benchmarks
+
 | benchmark | result | issue |
 |---|---|---|
-| `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.0 µs, 70 allocs | #16 |
-| `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70 ns, 0 allocs (amortized) | #82 |
-| `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104 ns, 2 allocs | #82 |
-| _rest pending_ | | #17 |
+| `bus.BenchmarkPublish`: publish to 4 subscribers and receive | 206 ns, 0 allocs | #13 |
+| `governor.BenchmarkAcquireRelease`: take and return a slot | 93 ns, 2 allocs | #11 |
+| `governor.BenchmarkPoolSubmit`: queue a task on the pool | 309 ns, 1 alloc | #11 |
+| `fsbroker.BenchmarkRead`: rationed, jailed 4 KiB read | 79 µs, 20 allocs | #12 |
+| `meter.BenchmarkSnapshot`: read goroutines, heap, usage | 478 ns, 1 alloc | #14 |
+| `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.1 µs, 70 allocs | #16 |
+| `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70–77 ns, 0 allocs (amortized) | #82 |
+| `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104–108 ns, 2 allocs | #82 |
+| `wordmark.BenchmarkFrame`: render one splash frame | 0.27 ms | #9 |
