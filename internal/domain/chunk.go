@@ -61,3 +61,12 @@ func (DoneChunk) isChunk()       {}
 func (Reconnecting) isChunk()    {}
 func (ToolResultChunk) isChunk() {}
 func (Resumed) isChunk()         {}
+
+// SwarmProgress is a running swarm's state, for display: every layer of
+// its plan and every step's agent. Each one replaces the last; the
+// Accumulator ignores it.
+type SwarmProgress struct {
+	Layers []LayerProgress
+}
+
+func (SwarmProgress) isChunk() {}

@@ -86,9 +86,18 @@ func TestShellRunsTools(t *testing.T) {
 	for _, r := range "refactor the session" {
 		m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
 	}
-	teaexec.New(t, m, nil).Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
+	// The prompt is agentic: the consent card comes up, and esc keeps
+	// the single agent.
+	run := teaexec.New(t, m, nil)
+	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), func() bool {
+		return strings.Contains(ansi.Strip(m.View().Content), "Run it as a swarm?")
+	})
+	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}), nil)
 
 	screen := ansi.Strip(m.View().Content)
+	if !strings.Contains(screen, "running as a single agent") {
+		t.Fatalf("declined consent not shown:\n%s", screen)
+	}
 	if !strings.Contains(screen, "✓ read_file README.md") || !strings.Contains(screen, "Here is the plan") {
 		t.Fatalf("tool round trip not shown:\n%s", screen)
 	}

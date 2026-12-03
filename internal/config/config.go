@@ -242,6 +242,8 @@ type UI struct {
 	DiffRows int `json:"diff_rows"`
 	// TabWidth is how many columns a tab expands to in the diff viewer.
 	TabWidth int `json:"tab_width"`
+	// SwarmRows caps how many steps of one layer a swarm turn lists.
+	SwarmRows int `json:"swarm_rows"`
 	// Page is the live page view beside the transcript.
 	Page PageView `json:"page"`
 }

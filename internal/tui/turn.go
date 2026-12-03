@@ -74,6 +74,7 @@ func (m *Model) stream(src source) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.opts.context())
 	m.turnSeq++
 	entry := newLiveEntry(&m.opts.Text, &m.showThinking)
+	entry.swarmRows = m.opts.UI.SwarmRows
 	next, stop := iter.Pull2(src(ctx))
 	m.turn = &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel}
 	m.transcript.Append(entry)

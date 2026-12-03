@@ -20,6 +20,7 @@
     "history_size": 200,
     "diff_rows": 18,
     "tab_width": 4,
+    "swarm_rows": 6,
     "page": {
       "ratio": 0.45,
       "min_width": 100,

@@ -151,6 +151,28 @@ func TestHoldPausesTheClock(t *testing.T) {
 	none(t, ev)
 }
 
+// TestHoldFromContext: code running under the agent's context holds its
+// lease without being handed it; elsewhere Hold does nothing.
+func TestHoldFromContext(t *testing.T) {
+	tr, _, _ := newTracker(t)
+	ctx, lease, err := tr.Register(context.Background(), session, agent)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lease.Done()
+	inner, cancel := context.WithCancel(ctx)
+	defer cancel()
+	release := Hold(inner)
+	if got := tr.Agents(); len(got) != 1 || !got[0].Held {
+		t.Fatalf("agents = %+v", got)
+	}
+	release()
+	if got := tr.Agents(); got[0].Held {
+		t.Fatalf("released: %+v", got)
+	}
+	Hold(context.Background())()
+}
+
 func TestObserveTreatsEventsAsHeartbeats(t *testing.T) {
 	tr, clk, ev := newTracker(t)
 	ctx, lease, err := tr.Register(context.Background(), session, agent)

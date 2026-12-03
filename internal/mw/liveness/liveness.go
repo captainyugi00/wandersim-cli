@@ -103,6 +103,7 @@ func (t *Tracker) Register(ctx context.Context, session domain.SessionID, agent 
 	}
 	actx, cancel := context.WithCancelCause(ctx)
 	l := &Lease{t: t, key: key, cancel: cancel}
+	actx = context.WithValue(actx, leaseKey{}, l)
 	l.last.Store(t.now())
 	t.leases[key] = l
 	if !t.sweeping {
@@ -286,6 +287,21 @@ func (l *Lease) Beat() {
 	if l.state.Load() == uint32(domain.Stale) && l.state.CompareAndSwap(uint32(domain.Stale), uint32(domain.Live)) {
 		l.publish(domain.Live, now, time.Duration(now-prev))
 	}
+}
+
+// leaseKey finds the lease in the context Register returns.
+type leaseKey struct{}
+
+// Hold holds the lease of the agent running under ctx (one Register
+// returned, or one derived from it) and returns its release. Code deep
+// in an agent's turn, such as a permission prompt, uses it to wait on
+// purpose without the agent being reaped. Without a lease it does
+// nothing.
+func Hold(ctx context.Context) (release func()) {
+	if l, ok := ctx.Value(leaseKey{}).(*Lease); ok {
+		return l.Hold()
+	}
+	return func() {}
 }
 
 // Hold pauses the clock while the agent waits on purpose, for example

@@ -98,7 +98,7 @@ func TestSwarmRunsAPlan(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sub.Close()
-	res, err := r.sw.executor("main-session").Run(context.Background(), r.plan(t, "fix the parser", 8))
+	res, err := r.sw.executor("main-session", nil).Run(context.Background(), r.plan(t, "fix the parser", 8))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,7 +161,7 @@ func TestThousandAgentSwarmStaysInBudget(t *testing.T) {
 	baseline := r.rt.meter.Snapshot().Goroutines
 	peaks := samplePeaks(r.rt.meter)
 	start := time.Now()
-	res, err := r.sw.executor("main-session").Run(context.Background(), p)
+	res, err := r.sw.executor("main-session", nil).Run(context.Background(), p)
 	elapsed := time.Since(start)
 	peaks.finish()
 	if err != nil {

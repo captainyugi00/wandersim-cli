@@ -1,0 +1,31 @@
+{
+  "words": {
+    "refactor": 0.7,
+    "implement": 0.7,
+    "migrate": 0.7,
+    "rewrite": 0.7,
+    "scaffold": 0.7,
+    "fix": 0.5,
+    "build": 0.5,
+    "rename": 0.5,
+    "debug": 0.5,
+    "optimize": 0.5,
+    "optimise": 0.5,
+    "integrate": 0.5,
+    "port": 0.4,
+    "add": 0.3,
+    "write": 0.3,
+    "test": 0.3,
+    "tests": 0.3,
+    "bug": 0.3,
+    "update": 0.3,
+    "create": 0.3,
+    "feature": 0.3,
+    "code": 0.3,
+    "function": 0.3,
+    "package": 0.3,
+    "module": 0.3,
+    "file": 0.2,
+    "files": 0.2
+  }
+}

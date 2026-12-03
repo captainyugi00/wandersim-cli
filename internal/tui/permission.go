@@ -9,6 +9,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 )
 
@@ -20,9 +21,23 @@ type Prompts struct{ asks chan *ask }
 // NewPrompts returns an empty bridge.
 func NewPrompts() *Prompts { return &Prompts{asks: make(chan *ask)} }
 
+// ask is one question from a turn: a tool permission, or, when
+// question is set, whether to run the prompt as a swarm.
 type ask struct {
 	req   permission.Request
 	reply chan domain.Decision
+
+	question *intent.Question
+	agreed   chan intent.Answer
+}
+
+// decline answers a question nobody will see: deny, or single agent.
+func (a *ask) decline() {
+	if a.question != nil {
+		a.agreed <- intent.Answer{}
+		return
+	}
+	a.reply <- domain.Deny
 }
 
 // Ask implements permission.Asker.
@@ -81,7 +96,11 @@ func (c *askCard) open() bool { return c.answer == nil && !c.unanswered }
 func (m *Model) onAsk(msg askMsg) {
 	t := m.turn
 	if t == nil || msg.id != t.id {
-		msg.ask.reply <- domain.Deny
+		msg.ask.decline()
+		return
+	}
+	if msg.ask.question != nil {
+		m.onConsent(msg.ask)
 		return
 	}
 	card := &askCard{req: msg.ask.req}
@@ -91,9 +110,12 @@ func (m *Model) onAsk(msg askMsg) {
 	m.transcript.Bottom()
 }
 
+// pendingAsk is the open question: card for a permission, consent for
+// the swarm question.
 type pendingAsk struct {
-	ask  *ask
-	card *askCard
+	ask     *ask
+	card    *askCard
+	consent *consentCard
 }
 
 // answer resolves the open question and listens for the next one.
@@ -110,6 +132,9 @@ func (m *Model) answer(d domain.Decision) tea.Cmd {
 // askKey handles a key while a question is open. It reports whether the
 // key belonged to the question.
 func (m *Model) askKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, bool) {
+	if m.turn.asking.consent != nil {
+		return m.consentKey(msg, act, bound)
+	}
 	card := m.turn.asking.card
 	options := card.req.Choices()
 	if n, err := strconv.Atoi(msg.Text); err == nil && n >= 1 && n <= len(options) {
@@ -139,6 +164,9 @@ func (m *Model) clickAsk(e Entry, line int) (tea.Cmd, bool) {
 	t := m.turn
 	if t == nil || t.asking == nil || e != t.entry {
 		return nil, false
+	}
+	if t.asking.consent != nil {
+		return m.clickConsent(t.asking.consent, line)
 	}
 	i := line - t.asking.card.first
 	if options := t.asking.card.req.Choices(); i >= 0 && i < len(options) {

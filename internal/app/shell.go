@@ -168,7 +168,28 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	ctl.SetSystem(guide)
-	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: ctl, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages})
+	// Agentic prompts go to the swarm. Step agents share one permission
+	// gate, so "always" covers the whole swarm, and their own manual.
+	swarmGate := permission.NewGate(rules, heldAsker{prompts}, rt.events, rt.clock, ctl.ID())
+	sw, err := newSwarm(rt, d.State, d.Workspace, broker, stepAgents{
+		tools: func(s domain.SessionID, id domain.AgentID) chat.Tools {
+			return permission.Guard(toolset.In(s, id), swarmGate, id)
+		},
+		manual: func(id domain.AgentID) (string, error) {
+			return runtimeManual(cfg, id, toolset.For(id).Specs(), cmds.Specs())
+		},
+		settings: func() chat.Settings { return swarmSettings(ctl.Settings(), cfg.Swarm) },
+		prompts:  builtin,
+	})
+	if err != nil {
+		return nil, err
+	}
+	cleanup = append(cleanup, sw.close)
+	route, err := newRouter(cfg.Swarm, sw, ctl.ID, ctl, prompts)
+	if err != nil {
+		return nil, err
+	}
+	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages})
 	return &shell{model: m, rt: rt, trees: trees, close: closeAll}, nil
 }
 

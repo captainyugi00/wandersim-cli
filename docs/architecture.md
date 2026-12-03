@@ -62,6 +62,7 @@ defer lease.Done()                 // normal end: ctx cancelled with ErrDone
 lease.OnRelease(func(cause error) { /* free mailbox, handle worktree */ })
 lease.Beat()                       // explicit heartbeat (one atomic store)
 release := lease.Hold()            // waiting on purpose (a permission card)
+                                   // or liveness.Hold(ctx) from code under ctx
 defer release()
 ```
 
@@ -467,6 +468,39 @@ chunks (thinking, text, tool calls and results), plus `ToolStarted` and
 `ToolFinished` around every tool call (any conversation does), under the same agent
 ID, and the file broker's `FileWritten` events carry it too; the
 executor reads those to give `diff-scope` the paths the agent changed.
+
+Step agents write to the shared workspace for now. Per-agent worktrees
+(`mw/worktree`) are not wired into the executor yet.
+
+### Intent and consent (`swarm/intent`, `swarm/router`)
+
+The shell's runner is a `router.Router`. Every prompt is scored by the
+intent detector: `intent.Lexicon` weighs the prompt's distinct words
+(weights in `assets/data/intent.json`) and combines them as a noisy-or,
+so each agentic word raises the score toward 1. Below
+`swarm.intent_threshold` the prompt goes to the single agent unchanged.
+
+At or above it, the planner proposes a plan. With `swarm.ask_first`
+the turn shows a consent card (`intent.Asker`, served by the shell's
+prompt bridge): swarm or single agent, and how many agents, starting
+at the planner's proposal. Up and down pick, left and right or typed
+digits set the count (any positive number), enter answers, and esc
+keeps the single agent. Declining sends the prompt to the single agent
+as if nothing had happened. Accepting re-plans at the chosen size,
+validates the plan against the verifier suite and runs it. Without
+`ask_first` agentic prompts run as a swarm at the proposed size.
+
+While the swarm runs, the turn streams `SwarmProgress` chunks: every
+layer and step with its status and latest note, built from the
+executor's events and coalesced to one per redraw. The shell draws them
+as a tree, at most `ui.swarm_rows` steps per layer. The turn ends with
+a one-line summary (`assets/data/router.json`). Stopping the turn
+cancels the swarm, and nothing of it outlives the turn.
+
+Step agents share one permission gate, so an "always" answer covers
+the whole swarm. While a step agent waits on a permission card its
+liveness lease is held (`liveness.Hold(ctx)`), so it is never reaped
+for waiting on the user.
 
 ## Updates (`internal/update`)
 
