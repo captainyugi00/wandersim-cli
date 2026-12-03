@@ -22,6 +22,7 @@
     "chart_3": "#9a9a9a",
     "chart_4": "#6f6f6f",
     "chart_5": "#4a4a4a",
-    "success": "@foreground"
+    "success": "@foreground",
+    "faint": "#555555"
   }
 }

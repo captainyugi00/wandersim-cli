@@ -16,6 +16,7 @@
     "destructive": "#ff6369",
     "stream": "#ff8a3d",
     "stream_packet": "#3ecf8e",
-    "success": "@stream_packet"
+    "success": "@stream_packet",
+    "faint": "#8e8e9580"
   }
 }

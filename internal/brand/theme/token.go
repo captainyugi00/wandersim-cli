@@ -11,6 +11,7 @@ const (
 	Card                Token = "card"
 	Muted               Token = "muted"
 	MutedForeground     Token = "muted_foreground"
+	Faint               Token = "faint"
 	Accent              Token = "accent"
 	Primary             Token = "primary"
 	PrimaryForeground   Token = "primary_foreground"
@@ -35,7 +36,7 @@ const (
 // Required lists every token a resolved theme must have.
 func Required() []Token {
 	return []Token{
-		Background, Foreground, Card, Muted, MutedForeground, Accent,
+		Background, Foreground, Card, Muted, MutedForeground, Faint, Accent,
 		Primary, PrimaryForeground, Border, Input, Destructive,
 		Stream, StreamWord, StreamPacket,
 		Chart1, Chart2, Chart3, Chart4, Chart5,
