@@ -38,6 +38,8 @@ type Settings struct {
 	Effort   domain.Effort
 	System   string
 	MaxSteps int
+	// Goal is the session's goal, kept in the system prompt.
+	Goal string
 }
 
 // Conversation is one agent talking to one model inside a session.
@@ -49,6 +51,8 @@ type Conversation struct {
 	Events   Publisher
 	Clock    ports.Clock
 	IDs      ports.IDSource
+	// Prompts frame what the CLI adds to requests, such as the goal.
+	Prompts Prompts
 }
 
 // Mark appends a context boundary. A compact mark carries the summary
@@ -61,7 +65,7 @@ func (c *Conversation) Mark(ctx context.Context, s Settings, mark domain.Mark, s
 
 // request builds a model call for msgs under settings s.
 func (c *Conversation) request(s Settings, msgs []domain.Message) domain.Request {
-	req := domain.Request{Model: s.Model.ID, System: s.System, Messages: msgs, Effort: s.Effort}
+	req := domain.Request{Model: s.Model.ID, System: c.system(s), Messages: msgs, Effort: s.Effort}
 	if c.Tools != nil {
 		req.Tools = c.Tools.Specs()
 	}
@@ -90,7 +94,7 @@ func (c *Conversation) Aside(ctx context.Context, s Settings, instruction string
 		ask := c.message(domain.RoleUser)
 		ask.Text = instruction
 		req := domain.Request{
-			Model: s.Model.ID, System: s.System, Effort: s.Effort,
+			Model: s.Model.ID, System: c.system(s), Effort: s.Effort,
 			Messages: append(slices.Clip(domain.Context(history)), ask),
 		}
 		for chunk, err := range c.Provider.Stream(ctx, req) {

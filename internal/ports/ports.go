@@ -59,6 +59,8 @@ type SessionMeta struct {
 	Updated  time.Time      `json:"updated"`
 	Messages int            `json:"messages"`
 	Preview  string         `json:"preview"`
+	// Goal is what the user set with /goal; empty means none.
+	Goal string `json:"goal,omitempty"`
 }
 
 // SessionStore persists transcripts. Sessions are append-only logs; the
@@ -76,6 +78,7 @@ type MetaPatch struct {
 	Name   *string
 	Model  *domain.ModelID
 	Effort *domain.Effort
+	Goal   *string
 }
 
 // Apply returns meta with the patch applied.
@@ -89,6 +92,9 @@ func (p MetaPatch) Apply(meta SessionMeta) SessionMeta {
 	if p.Effort != nil {
 		e := *p.Effort
 		meta.Effort = &e
+	}
+	if p.Goal != nil {
+		meta.Goal = *p.Goal
 	}
 	return meta
 }

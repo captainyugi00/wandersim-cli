@@ -18,6 +18,7 @@ type Text struct {
 	Name          string `json:"name"`
 	Placeholder   string `json:"placeholder"`
 	Untitled      string `json:"untitled"`
+	HeaderGoal    string `json:"header_goal"`
 	NoModel       string `json:"no_model"`
 	StatusEffort  string `json:"status_effort"`
 	StatusTokens  string `json:"status_tokens"`

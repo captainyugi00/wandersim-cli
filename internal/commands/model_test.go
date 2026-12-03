@@ -185,6 +185,7 @@ func TestCatalogueMessages(t *testing.T) {
 		ClearName:   {"done"},
 		ConfigName:  {"title", "hint", "saved", "unknown", "on", "off", "unset"},
 		BtwName:     {"aside"},
+		GoalName:    {"set", "current", "none", "cleared", "clear_word"},
 		LoopName:    {"stop", "too_fast", "empty"},
 		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},
 		UsageName:   {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},

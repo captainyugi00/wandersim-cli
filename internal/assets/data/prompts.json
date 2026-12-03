@@ -1,4 +1,5 @@
 {
   "compact": "Summarize the conversation so far so that it can replace it. Keep the user's goals, decisions made, files and code touched with their paths, commands run and their outcome, open problems and the next steps. Write it as dense notes for yourself, not for the user. Do not call tools.",
-  "btw": "A side question from the user, asked while the work goes on. Answer it briefly, using the conversation so far for context. Neither the question nor your answer will be kept in the conversation. Do not call tools."
+  "btw": "A side question from the user, asked while the work goes on. Answer it briefly, using the conversation so far for context. Neither the question nor your answer will be kept in the conversation. Do not call tools.",
+  "goal": "The user's goal for this session: %s\nKeep it in view. Prefer steps that move toward it, and say so when a request seems to lead away from it."
 }
