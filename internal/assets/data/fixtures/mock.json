@@ -1,0 +1,25 @@
+{
+  "scenes": [
+    {
+      "name": "greeting",
+      "match": ["hello", "hi", "hey", "ciao", "yo"],
+      "thinking": "The user is saying hello. Keep it short, friendly, and point at what I can do in this workspace.",
+      "text": "Hey! I'm running on the **mock provider**, so everything you see is the real UI driven by scripted output.\n\nTry:\n- `/model` to pick a wandersim model\n- `/effort high` to see more thinking\n- ask me to *refactor* or *fix* something to watch the agent swarm"
+    },
+    {
+      "name": "code",
+      "match": ["refactor", "fix", "implement", "build", "write", "add", "rename", "test", "bug"],
+      "thinking": "This is a coding task. First I should look at the project layout, then plan small steps, then verify each one.\n\nLet me read the README to orient myself before touching any files.",
+      "tool_calls": [
+        {"name": "read_file", "args": {"path": "README.md"}}
+      ],
+      "after_tools": "I read the project overview. Here is the plan:\n\n1. **Survey**: map the packages the change touches\n2. **Edit**: one small agent per file, each with a narrow brief\n3. **Verify**: run the tests for every touched package\n\n```go\n// example of the kind of change an agent would make\nfunc (s *Session) Close() {\n\ts.cancel()\n\ts.wg.Wait()\n}\n```\n\nThe mock provider stops here; with a real model the swarm would carry this out."
+    },
+    {
+      "name": "default",
+      "match": [],
+      "thinking": "No specific intent detected. Answer briefly and explain that responses are scripted until the wandersim API is connected.",
+      "text": "This answer comes from the **mock provider**: it streams scripted thinking and text token by token, so the interface behaves exactly as it will with a real model.\n\nOnce the wandersim API is wired in, the same stream carries real output with no UI changes."
+    }
+  ]
+}

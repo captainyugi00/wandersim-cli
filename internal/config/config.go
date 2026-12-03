@@ -23,6 +23,7 @@ type Config struct {
 	Transport Transport `json:"transport"`
 	Context   Context   `json:"context"`
 	Swarm     Swarm     `json:"swarm"`
+	Mock      Mock      `json:"mock"`
 }
 
 // UI configures rendering and motion.
@@ -51,9 +52,11 @@ type Runtime struct {
 
 // Slots is the concurrency allowance per resource class.
 type Slots struct {
-	CPU   int `json:"cpu"`
-	FS    int `json:"fs"`
-	Net   int `json:"net"`
+	CPU int `json:"cpu"`
+	FS  int `json:"fs"`
+	Net int `json:"net"`
+	// Model bounds concurrent model calls. wandersim allows 8 concurrent
+	// requests per account, so more only queues at the gateway.
 	Model int `json:"model"`
 }
 
@@ -104,6 +107,13 @@ type Swarm struct {
 	// MaxAgents caps agents per swarm; 0 means unlimited.
 	MaxAgents   int `json:"max_agents"`
 	RetryBudget int `json:"retry_budget"`
+}
+
+// Mock configures the scripted provider that drives the UI until the
+// wandersim API is wired.
+type Mock struct {
+	// TokenDelay paces streamed tokens like a real model.
+	TokenDelay Duration `json:"token_delay"`
 }
 
 // homePrefix marks a path relative to the user's home directory.

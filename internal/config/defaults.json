@@ -16,7 +16,7 @@
       "cpu": 8,
       "fs": 16,
       "net": 64,
-      "model": 64
+      "model": 8
     },
     "memory_budget": "256MiB"
   },
@@ -49,5 +49,8 @@
     "intent_threshold": 0.6,
     "max_agents": 0,
     "retry_budget": 2
+  },
+  "mock": {
+    "token_delay": "25ms"
   }
 }
