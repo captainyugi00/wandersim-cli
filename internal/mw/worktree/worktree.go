@@ -103,6 +103,10 @@ type Manager struct {
 	// merging serialises merges, which move branches other worktrees
 	// may be created from.
 	merging sync.Mutex
+	// admin serialises commands that change the repository's worktree
+	// list and branches: git does not guard .git/worktrees against
+	// concurrent adds and removes.
+	admin sync.Mutex
 }
 
 // New returns a manager. It runs no git until first used, so a workspace
@@ -192,7 +196,10 @@ func (m *Manager) create(ctx context.Context, owner domain.AgentID, base string,
 		return Worktree{}, fmt.Errorf("worktree: %w", err)
 	}
 	branch := m.branch(m.opts.Session, owner)
-	if _, err := m.git.run(ctx, top, "worktree", "add", "--quiet", "-b", branch, path, sha); err != nil {
+	m.admin.Lock()
+	_, err = m.git.run(ctx, top, "worktree", "add", "--quiet", "-b", branch, path, sha)
+	m.admin.Unlock()
+	if err != nil {
 		return Worktree{}, err
 	}
 	wt := Worktree{
@@ -380,6 +387,8 @@ func (m *Manager) drop(ctx context.Context, wt Worktree, force bool) error {
 	if err != nil {
 		return err
 	}
+	m.admin.Lock()
+	defer m.admin.Unlock()
 	if samePath(wt.Path, top) || !strings.HasPrefix(wt.Branch, m.opts.Config.BranchPrefix+branchSep) {
 		return fmt.Errorf("%w: %s", ErrRefused, wt.Path)
 	}
@@ -415,7 +424,9 @@ func (m *Manager) Orphans(ctx context.Context) ([]Worktree, error) {
 	if err != nil {
 		return nil, err
 	}
+	m.admin.Lock()
 	out, err := m.git.run(ctx, top, "worktree", "list", "--porcelain")
+	m.admin.Unlock()
 	if err != nil {
 		return nil, err
 	}

@@ -139,7 +139,8 @@ no commits beyond their base or the branch `Merge` merged them into),
 `always` or `never`. A merged worktree's branch is deleted with it. Every git command
 holds a CPU slot, counts as an open handle and is cut off after
 `worktree.git_timeout`; at most `worktree.max_active` worktrees exist at
-once. The manager refuses to remove the user's own worktree, a path
+once. Commands that add, list or remove worktrees run one at a time,
+because git does not guard `.git/worktrees` against concurrent changes. The manager refuses to remove the user's own worktree, a path
 outside its directory, or a branch outside its prefix, and refuses a
 worktree directory inside the repository.
 

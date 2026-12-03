@@ -126,7 +126,8 @@ func TestRunSpacesMergeBack(t *testing.T) {
 	if err := d.Merge(ctx, "d"); !errors.Is(err, worktree.ErrConflict) {
 		t.Fatalf("conflicting merge: %v", err)
 	}
-	if got, _ := os.ReadFile(filepath.Join(rs.Dir(), "README.md")); string(got) != "# c\n" {
+	// core.autocrlf may check the merge out with CRLF.
+	if got, _ := os.ReadFile(filepath.Join(rs.Dir(), "README.md")); strings.ReplaceAll(string(got), "\r\n", "\n") != "# c\n" {
 		t.Fatalf("run worktree README %q", got)
 	}
 	for _, co := range []executor.Checkout{c, d} {
