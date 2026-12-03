@@ -14,6 +14,7 @@ Targets the middleware must hold. Measured results are below.
 | live page view, one browser action on the update loop | < 1 ms (decoding the screenshot happens off the loop) |
 | swarm world frame, 1 000 agents, 120×40 | < 1 ms (the frame budget at `world.fps` 12 is 83 ms) |
 | 1 000 queued agents, mock provider | goroutines bounded by config, heap < 64 MB |
+| 1 000-agent swarm with a worktree per writing agent | same, and no worktree left behind |
 | concurrent reads of one file | one disk read (single-flight) |
 | sidecar (when networking) | one process total, exits when idle |
 
@@ -54,6 +55,22 @@ the pool.
 | peak live heap | 4.3–4.9 MiB | 64 MiB |
 | wall time (8 model slots, 200 µs/token, two model calls per agent) | 13–17 s | n/a |
 | leaks after shutdown | none (goleak) | none |
+
+### 1 000-agent swarm with worktrees (`internal/app`, `TestThousandAgentSwarmWithWorktrees`)
+
+The same plan in a git repository: the run gets a worktree, and each of
+the 997 implement, test and document steps gets one too, queued under
+`worktree.max_active` (32). Every git command holds a CPU slot, and
+adding or removing a worktree runs one at a time. The test is skipped on
+Windows, where starting a git process takes about 250 ms and the run
+would take minutes. Numbers are from the CI budget job (ubuntu-latest).
+
+| measure | result | budget |
+|---|---|---|
+| peak goroutines | 36: the worker cap plus at most 3 per running git command | workers + base + 16 + 3 × CPU slots |
+| peak live heap | 4.6 MiB | 64 MiB |
+| wall time | 24 s | n/a |
+| worktrees left after the run | none (if_clean) | none |
 
 ### Benchmarks
 
