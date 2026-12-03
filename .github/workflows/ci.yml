@@ -78,12 +78,18 @@ jobs:
         with:
           go-version-file: go.mod
       - name: benchmarks
+        shell: bash # pipefail: a failing benchmark must fail the job despite tee
         run: go test -run '^$' -bench . -benchmem ./... | tee bench.txt
+      - name: stress
+        shell: bash
+        run: go test -count=1 -run TestThousandAgentsStayInBudget -v ./internal/app/ | tee stress.txt
       - name: summary
+        if: always()
         run: |
           {
             echo '### resource budget'
             echo '```'
+            grep 'agents in' stress.txt || true
             cat bench.txt
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
