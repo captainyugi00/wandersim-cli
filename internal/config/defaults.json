@@ -17,7 +17,9 @@
     "meter_bar_width": 12,
     "meter_refresh": "500ms",
     "context_grid": {"cols": 20, "rows": 5},
-    "history_size": 200
+    "history_size": 200,
+    "diff_rows": 18,
+    "tab_width": 4
   },
   "runtime": {
     "workers": 32,

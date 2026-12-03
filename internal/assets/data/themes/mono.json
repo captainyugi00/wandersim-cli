@@ -23,6 +23,8 @@
     "chart_4": "#6f6f6f",
     "chart_5": "#4a4a4a",
     "success": "@foreground",
-    "faint": "#555555"
+    "faint": "#555555",
+    "diff_added": "@foreground",
+    "diff_removed": "@muted_foreground"
   }
 }

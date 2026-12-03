@@ -2,12 +2,84 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
+	"sync"
 
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
 )
+
+// diffHost is /diff's host: the tracker's live targets and the
+// manager's orphans.
+type diffHost struct {
+	trees *agentTrees
+
+	mu      sync.Mutex
+	orphans map[domain.WorktreeID]worktree.Worktree
+}
+
+// Targets implements commands.DiffHost.
+func (h *diffHost) Targets() []commands.DiffTarget {
+	live := h.trees.diffs.Targets()
+	out := make([]commands.DiffTarget, 0, len(live))
+	for _, t := range live {
+		dt := target(t.Worktree)
+		dt.Workspace, dt.Stat, dt.Updated = t.ID == worktree.WorkspaceID, t.Stat, t.Updated
+		if t.Err != nil {
+			dt.Err = t.Err.Error()
+		}
+		out = append(out, dt)
+	}
+	return out
+}
+
+func target(wt worktree.Worktree) commands.DiffTarget {
+	return commands.DiffTarget{ID: wt.ID, Owner: wt.Owner, Branch: wt.Branch, Status: wt.Status}
+}
+
+// Orphans implements commands.DiffHost. A workspace outside a
+// repository has none.
+func (h *diffHost) Orphans(ctx context.Context) []commands.DiffTarget {
+	found, err := h.trees.Orphans(ctx)
+	if err != nil {
+		return nil
+	}
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.orphans = make(map[domain.WorktreeID]worktree.Worktree, len(found))
+	out := make([]commands.DiffTarget, 0, len(found))
+	for _, wt := range found {
+		h.orphans[wt.ID] = wt
+		dt := target(wt)
+		dt.Orphan = true
+		out = append(out, dt)
+	}
+	return out
+}
+
+// Reap implements commands.DiffHost.
+func (h *diffHost) Reap(ctx context.Context, id domain.WorktreeID) error {
+	h.mu.Lock()
+	wt, ok := h.orphans[id]
+	h.mu.Unlock()
+	if !ok {
+		return fmt.Errorf("%w: %s", worktree.ErrUnknown, id)
+	}
+	return h.trees.Reap(ctx, wt)
+}
+
+// Refresh implements commands.DiffHost.
+func (h *diffHost) Refresh(ctx context.Context, id domain.WorktreeID) error {
+	return h.trees.diffs.Refresh(ctx, id)
+}
+
+// Diff implements commands.DiffHost.
+func (h *diffHost) Diff(ctx context.Context, id domain.WorktreeID, path string) (domain.FileDiff, error) {
+	return h.trees.diffs.Diff(ctx, id, path)
+}
 
 // agentTrees are the agents' git worktrees and their live diffs.
 type agentTrees struct {

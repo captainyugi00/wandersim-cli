@@ -36,6 +36,8 @@ func (c Config) Validate() error {
 	v.positive("ui.prompt_max_rows", c.UI.PromptMaxRows)
 	v.positive("ui.scroll_step", c.UI.ScrollStep)
 	v.positive("ui.history_size", c.UI.HistorySize)
+	v.positive("ui.diff_rows", c.UI.DiffRows)
+	v.positive("ui.tab_width", c.UI.TabWidth)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

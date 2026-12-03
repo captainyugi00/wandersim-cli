@@ -39,6 +39,13 @@ type Box struct {
 	TeeRight    string `json:"tee_right"`
 }
 
+// Diff holds the gutter marks of diff lines.
+type Diff struct {
+	Added   string `json:"added"`
+	Removed string `json:"removed"`
+	Context string `json:"context"`
+}
+
 // Set is one complete glyph set.
 type Set struct {
 	Caret       string `json:"caret"`
@@ -61,6 +68,7 @@ type Set struct {
 	Bar         Bar    `json:"bar"`
 	Rule        string `json:"rule"`
 	Box         Box    `json:"box"`
+	Diff        Diff   `json:"diff"`
 	// RampDense and RampLight are the density ramps of the site's hero:
 	// the word is drawn in dense glyphs over a field of light ones.
 	// Spinners cycle through the dense ramp.

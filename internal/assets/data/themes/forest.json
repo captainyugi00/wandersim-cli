@@ -27,6 +27,8 @@
     "thinking": "@muted_foreground",
     "selection": "@foreground",
     "selection_foreground": "@background",
-    "faint": "#8fa69a80"
+    "faint": "#8fa69a80",
+    "diff_added": "@chart_2",
+    "diff_removed": "@destructive"
   }
 }
