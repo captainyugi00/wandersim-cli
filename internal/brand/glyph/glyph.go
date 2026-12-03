@@ -61,9 +61,11 @@ type Set struct {
 	Bar         Bar    `json:"bar"`
 	Rule        string `json:"rule"`
 	Box         Box    `json:"box"`
-	// Scramble is the density ramp of the site's hero; spinners and the
-	// wordmark shimmer cycle through it.
-	Scramble string `json:"scramble"`
+	// RampDense and RampLight are the density ramps of the site's hero:
+	// the word is drawn in dense glyphs over a field of light ones.
+	// Spinners cycle through the dense ramp.
+	RampDense string `json:"ramp_dense"`
+	RampLight string `json:"ramp_light"`
 }
 
 // Sets holds the Unicode set and its ASCII fallback.
