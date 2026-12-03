@@ -134,6 +134,14 @@ func (c Config) Validate() error {
 	v.positive("update.releases", c.Update.Releases)
 	v.positiveSize("update.max_metadata", c.Update.MaxMetadata)
 	v.notNegative("update.max_redirects", c.Update.MaxRedirects)
+	v.nonEmpty("update.archive", c.Update.Archive)
+	if _, ok := c.Update.Formats[DefaultFormat]; !ok {
+		v.fail("update.formats", "needs a %q entry", DefaultFormat)
+	}
+	v.nonEmpty("update.binary", c.Update.Binary)
+	v.nonEmpty("update.checksums", c.Update.Checksums)
+	v.positiveSize("update.max_download", c.Update.MaxDownload)
+	v.positiveDur("update.download_timeout", c.Update.DownloadTimeout)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)

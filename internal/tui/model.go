@@ -34,7 +34,11 @@ type Info struct {
 type InfoMsg Info
 
 // UpdateMsg reports a newer release; the status bar shows a hint.
-type UpdateMsg struct{ Version string }
+// Installed says it was already installed in the background.
+type UpdateMsg struct {
+	Version   string
+	Installed bool
+}
 
 // AppendMsg adds an entry to the transcript.
 type AppendMsg struct{ Entry Entry }
@@ -96,7 +100,7 @@ type Model struct {
 	transcript Transcript
 	info       Info
 	// update is the newer release the status bar points at, if any.
-	update  string
+	update  UpdateMsg
 	history []string
 	// recall is the history index shown in the prompt; len(history)
 	// means the live draft.
@@ -178,7 +182,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case InfoMsg:
 		m.info = Info(msg)
 	case UpdateMsg:
-		m.update = msg.Version
+		m.update = msg
 	case AppendMsg:
 		m.transcript.Append(msg.Entry)
 	case RefreshMsg:
@@ -510,8 +514,12 @@ func (m *Model) status() string {
 		fmt.Sprintf(t.StatusTokens, kit.Count(m.info.Usage.Total())),
 		m.info.Cost.String(),
 	)
-	if m.update != "" {
-		center = k.Paint(kit.TonePrimary, fmt.Sprintf(t.StatusUpdate, m.update)) + "  " + center
+	if m.update.Version != "" {
+		hint := t.StatusUpdate
+		if m.update.Installed {
+			hint = t.StatusUpdated
+		}
+		center = k.Paint(kit.TonePrimary, fmt.Sprintf(hint, m.update.Version)) + "  " + center
 	}
 	right := fmt.Sprintf(t.StatusContext, int(m.info.Context*kit.Percent))
 	return fitBar(t.Brand, center, right, m.width, k.StatusBar)

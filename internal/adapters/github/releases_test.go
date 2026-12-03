@@ -100,6 +100,24 @@ func TestReleasesErrors(t *testing.T) {
 	}
 }
 
+func TestOpenDownloadsThroughRedirects(t *testing.T) {
+	tr := &fakeTransport{replies: map[string]reply{
+		"https://github.example/dl/a.zip": {status: http.StatusFound, location: "https://objects.example/a.zip"},
+		"https://objects.example/a.zip":   {status: http.StatusOK, body: "PK"},
+	}}
+	body, err := source(tr).Open(context.Background(), ports.ReleaseAsset{Name: "a.zip", URL: "https://github.example/dl/a.zip"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer body.Close()
+	if b, _ := io.ReadAll(body); string(b) != "PK" {
+		t.Fatalf("body = %q", b)
+	}
+	if got := tr.seen[0].Header.Get("Accept"); got != acceptBinary {
+		t.Fatalf("accept = %q", got)
+	}
+}
+
 func TestGetFollowsRelativeRedirects(t *testing.T) {
 	tr := &fakeTransport{replies: map[string]reply{
 		"https://h/a":     {status: http.StatusFound, location: "/b?x=1"},

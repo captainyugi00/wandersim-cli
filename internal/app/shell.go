@@ -156,7 +156,8 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		}
 	}
 	rew.ctl = ctl
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew)
+	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +201,9 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
-func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder) (*commands.Set, error) {
+func newCommands(
+	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder, up commands.UpdateHost,
+) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -235,6 +238,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
 		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, panel),
 		commands.World(worlds, worlds.limits()),
+		commands.Update(up, panel),
 	)
 	return set, err
 }

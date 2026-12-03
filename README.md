@@ -20,12 +20,24 @@ Download the archive for your OS and architecture from
 check it against `checksums.txt`, and put `wandersim` on your `PATH`.
 `wandersim --version` prints the release tag.
 
+### Updates
+
 Release builds check GitHub Releases for a newer version in the
 background (at most once a day) and show a hint in the status bar.
-`wandersim update --check` checks now. Set `update.policy` to `off` in
-`~/.wandersim/config.json` (or `WANDERSIM_UPDATE__POLICY=off`) to stop
-checking, and `update.channel` to `prerelease` to include release
-candidates.
+
+```sh
+wandersim update --check      # check now
+wandersim update              # download, verify (sha-256) and install the newest release
+wandersim update --rollback   # restore the version the last update replaced
+```
+
+`/update` does the same inside the shell, with a live progress panel.
+The new version runs from the next start. Settings in
+`~/.wandersim/config.json` (or `WANDERSIM_UPDATE__<KEY>`):
+`update.policy` is `notify` (default), `off` (never check) or `auto`
+(also install in the background); `update.channel` is `stable` or
+`prerelease`. If the binary sits in a directory you cannot write to,
+run the update with the rights to replace it, or reinstall by hand.
 
 ## Build
 

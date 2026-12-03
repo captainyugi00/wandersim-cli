@@ -14,7 +14,6 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/buildinfo"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
-	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
 // ExitCode is the process exit status returned by [Run].
@@ -64,7 +63,7 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
 		return ExitError
 	}
-	u := updates{cfg: cfg, stateDir: d.State, info: buildinfo.Get(), open: githubReleases, clock: ports.SystemClock{}}
+	u := newUpdates(cfg, d.State)
 	if fs.Arg(0) == updateCommand {
 		return runUpdate(ctx, fs.Args()[1:], stdio, u)
 	}

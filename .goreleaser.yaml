@@ -36,7 +36,8 @@ archives:
       - goos: windows
         formats: [zip]
     # wandersim_<version>_<os>_<arch>: the self-updater picks its asset by
-    # this name, so change both together.
+    # this name (update.archive and update.formats in
+    # internal/config/defaults.json), so change them together.
     name_template: "{{ .ProjectName }}_{{ .Version }}_{{ .Os }}_{{ .Arch }}"
     files:
       - LICENSE

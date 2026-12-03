@@ -1,0 +1,8 @@
+// update (live · esc closes, the update keeps going)
+release                                                   v0.2.0
+check github releases                                       done
+download                                                    done
+verify sha-256                                              done
+install                                                     done
+installed v0.2.0 · restart wandersim to use it
+the previous version is kept · wandersim update --rollback restores it

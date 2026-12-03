@@ -200,6 +200,28 @@
       "aside": "side question · not kept in the conversation"
     }
   },
+  "update": {
+    "description": "install the newest release from GitHub",
+    "messages": {
+      "title": "update",
+      "hint": "live · esc closes, the update keeps going",
+      "version": "release",
+      "stage_check": "check github releases",
+      "stage_download": "download",
+      "stage_verify": "verify sha-256",
+      "stage_install": "install",
+      "bytes": "%s / %s",
+      "waiting": "waiting",
+      "running": "running…",
+      "done": "done",
+      "failed": "failed",
+      "installed": "installed %s · restart wandersim to use it",
+      "rollback_hint": "the previous version is kept · wandersim update --rollback restores it",
+      "up_to_date": "already on the newest release",
+      "dev_build": "development builds do not update themselves; install a release",
+      "error": "update failed, nothing changed: %v"
+    }
+  },
   "goal": {
     "description": "set a goal the agent keeps in view",
     "args": [

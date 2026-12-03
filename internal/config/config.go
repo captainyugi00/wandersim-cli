@@ -115,6 +115,32 @@ type Update struct {
 	MaxMetadata ByteSize `json:"max_metadata"`
 	// MaxRedirects bounds the redirects one request follows.
 	MaxRedirects int `json:"max_redirects"`
+	// Archive names a release archive without its extension;
+	// {version}, {os} and {arch} are filled in. It must match the
+	// name_template in .goreleaser.yaml.
+	Archive string `json:"archive"`
+	// Formats is the archive format by GOOS, with "default" for the rest.
+	Formats map[string]domain.ArchiveFormat `json:"formats"`
+	// Binary is the executable's name inside the archive, without the
+	// OS's executable suffix.
+	Binary string `json:"binary"`
+	// Checksums is the release's SHA-256 checksums asset.
+	Checksums string `json:"checksums"`
+	// MaxDownload caps an archive, and the binary unpacked from it.
+	MaxDownload ByteSize `json:"max_download"`
+	// DownloadTimeout bounds downloading and installing one update.
+	DownloadTimeout Duration `json:"download_timeout"`
+}
+
+// DefaultFormat is the Formats key used when the OS has no entry.
+const DefaultFormat = "default"
+
+// FormatFor returns the archive format for goos.
+func (u Update) FormatFor(goos string) domain.ArchiveFormat {
+	if f, ok := u.Formats[goos]; ok {
+		return f
+	}
+	return u.Formats[DefaultFormat]
 }
 
 // Tools bounds what the coding tools return and run.

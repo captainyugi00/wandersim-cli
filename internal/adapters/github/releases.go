@@ -21,6 +21,7 @@ import (
 // GitHub API protocol constants (docs.github.com/rest).
 const (
 	acceptJSON    = "application/vnd.github+json"
+	acceptBinary  = "application/octet-stream"
 	apiVersionKey = "X-GitHub-Api-Version"
 	apiVersion    = "2022-11-28"
 	schemeHTTPS   = "https"
@@ -107,6 +108,17 @@ func (r *Releases) Releases(ctx context.Context) ([]ports.Release, error) {
 		out = append(out, rel)
 	}
 	return out, nil
+}
+
+// Open implements ports.ReleaseSource.
+func (r *Releases) Open(ctx context.Context, asset ports.ReleaseAsset) (io.ReadCloser, error) {
+	h := http.Header{}
+	h.Set("Accept", acceptBinary)
+	resp, err := r.Get(ctx, asset.URL, h)
+	if err != nil {
+		return nil, err
+	}
+	return resp.Body, nil
 }
 
 // Get fetches u, following redirects, and returns a 200 response whose

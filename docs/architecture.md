@@ -343,14 +343,44 @@ wreq sidecar), following redirects itself and refusing to leave https.
 
 - **Throttled:** the answer is kept in `<state>/update.json` and reused
   for `update.check_interval`; a failed check is not remembered.
-- **Non-blocking:** with `update.policy` `notify`, the shell submits one
-  check to the governor's pool under a `net` slot after it starts; a
+- **Non-blocking:** unless `update.policy` is `off`, the shell submits
+  one check to the governor's pool under a `net` slot after it starts; a
   newer release shows as a hint in the status bar. Offline, a missing
   sidecar or a GitHub error stay silent.
 - **Release builds only:** GoReleaser stamps `buildinfo.release`. Dev
-  builds (`make build`, `go run`) never check.
+  builds (`make build`, `go run`) never check or install.
 - `wandersim update --check` forces a check and prints the result.
 
-Settings (`update.*`): `policy` (`off`, `notify`), `channel` (`stable`,
-`prerelease`), `repo`, `api`, `check_interval`, `check_timeout`,
-`releases`, `max_metadata`, `max_redirects`.
+### Self-update
+
+`wandersim update` (or `/update`, a live panel with a progress bar)
+installs the newest release; `update.Installer` does the work:
+
+1. pick the asset for `GOOS`/`GOARCH` by `update.archive` and
+   `update.formats` (the GoReleaser `name_template`);
+2. read its SHA-256 from the release's `checksums.txt`, download the
+   archive through the transport into a temp file next to the binary,
+   hashing as it streams (capped at `update.max_download`);
+3. compare the hashes; a mismatch aborts and deletes the download;
+4. unpack the binary (tar.gz or zip, capped) into another temp file;
+5. swap it in, keeping the old binary as `<exe>.previous`. On Windows a
+   running `.exe` cannot be overwritten but can be renamed, so the old
+   binary is renamed aside and the new one renamed into place (restored
+   if that fails). Elsewhere the old binary is hard-linked (or copied) to
+   the backup and the new one renamed over it atomically.
+
+Nothing touches the installed binary before step 5, so any failure leaves
+it as it was. `wandersim update --rollback` swaps the binary and the
+backup with renames only (so it works on a running Windows binary);
+running it again undoes it. The new version runs from the next start.
+
+`update.policy` `auto` also installs in the background after the check
+and the status bar says to restart. Choosing `auto` is the consent; the
+default, `notify`, never installs without `wandersim update` or
+`/update`. Build provenance attestations are published with each
+release (`gh attestation verify`) but are not checked by the updater.
+
+Settings (`update.*`): `policy` (`off`, `notify`, `auto`), `channel`
+(`stable`, `prerelease`), `repo`, `api`, `check_interval`,
+`check_timeout`, `releases`, `max_metadata`, `max_redirects`, `archive`,
+`formats`, `binary`, `checksums`, `max_download`, `download_timeout`.

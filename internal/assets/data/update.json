@@ -2,6 +2,16 @@
   "newer": "wandersim %s is available (you have %s) · %s",
   "current": "wandersim %s is up to date",
   "none": "no releases on the %s channel yet",
-  "dev_build": "this is a development build (%s); only release builds check for updates",
-  "failed": "update check failed: %v"
+  "dev_build": "this is a development build (%s); only release builds check for and install updates",
+  "failed": "update check failed: %v",
+  "stage_check": "checking GitHub Releases…",
+  "stage_download": "downloading %s",
+  "stage_verify": "verifying sha-256 against the release checksums",
+  "stage_install": "installing",
+  "stage_done": "updated to %s · restart wandersim to use it · wandersim update --rollback restores the previous version",
+  "install_failed": "update failed, the installed version is unchanged: %v",
+  "rolled_back": "restored the previous version of %s · run it again to undo",
+  "no_backup": "nothing to roll back to: no previous version is kept next to %s",
+  "rollback_failed": "rollback failed: %v",
+  "flags": "--check and --rollback cannot be combined"
 }
