@@ -54,3 +54,6 @@ type TransportError struct {
 }
 
 func (e *TransportError) Error() string { return fmt.Sprintf("transport %s: %s", e.Kind, e.Msg) }
+
+// Retryable reports whether the request may succeed if sent again.
+func (e *TransportError) Retryable() bool { return e.Kind.Retryable() }

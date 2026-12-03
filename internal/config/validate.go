@@ -60,6 +60,18 @@ func (c Config) Validate() error {
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
 	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
 	v.positiveDur("mock.token_delay", c.Mock.TokenDelay)
+
+	v.positive("retry.attempts", c.Retry.Attempts)
+	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
+	v.positiveDur("retry.max_delay", c.Retry.MaxDelay)
+	v.positiveDur("retry.max_elapsed", c.Retry.MaxElapsed)
+	v.positiveDur("retry.first_byte_timeout", c.Retry.FirstByteTimeout)
+	v.positiveDur("retry.stall_timeout", c.Retry.StallTimeout)
+	v.positive("retry.overlap_window", c.Retry.OverlapWindow)
+	v.positive("retry.min_overlap", c.Retry.MinOverlap)
+	if c.Retry.MinOverlap > c.Retry.OverlapWindow {
+		v.fail("retry.min_overlap", "must not exceed retry.overlap_window")
+	}
 	return errors.Join(v.errs...)
 }
 
