@@ -7,17 +7,26 @@ import (
 	"strings"
 )
 
-// canon makes p absolute and clean, resolving symlinks when p exists,
-// so paths git reports compare equal to the ones we built.
+// canon makes p absolute and clean, resolving symlinks (and Windows
+// short names) in the longest part of it that exists, so paths git
+// reports compare equal to the ones we built, even before they exist.
 func canon(p string) string {
 	abs, err := filepath.Abs(filepath.FromSlash(p))
 	if err != nil {
 		abs = filepath.FromSlash(p)
 	}
-	if real, err := filepath.EvalSymlinks(abs); err == nil {
-		abs = real
+	rest := ""
+	for dir := abs; ; {
+		if real, err := filepath.EvalSymlinks(dir); err == nil {
+			return filepath.Clean(filepath.Join(real, rest))
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return filepath.Clean(abs)
+		}
+		rest = filepath.Join(filepath.Base(dir), rest)
+		dir = parent
 	}
-	return filepath.Clean(abs)
 }
 
 // within reports whether child is parent or inside it.
