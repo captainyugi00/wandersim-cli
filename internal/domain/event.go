@@ -75,3 +75,14 @@ func (ToolStarted) isEvent()        {}
 func (ToolFinished) isEvent()       {}
 func (LayerChanged) isEvent()       {}
 func (UsageRecorded) isEvent()      {}
+
+// FileWritten reports a file an agent created or changed through the
+// file broker. Live diff tracking and checkpoints listen for it.
+type FileWritten struct {
+	Meta
+	Path    string
+	Bytes   int
+	Created bool
+}
+
+func (FileWritten) isEvent() {}
