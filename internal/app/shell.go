@@ -17,6 +17,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
 
@@ -70,7 +71,15 @@ func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell
 		return nil, err
 	}
 
-	conv := &chat.Conversation{Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids}
+	// Every tool call passes the session's permission gate, which asks
+	// through the shell. The coding tools plug in here as Tools.
+	prompts := tui.NewPrompts()
+	gate := permission.NewGate(cfg.Permissions, prompts, rt.events, rt.clock, sess.ID())
+	var tools chat.Tools
+	conv := &chat.Conversation{
+		Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
+		Tools: permission.Guard(tools, gate, mainAgent),
+	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	var lastInput atomic.Int64
 	runner := tui.RunnerFunc(func(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
@@ -98,7 +107,7 @@ func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell
 			Context: float64(lastInput.Load()) / float64(max(1, model.ContextTokens)),
 		}
 	}
-	m := tui.New(tui.Options{Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: runner, Info: info, Context: ctx})
+	m := tui.New(tui.Options{Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: runner, Info: info, Context: ctx, Prompts: prompts})
 	return &shell{model: m, rt: rt, close: closeAll}, nil
 }
 

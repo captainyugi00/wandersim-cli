@@ -45,6 +45,7 @@ const (
 	blockThinking blockKind = iota
 	blockText
 	blockTool
+	blockAsk
 )
 
 // block is one piece of a turn, in arrival order: a run of thinking, a
@@ -53,6 +54,7 @@ type block struct {
 	kind blockKind
 	text strings.Builder
 	card toolCard
+	ask  *askCard
 }
 
 // LiveEntry is an assistant turn as it streams: thinking, answer text
@@ -149,6 +151,9 @@ func (e *LiveEntry) finish(state turnState, failure string) {
 		if b.kind == blockTool && b.card.status == toolRunning && state != stateDone {
 			b.card.status = toolFailed
 		}
+		if b.kind == blockAsk && b.ask.open() {
+			b.ask.unanswered = true
+		}
 	}
 	e.touch()
 }
@@ -227,6 +232,8 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, lines...)
 		case blockTool:
 			out = append(out, e.card(k, b.card, width))
+		case blockAsk:
+			out = append(out, e.askLines(k, b.ask, width, len(out))...)
 		}
 	}
 	if status := e.statusLine(k); status != "" {

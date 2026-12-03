@@ -15,5 +15,14 @@
   "reconnecting": "reconnecting… attempt %d of %d",
   "failed": "%s · %s to retry",
   "interrupted": "interrupted",
-  "tool_running": "running"
+  "tool_running": "running",
+  "permission_question": "Allow %s?",
+  "permission_hint": "↑↓ enter · 1-3 · esc denies",
+  "allow_once": "allow once",
+  "allow_always": "always allow %s this session",
+  "deny": "deny",
+  "allowed_once": "allowed once",
+  "allowed_always": "always allowed this session",
+  "denied": "denied",
+  "unanswered": "not answered"
 }

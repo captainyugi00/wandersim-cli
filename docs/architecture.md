@@ -64,6 +64,27 @@ that text. Any repeat of its tail is trimmed before display, and a
 retrying cannot fix (bad request, auth, credits), reaches the user as an
 error.
 
+## Permissions
+
+Every tool call passes the session's `swarm/permission.Gate` before it
+runs. Each tool declares an effect: `read`, `write`, `exec` or `net`.
+The gate decides in this order:
+
+1. A `permissions.deny` rule names the tool: denied.
+2. A `permissions.allow` rule names the tool: allowed.
+3. The tool's effect is not in `permissions.ask`: allowed. By default
+   only reads run without asking.
+4. The user answered "always" earlier in the session: allowed.
+5. Otherwise the user is asked.
+
+The question reaches the shell through `tui.Prompts`. It appears as a
+card inline in the turn. To answer, use the arrow keys and `enter`, the
+digits `1`–`3`, or a click; `esc` denies. The stream waits while the
+card is open. If the turn ends first, the call is refused. A denied call
+returns an error result to the model and does not run. Grants last for
+the session only. Every decision is kept, with its source (rule, grant
+or user), and published as a `PermissionDecided` event.
+
 ## Swarm (`internal/swarm`)
 
 A task becomes a **plan**: ordered **layers** of **steps**, each with a

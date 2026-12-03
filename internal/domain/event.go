@@ -86,3 +86,14 @@ type FileWritten struct {
 }
 
 func (FileWritten) isEvent() {}
+
+// PermissionDecided records a permission decision on a tool call: by a
+// configured rule, a grant from earlier in the session, or the user.
+type PermissionDecided struct {
+	Meta
+	Call     ToolCall
+	Decision Decision
+	Source   DecisionSource
+}
+
+func (PermissionDecided) isEvent() {}

@@ -48,6 +48,8 @@ type Options struct {
 	Info func() Info
 	// Context parents every turn; cancelling it stops them.
 	Context context.Context
+	// Prompts brings permission questions from turns into the shell.
+	Prompts *Prompts
 	// Now is the clock for motion; nil means time.Now.
 	Now func() time.Time
 }
@@ -143,10 +145,12 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case RefreshMsg:
 	case chunkMsg:
 		return m, m.onChunk(msg)
+	case askMsg:
+		m.onAsk(msg)
 	case animTick:
 		return m, m.onAnim(msg)
 	case tea.MouseClickMsg:
-		m.click(msg.Mouse())
+		return m, m.click(msg.Mouse())
 	case tea.PasteMsg:
 		m.editor.Insert(msg.Content)
 		return m, m.resetCaret()
@@ -176,6 +180,11 @@ func (m *Model) scroll(delta int) {
 // key runs the action bound to a key, or types its text.
 func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	act, bound := m.opts.Keys.Resolve(msg.String())
+	if m.turn != nil && m.turn.asking != nil {
+		if cmd, used := m.askKey(msg, act, bound); used {
+			return cmd
+		}
+	}
 	if !bound {
 		if msg.Text == "" {
 			return nil
@@ -302,14 +311,18 @@ type clickable interface{ Click(line int) bool }
 // header and its rule.
 const transcriptTop = 2
 
-func (m *Model) click(ev tea.Mouse) {
+func (m *Model) click(ev tea.Mouse) tea.Cmd {
 	e, line, ok := m.transcript.Hit(m.opts.Kit, m.width, m.transcriptHeight(), ev.Y-transcriptTop)
 	if !ok {
-		return
+		return nil
+	}
+	if cmd, answered := m.clickAsk(e, line); answered {
+		return cmd
 	}
 	if c, ok := e.(clickable); ok {
 		c.Click(line)
 	}
+	return nil
 }
 
 func (m *Model) submit() tea.Cmd {
