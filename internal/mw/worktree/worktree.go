@@ -101,7 +101,7 @@ type Manager struct {
 func New(opts Options) *Manager {
 	return &Manager{
 		opts:  opts,
-		git:   runner{bin: opts.Config.Git, timeout: opts.Config.GitTimeout.Std(), slots: opts.Slots, handles: opts.Handles},
+		git:   newRunner(opts.Config, opts.Slots, opts.Handles),
 		trees: make(map[domain.WorktreeID]*Worktree),
 	}
 }

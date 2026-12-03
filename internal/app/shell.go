@@ -17,7 +17,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
@@ -36,7 +35,7 @@ type shell struct {
 	rt    *stack
 	// trees are the agents' git worktrees; the swarm executor creates
 	// one per agent.
-	trees *worktree.Manager
+	trees *agentTrees
 	close func()
 }
 
@@ -110,7 +109,10 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	cleanup = append(cleanup, func() { _ = broker.Close() })
 	rew := &rewinder{cps: cps, broker: broker, clock: rt.clock}
-	trees, closeTrees := newWorktrees(ctx, cfg, rt, d)
+	trees, closeTrees, err := newWorktrees(ctx, cfg, rt, d)
+	if err != nil {
+		return nil, err
+	}
 	cleanup = append(cleanup, closeTrees)
 	builtin, err := chat.LoadPrompts(assets.FS())
 	if err != nil {

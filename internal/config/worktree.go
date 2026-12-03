@@ -23,6 +23,12 @@ type Worktree struct {
 	// Cleanup says what happens to a worktree when its agent finishes
 	// and when the CLI exits.
 	Cleanup Cleanup `json:"cleanup"`
+	// DiffDebounce is how long writes must pause before a worktree's
+	// diff is recomputed.
+	DiffDebounce Duration `json:"diff_debounce"`
+	// DiffMaxSize is the largest file, or file diff, that is rendered;
+	// bigger ones are summarised.
+	DiffMaxSize ByteSize `json:"diff_max_size"`
 }
 
 // Cleanup is a worktree cleanup policy.

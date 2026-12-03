@@ -107,6 +107,30 @@ once. The manager refuses to remove the user's own worktree, a path
 outside its directory, or a branch outside its prefix, and refuses a
 worktree directory inside the repository.
 
+### Live diffs
+
+`mw/worktree.Tracker` keeps each worktree's diff against its base
+current, as well as the user's workspace diff against `HEAD` (id
+`workspace`, for agents without a worktree). It listens on the bus.
+`FileWritten` and `FileRemoved` mark the writer's worktree dirty, found
+through `Meta.Agent`. `WorktreeChanged` adds or drops a worktree. Once
+writes pause for `worktree.diff_debounce`, it recomputes only that
+worktree with `git diff --raw --numstat -M` plus the untracked files,
+and publishes `DiffUpdated`. The timer is armed only while something is
+dirty, so the tracker does no work when nothing writes. If the bus drops
+events for it, every target is refreshed.
+
+| call | does |
+|---|---|
+| `Targets()` | every tracked checkout with its latest `domain.DiffStat` (files, change kind, renames, +/- counts); no git, safe per frame |
+| `Refresh(ctx, id)` | recompute one target now |
+| `Diff(ctx, id, path)` | one file's `domain.FileDiff`: hunks with old and new line numbers |
+
+Binary files, and files or diffs over `worktree.diff_max_size`, are
+flagged in the stats and returned without hunks. Shell commands change
+files without `FileWritten`, so their edits show up at the next write
+or `Refresh`.
+
 ## Streaming
 
 Tokens are never batched on the way to the screen. The sidecar forwards
