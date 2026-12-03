@@ -84,6 +84,12 @@ type Transport struct {
 	StartTimeout   Duration `json:"start_timeout"`
 	IdleTimeout    Duration `json:"idle_timeout"`
 	RequestTimeout Duration `json:"request_timeout"`
+	// StreamBuffer is how many frames one response may queue before the
+	// sidecar reader waits for its consumer.
+	StreamBuffer int `json:"stream_buffer"`
+	// ShutdownGrace is how long the sidecar gets to exit before it is
+	// killed.
+	ShutdownGrace Duration `json:"shutdown_grace"`
 }
 
 // Context configures context-window management.

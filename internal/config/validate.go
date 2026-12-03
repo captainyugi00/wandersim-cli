@@ -52,6 +52,8 @@ func (c Config) Validate() error {
 	v.positiveDur("transport.start_timeout", c.Transport.StartTimeout)
 	v.positiveDur("transport.idle_timeout", c.Transport.IdleTimeout)
 	v.positiveDur("transport.request_timeout", c.Transport.RequestTimeout)
+	v.positive("transport.stream_buffer", c.Transport.StreamBuffer)
+	v.positiveDur("transport.shutdown_grace", c.Transport.ShutdownGrace)
 
 	v.between("context.auto_compact_at", float64(c.Context.AutoCompactAt), minRatio, maxRatio)
 	v.between("swarm.intent_threshold", float64(c.Swarm.IntentThreshold), minRatio, maxRatio)
