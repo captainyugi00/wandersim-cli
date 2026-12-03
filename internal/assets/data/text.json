@@ -59,5 +59,6 @@
   "unknown_command": "unknown command %s · %s lists them",
   "command_usage": "%v · usage: %s",
   "busy": "an answer is still running",
-  "no_editor": "no editor is set · set $EDITOR or prompts.editor"
+  "no_editor": "no editor is set · set $EDITOR or prompts.editor",
+  "no_prompt": "%s has no system prompt · /prompts sets one or dismisses this"
 }

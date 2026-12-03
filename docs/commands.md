@@ -257,9 +257,18 @@ takes it away. Typing filters.
 | `/prompts delete <name>` | deletes it; models that used it lose it |
 | `/prompts assign [name]` | gives the current model the prompt; no name takes it away |
 | `/prompts default [name]` | the prompt of models without their own; no name clears it |
+| `/prompts dismiss` | stops warning that the current model has no prompt |
 
 The editor is `$VISUAL`, else `$EDITOR`, else `prompts.editor` for the
 OS. The shell hands it the terminal and rereads the library when it
 exits. Assignments (`prompts.assign`, model to prompt) and the default
 (`prompts.default`) are saved to the settings file. The prompt follows
 the active model, so `/model` and `/resume` switch it too.
+
+Running without a prompt is never silent. While the active model has
+none (no prompt of its own and no default), a banner above the prompt
+names the model and points at `/prompts`, and the request carries the
+`no_prompt` notice from `prompts.json`, so the agent tells the user in
+its first reply. Both stop once a prompt is assigned, or after
+`/prompts dismiss`, which turns the warning off for the current model
+and saves that in `prompts.dismissed`.

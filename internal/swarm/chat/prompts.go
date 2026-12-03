@@ -21,6 +21,9 @@ type Prompts struct {
 	Btw string `json:"btw"`
 	// Goal states the session's goal in the system prompt; %s is the goal.
 	Goal string `json:"goal"`
+	// NoPrompt tells the model the user chose no system prompt for it, so
+	// it says so in its first reply; %s is the model.
+	NoPrompt string `json:"no_prompt"`
 	// MailUser frames a letter the user sent while joining the agent's
 	// conversation; %s is the text.
 	MailUser string `json:"mail_user"`
@@ -49,8 +52,8 @@ func LoadPrompts(fsys fs.FS) (Prompts, error) {
 	if err := dec.Decode(&p); err != nil {
 		return Prompts{}, fmt.Errorf("chat: %s: %w", PromptsFile, err)
 	}
-	if p.Compact == "" || p.Btw == "" || p.Goal == "" || p.MailUser == "" || p.MailPeer == "" {
-		return Prompts{}, fmt.Errorf("chat: %s: compact, btw, goal, mail_user and mail_peer are required", PromptsFile)
+	if p.Compact == "" || p.Btw == "" || p.Goal == "" || p.NoPrompt == "" || p.MailUser == "" || p.MailPeer == "" {
+		return Prompts{}, fmt.Errorf("chat: %s: compact, btw, goal, no_prompt, mail_user and mail_peer are required", PromptsFile)
 	}
 	return p, nil
 }
@@ -59,13 +62,17 @@ func LoadPrompts(fsys fs.FS) (Prompts, error) {
 const partSep = "\n\n"
 
 // system is the system prompt for settings s: the user's prompt as
-// written, then the CLI's runtime manual, then the goal if one is set.
+// written, then the CLI's runtime manual, the notice that there is none
+// when the settings ask for it, and the goal if one is set.
 func (c *Conversation) system(s Settings) string {
 	parts := make([]string, 0, systemParts)
 	for _, p := range []string{s.Prompt, s.System} {
 		if p != "" {
 			parts = append(parts, p)
 		}
+	}
+	if s.Warn && c.Prompts.NoPrompt != "" {
+		parts = append(parts, fmt.Sprintf(c.Prompts.NoPrompt, s.Model.ID))
 	}
 	if s.Goal != "" {
 		parts = append(parts, fmt.Sprintf(c.Prompts.Goal, s.Goal))
@@ -74,4 +81,4 @@ func (c *Conversation) system(s Settings) string {
 }
 
 // systemParts is the most parts a system prompt has.
-const systemParts = 3
+const systemParts = 4

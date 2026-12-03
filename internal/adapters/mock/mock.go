@@ -37,6 +37,14 @@ type Scene struct {
 	After     string         `json:"after_tools"`
 }
 
+// Note is something the model says at the start of its first reply when
+// the system prompt contains When, as a real model would act on a
+// runtime notice.
+type Note struct {
+	When string `json:"when"`
+	Text string `json:"text"`
+}
+
 // ScriptedCall is a tool call a scene makes.
 type ScriptedCall struct {
 	Name domain.ToolName `json:"name"`
@@ -47,6 +55,7 @@ type ScriptedCall struct {
 type Options struct {
 	Models     []domain.Model
 	Scenes     []Scene
+	Notes      []Note
 	TokenDelay time.Duration
 	IDs        ports.IDSource
 }
@@ -74,6 +83,17 @@ func Load(fsys fs.FS) ([]domain.Model, []Scene, error) {
 		return nil, nil, err
 	}
 	return models.Models, scenes.Scenes, nil
+}
+
+// LoadNotes reads the notes from the scenes file.
+func LoadNotes(fsys fs.FS) ([]Note, error) {
+	var notes struct {
+		Notes []Note `json:"notes"`
+	}
+	if err := readJSON(fsys, ScenesFile, &notes); err != nil {
+		return nil, err
+	}
+	return notes.Notes, nil
 }
 
 func readJSON(fsys fs.FS, name string, v any) error {
@@ -142,6 +162,9 @@ func (p *Provider) Stream(ctx context.Context, req domain.Request) iter.Seq2[dom
 			text = ""
 			stop = domain.StopToolUse
 		}
+		if note := p.note(req); note != "" {
+			text = strings.TrimSpace(note + "\n\n" + text)
+		}
 		if text != "" {
 			if !play.tokens(text, func(s string) domain.Chunk { return domain.TextDelta{Text: s} }) {
 				return
@@ -161,6 +184,21 @@ func (p *Provider) Stream(ctx context.Context, req domain.Request) iter.Seq2[dom
 			yield(domain.DoneChunk{Reason: stop}, nil)
 		}
 	}
+}
+
+// note is what the first reply opens with: the text of every note whose
+// trigger is in the system prompt. Later replies say nothing extra.
+func (p *Provider) note(req domain.Request) string {
+	if slices.ContainsFunc(req.Messages, func(m domain.Message) bool { return m.Role == domain.RoleAssistant }) {
+		return ""
+	}
+	var out []string
+	for _, n := range p.opts.Notes {
+		if n.When != "" && strings.Contains(req.System, n.When) {
+			out = append(out, n.Text)
+		}
+	}
+	return strings.Join(out, "\n\n")
 }
 
 // pick returns the scene for the last user message.

@@ -1,4 +1,10 @@
 {
+  "notes": [
+    {
+      "when": "has not chosen a system prompt",
+      "text": "**Heads up:** this model has no system prompt, so I'm running on defaults. Use `/prompts` to write one and assign it to this model."
+    }
+  ],
   "scenes": [
     {
       "name": "summary",

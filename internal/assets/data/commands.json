@@ -350,9 +350,10 @@
           "edit",
           "delete",
           "assign",
-          "default"
+          "default",
+          "dismiss"
         ],
-        "description": "new, edit or delete a prompt; assign it to the current model; make it the default"
+        "description": "new, edit or delete a prompt; assign it to the current model; make it the default; dismiss the no-prompt warning for the current model"
       },
       {
         "name": "name",
@@ -378,7 +379,8 @@
       "set": "%s now runs %s",
       "cleared": "%s has no prompt of its own now",
       "default_set": "%s is the default prompt",
-      "default_cleared": "no default prompt"
+      "default_cleared": "no default prompt",
+      "dismissed": "no more warnings that %s has no system prompt"
     }
   }
 }

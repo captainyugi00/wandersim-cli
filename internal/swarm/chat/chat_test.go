@@ -321,6 +321,18 @@ func TestManualFollowsTheUsersPrompt(t *testing.T) {
 	}
 }
 
+func TestNoPromptNotice(t *testing.T) {
+	c := &Conversation{Prompts: Prompts{Goal: "goal: %s", NoPrompt: "none for %s"}}
+	s := Settings{Model: domain.Model{ID: "glm"}, System: "manual", Warn: true, Goal: "ship it"}
+	if got := c.system(s); got != "manual\n\nnone for glm\n\ngoal: ship it" {
+		t.Fatalf("%q", got)
+	}
+	s.Warn = false
+	if got := c.system(s); got != "manual\n\ngoal: ship it" {
+		t.Fatalf("%q", got)
+	}
+}
+
 func TestBuiltinPrompts(t *testing.T) {
 	if _, err := LoadPrompts(assets.FS()); err != nil {
 		t.Fatal(err)

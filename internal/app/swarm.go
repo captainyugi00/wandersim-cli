@@ -192,9 +192,11 @@ func newPlanner() (plan.Planner, error) {
 }
 
 // swarmSettings are step agents' settings: the main agent's model and
-// effort, without its goal, which each step's brief replaces.
+// effort, without its goal, which each step's brief replaces. Only the
+// main agent tells the user that the model has no system prompt.
 func swarmSettings(s chat.Settings, cfg config.Swarm) chat.Settings {
 	s.Goal = ""
+	s.Warn = false
 	s.MaxSteps = cfg.MaxSteps
 	return s
 }

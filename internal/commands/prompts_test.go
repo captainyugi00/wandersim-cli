@@ -15,11 +15,17 @@ import (
 
 // library is an in-memory PromptHost.
 type library struct {
-	prompts []domain.Prompt
-	assign  map[domain.ModelID]domain.PromptName
-	def     domain.PromptName
-	model   domain.ModelID
-	reloads int
+	prompts   []domain.Prompt
+	assign    map[domain.ModelID]domain.PromptName
+	def       domain.PromptName
+	model     domain.ModelID
+	reloads   int
+	dismissed []domain.ModelID
+}
+
+func (l *library) Dismiss(m domain.ModelID) error {
+	l.dismissed = append(l.dismissed, m)
+	return nil
 }
 
 func (l *library) Reload(context.Context) error                { l.reloads++; return nil }
@@ -151,6 +157,7 @@ func TestPromptsActions(t *testing.T) {
 		{"/prompts edit", kit.ToneDanger, "/prompts edit needs a prompt name"},
 		{"/prompts edit nope", kit.ToneDanger, "no prompt is called nope"},
 		{"/prompts delete base", kit.ToneMuted, "base deleted"},
+		{"/prompts dismiss", kit.ToneMuted, "no more warnings that glm-5.4 has no system prompt"},
 	}
 	for _, tt := range tests {
 		n, ok := mustRun(t, s, tt.in).(Notice)
@@ -160,6 +167,9 @@ func TestPromptsActions(t *testing.T) {
 	}
 	if _, ok := l.Find("base"); ok {
 		t.Fatal("delete removes the prompt")
+	}
+	if !slices.Equal(l.dismissed, []domain.ModelID{"glm-5.4"}) {
+		t.Fatalf("dismiss is for the current model: %v", l.dismissed)
 	}
 
 	e, ok := mustRun(t, s, "/prompts new tester").(Edit)

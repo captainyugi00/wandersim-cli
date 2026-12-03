@@ -28,6 +28,9 @@ type Info struct {
 	Cost   domain.Micros
 	// Context is the fraction of the model's context window in use.
 	Context float64
+	// NoPrompt is set while the model runs without a system prompt and
+	// the user has not dismissed the warning; a banner says so.
+	NoPrompt bool
 }
 
 // InfoMsg replaces the header and status information.
@@ -469,8 +472,10 @@ func (m *Model) footerLines() []string {
 	if above == nil {
 		above = m.paletteLines()
 	}
-	if line := m.loopLine(); line != "" {
-		above = append(above, line)
+	for _, line := range []string{m.loopLine(), m.noPromptLine()} {
+		if line != "" {
+			above = append(above, line)
+		}
 	}
 	return append(above, m.promptLines()...)
 }
@@ -568,6 +573,17 @@ func (m *Model) header() string {
 		center = k.Truncate(k.Paint(kit.ToneMuted, fmt.Sprintf(m.opts.Text.HeaderGoal, m.info.Goal)), max(0, room))
 	}
 	return fitBar(left, center, right, m.width, k.Spread)
+}
+
+// noPromptLine is the banner above the prompt while the model runs
+// without a system prompt.
+func (m *Model) noPromptLine() string {
+	if !m.info.NoPrompt {
+		return ""
+	}
+	k := m.opts.Kit
+	text := fmt.Sprintf(m.opts.Text.NoPrompt, m.info.Model)
+	return k.Truncate(k.Paint(kit.ToneDanger, k.Glyphs().Section+" "+text), m.width)
 }
 
 func (m *Model) status() string {

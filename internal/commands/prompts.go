@@ -27,6 +27,8 @@ type PromptHost interface {
 	SetDefault(name domain.PromptName) error
 	Create(ctx context.Context, name domain.PromptName, body string) (domain.Prompt, error)
 	Delete(ctx context.Context, name domain.PromptName) error
+	// Dismiss turns off the missing-prompt warning for a model.
+	Dismiss(model domain.ModelID) error
 	// Model is the current model.
 	Model() domain.Model
 }
@@ -58,6 +60,12 @@ func Prompts(host PromptHost, b PromptBrowser) Command {
 			return Open{View: v}
 		case "assign":
 			return assignPrompt(host, spec, name)
+		case "dismiss":
+			model := host.Model().ID
+			if err := host.Dismiss(model); err != nil {
+				return failed(err)
+			}
+			return Notice{Text: spec.Msg("dismissed", model), Tone: kit.ToneMuted}
 		case "default":
 			if err := host.SetDefault(name); err != nil {
 				return failed(err)

@@ -71,8 +71,12 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	if err != nil {
 		return nil, err
 	}
+	notes, err := mock.LoadNotes(assets.FS())
+	if err != nil {
+		return nil, err
+	}
 	clock, ids := ports.SystemClock{}, ports.RandomIDs{}
-	inner, err := mock.New(mock.Options{Models: models, Scenes: scenes, TokenDelay: cfg.Mock.TokenDelay.Std(), IDs: ids})
+	inner, err := mock.New(mock.Options{Models: models, Scenes: scenes, Notes: notes, TokenDelay: cfg.Mock.TokenDelay.Std(), IDs: ids})
 	if err != nil {
 		return nil, err
 	}

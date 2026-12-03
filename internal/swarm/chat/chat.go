@@ -44,6 +44,8 @@ type Settings struct {
 	MaxSteps int
 	// Goal is the session's goal, kept in the system prompt.
 	Goal string
+	// Warn tells the model the user chose no system prompt for it.
+	Warn bool
 }
 
 // Conversation is one agent talking to one model inside a session.
