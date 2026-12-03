@@ -91,6 +91,13 @@ func (c Config) Validate() error {
 	v.positive("ui.context_grid.cols", c.UI.ContextGrid.Cols)
 	v.positive("ui.context_grid.rows", c.UI.ContextGrid.Rows)
 
+	v.positiveDur("liveness.sweep", c.Liveness.Sweep)
+	v.positiveDur("liveness.stale_after", c.Liveness.StaleAfter)
+	v.positiveDur("liveness.reap_after", c.Liveness.ReapAfter)
+	if c.Liveness.Sweep > c.Liveness.StaleAfter {
+		v.fail("liveness.sweep", "must not exceed liveness.stale_after")
+	}
+
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
 	v.positiveDur("retry.max_delay", c.Retry.MaxDelay)

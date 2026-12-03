@@ -106,3 +106,14 @@ type PermissionDecided struct {
 }
 
 func (PermissionDecided) isEvent() {}
+
+// AgentLivenessChanged reports an agent going stale, recovering, or
+// being reaped by the liveness tracker. Silent is how long it had been
+// quiet when the change happened.
+type AgentLivenessChanged struct {
+	Meta
+	Liveness Liveness
+	Silent   time.Duration
+}
+
+func (AgentLivenessChanged) isEvent() {}

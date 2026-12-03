@@ -14,6 +14,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
@@ -37,8 +38,10 @@ type stack struct {
 	events   *bus.Bus[domain.Event]
 	meter    *meter.Meter
 	gov      *governor.Governor
-	clock    ports.Clock
-	ids      ports.IDSource
+	// live tracks agent heartbeats and reaps hung agents.
+	live  *liveness.Tracker
+	clock ports.Clock
+	ids   ports.IDSource
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -60,17 +63,28 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	if err != nil {
 		return nil, err
 	}
+	events := bus.New[domain.Event]()
+	// Every event an agent publishes is a heartbeat for its lease.
+	beats, err := events.Subscribe(cfg.Bus.SubscriberBuffer, nil)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
+	live := liveness.New(liveness.OptionsFrom(cfg.Liveness, clock, events))
+	live.Follow(beats.C())
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
 		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
-		events:   bus.New[domain.Event](),
+		events:   events,
 		meter:    meter.New(),
 		gov:      governor.New(ctx, cfg.Runtime, nil),
+		live:     live,
 	}, nil
 }
 
 // close releases everything, waiting for workers to stop.
 func (r *stack) close() {
+	r.live.Close()
 	r.gov.Close()
 	r.events.Close()
 	_ = r.store.Close()

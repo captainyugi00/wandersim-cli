@@ -32,6 +32,18 @@ type Config struct {
 	// Permissions are the consent rules for tool calls.
 	Permissions Permissions `json:"permissions"`
 	Tools       Tools       `json:"tools"`
+	Liveness    Liveness    `json:"liveness"`
+}
+
+// Liveness configures how the middleware finds and reaps hung agents.
+type Liveness struct {
+	// Sweep is how often silences are checked while agents are tracked.
+	Sweep Duration `json:"sweep"`
+	// StaleAfter is the silence after which an agent is marked stale.
+	StaleAfter Duration `json:"stale_after"`
+	// ReapAfter is the further silence, once stale, after which the
+	// agent is reaped: its context is cancelled and its resources freed.
+	ReapAfter Duration `json:"reap_after"`
 }
 
 // Tools bounds what the coding tools return and run.

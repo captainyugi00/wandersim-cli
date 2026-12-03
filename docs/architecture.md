@@ -47,6 +47,34 @@ app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports �
 | meter | goroutines, heap, process memory, tokens; read by `/usage` |
 | session | stateless sessions: immutable config + append-only transcript on disk |
 | resilience | wraps the provider: retries with backoff and full jitter, honours `Retry-After`, cuts off stalled tries, resumes broken answers without repeated or missing text |
+| liveness | heartbeats per agent; marks silent agents stale, then reaps them: context cancelled, release hooks run |
+
+## Liveness
+
+Nothing hung may linger. `mw/liveness.Tracker` (one per stack) tracks
+every agent that registers:
+
+```go
+ctx, lease, err := tracker.Register(ctx, sessionID, agentID)
+defer lease.Done()                 // normal end: ctx cancelled with ErrDone
+lease.OnRelease(func(cause error) { /* free mailbox, handle worktree */ })
+lease.Beat()                       // explicit heartbeat (one atomic store)
+release := lease.Hold()            // waiting on purpose (a permission card)
+defer release()
+```
+
+The agent runs under the returned `ctx`. Any event it publishes on the
+bus (`Meta.Session` + `Meta.Agent`) is a heartbeat too, because the
+tracker follows the bus; a terminal `AgentStatusChanged` ends the lease.
+An agent silent for `liveness.stale_after` is marked stale; a beat makes
+it live again. Silent for `liveness.reap_after` more, it is reaped: its
+context is cancelled with `liveness.ErrReaped`, its `OnRelease` hooks
+run with that cause (the worktree manager applies its cleanup policy,
+the mailbox is freed), and it is no longer tracked. Each step publishes
+`AgentLivenessChanged{Liveness: stale | live | reaped, Silent}`, which
+agent views render. `Tracker.Agents()` lists every tracked agent's
+state. One sweeper goroutine checks silences every `liveness.sweep`, and
+only while something is tracked.
 
 ## Streaming
 
