@@ -187,8 +187,8 @@
   },
   "world": {
     "fps": 12,
-    "rows": 18,
-    "min_rows": 10,
+    "rows": 24,
+    "min_rows": 14,
     "dialogue_rows": 3,
     "colors": "truecolor",
     "min_room_width": 30,

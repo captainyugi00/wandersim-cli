@@ -46,7 +46,7 @@ func cfg() config.World { return config.Defaults().World }
 // legend dumps a canvas one character per pixel, by theme token.
 func legend(c *pixel.Canvas, th theme.Theme) string {
 	names := map[theme.Color]byte{}
-	const keys = "0123456789abcdefghijklmnopqrstuvwxyz"
+	const keys = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"
 	for i, tok := range theme.Required() {
 		if _, ok := names[th.Color(tok)]; !ok {
 			names[th.Color(tok)] = keys[i]
@@ -277,12 +277,55 @@ func TestResizeShrinksRooms(t *testing.T) {
 	plan := d.Plan()
 	s := NewScene(SceneOptions{Content: cont, Config: c, FPS: testFPS, Plan: &plan, Source: d})
 	run(s, epoch, 2*time.Second)
-	lines := s.Lines(k, 40, 18)
-	if len(lines) != 18 {
-		t.Fatalf("got %d lines, want 18", len(lines))
+	lines := s.Lines(k, 40, 20)
+	if len(lines) != 20 {
+		t.Fatalf("got %d lines, want 20", len(lines))
 	}
 	if s.world.hiddenRooms == 0 || !strings.Contains(plain(lines[:1]), "rooms") {
 		t.Fatalf("narrow screen should hide rooms:\n%s", plain(lines))
+	}
+}
+
+// A screen too short for the world and the dialogue box drops the box
+// rather than overflowing, so the header above the view stays visible.
+func TestShortScreenDropsDialogue(t *testing.T) {
+	k := kittest.New(t, "mono")
+	s := demoScene(t, 12)
+	for _, height := range []int{6, 12, 18} {
+		lines := s.Lines(k, testWidth, height)
+		if len(lines) != height {
+			t.Fatalf("height %d: got %d lines", height, len(lines))
+		}
+		if strings.Contains(plain(lines), k.Glyphs().Box.TopLeft) {
+			t.Fatalf("height %d: dialogue box shown on a short screen", height)
+		}
+	}
+}
+
+// Newcomers never appear on top of each other: every agent that has
+// arrived stands on its own spot.
+func TestNewcomersDoNotStack(t *testing.T) {
+	c := cfg()
+	cont := content(t)
+	d := NewDemo(cont, c.Demo, 40)
+	plan := d.Plan()
+	s := NewScene(SceneOptions{Content: cont, Config: c, FPS: testFPS, Plan: &plan, Source: d})
+	s.Resize(112, 27)
+	w := s.world
+	for i := range 90 {
+		s.Tick(epoch.Add(time.Duration(i) * time.Second / testFPS))
+		for _, r := range w.shownRooms {
+			at := map[[2]int]domain.AgentID{}
+			for _, a := range r.seated {
+				if !a.shown || a.room != r {
+					continue
+				}
+				if b, ok := at[[2]int{a.x, a.y}]; ok {
+					t.Fatalf("tick %d: %s and %s share %d,%d", i, a.id, b, a.x, a.y)
+				}
+				at[[2]int{a.x, a.y}] = a.id
+			}
+		}
 	}
 }
 

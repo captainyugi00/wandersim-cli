@@ -191,23 +191,33 @@ func (s *Scene) ToggleThinking() {
 // Resize fits the world to width cells and height rows (0: the
 // configured size), so it lays out and walks between frames.
 func (s *Scene) Resize(width, height int) {
-	s.world.Resize(width, s.worldRows(height)*pixel.PixelsPerCell)
+	rows, _ := s.worldRows(height)
+	s.world.Resize(width, rows*pixel.PixelsPerCell)
 }
 
-// worldRows is how many rows the pixel area gets out of height.
-func (s *Scene) worldRows(height int) int {
+// worldRows is how many rows the pixel area gets out of height, and
+// whether the dialogue box still fits under it. The scene never takes
+// more than height: when the world would drop below its minimum, the
+// dialogue box gives up its rows first.
+func (s *Scene) worldRows(height int) (rows int, dialogue bool) {
 	cfg := s.opts.Config
 	if height <= 0 {
-		return cfg.Rows
+		return cfg.Rows, true
 	}
-	return max(cfg.MinRows, min(cfg.Rows, height-s.chromeRows()))
+	if avail := height - s.chromeRows(); avail >= cfg.MinRows {
+		return min(cfg.Rows, avail), true
+	}
+	return max(1, min(cfg.Rows, height-censusRows)), false
 }
+
+// censusRows is the census line above the world.
+const censusRows = 1
 
 // chromeRows are the rows around the pixel area: the census line and
 // the dialogue box with its borders.
 func (s *Scene) chromeRows() int {
-	const censusAndBorders = 3
-	return s.opts.Config.DialogueRows + censusAndBorders
+	const borders = 2
+	return censusRows + s.opts.Config.DialogueRows + borders
 }
 
 // Lines renders the census, the world and the dialogue box in width
@@ -219,7 +229,7 @@ func (s *Scene) Lines(k *kit.Kit, width, height int) []string {
 	if c.lines != nil && c.version == s.version && c.k == k && c.width == width && c.height == height {
 		return c.lines
 	}
-	rows := s.worldRows(height)
+	rows, dialogue := s.worldRows(height)
 	s.Resize(width, height)
 	if s.world.layoutDirty {
 		// A new size lays out now, so the frame is never drawn stale.
@@ -238,7 +248,9 @@ func (s *Scene) Lines(k *kit.Kit, width, height int) []string {
 	lines := make([]string, 0, rows+s.chromeRows())
 	lines = append(lines, k.Truncate(s.world.Summary(k), width))
 	lines = append(lines, s.enc.Encode(s.canvas)...)
-	lines = append(lines, s.world.Dialogue(k, width, s.opts.Config.DialogueRows)...)
+	if dialogue {
+		lines = append(lines, s.world.Dialogue(k, width, s.opts.Config.DialogueRows)...)
+	}
 	c.version, c.k, c.width, c.height, c.lines = s.version, k, width, height, lines
 	return lines
 }

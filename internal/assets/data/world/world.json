@@ -1,15 +1,27 @@
 {
   "sheet": "world/sprites.json",
   "background": "background",
-  "variants": [
-    {"b": "chart_3", "h": "chart_4"},
-    {"b": "chart_2", "h": "chart_5"},
-    {"b": "primary", "h": "chart_3"},
-    {"b": "stream_packet", "h": "chart_4"},
-    {"b": "chart_4", "h": "chart_2"}
-  ],
+  "looks": {
+    "skin": [
+      {"s": "skin_1", "z": "skin_1_shade"},
+      {"s": "skin_2", "z": "skin_2_shade"},
+      {"s": "skin_3", "z": "skin_3_shade"}
+    ],
+    "hair": [
+      {"h": "hair_1", "j": "hair_1_light"},
+      {"h": "hair_2", "j": "hair_2_light"},
+      {"h": "hair_3", "j": "hair_3_light"},
+      {"h": "hair_4", "j": "hair_4_light"}
+    ],
+    "shirt": [
+      {"b": "shirt_1", "n": "shirt_1_shade"},
+      {"b": "shirt_2", "n": "shirt_2_shade"},
+      {"b": "shirt_3", "n": "shirt_3_shade"},
+      {"b": "shirt_4", "n": "shirt_4_shade"}
+    ]
+  },
   "tints": {
-    "failed": {"b": "destructive", "h": "destructive"}
+    "failed": {"b": "destructive", "n": "destructive"}
   },
   "styles": {
     "bubble": {"fg": "primary_foreground", "bg": "primary"},
@@ -22,7 +34,7 @@
     "desk_gap": 3,
     "slot_gap": 2,
     "row_gap": 1,
-    "stand": 3
+    "stand": 16
   },
   "text": {
     "lobby": "commons",
