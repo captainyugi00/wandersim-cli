@@ -216,3 +216,23 @@ func TestHistoryIsSent(t *testing.T) {
 		t.Fatalf("second turn sees %d messages, want 3", n)
 	}
 }
+
+func TestClearHidesEarlierTurns(t *testing.T) {
+	p := &scripted{scripts: [][]domain.Chunk{{domain.TextDelta{Text: "ok"}, domain.DoneChunk{}}}}
+	c, store, _ := newConv(t, p, nil)
+	if _, err := collect(c.Send(context.Background(), settings(), "before")); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Mark(context.Background(), settings(), domain.MarkClear, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := collect(c.Send(context.Background(), settings(), "after")); err != nil {
+		t.Fatal(err)
+	}
+	if msgs := p.reqs[len(p.reqs)-1].Messages; len(msgs) != 1 || msgs[0].Text != "after" {
+		t.Fatalf("after a clear the model sees only the new turn: %+v", msgs)
+	}
+	if len(store.msgs) != 5 {
+		t.Fatalf("the transcript keeps everything: %d", len(store.msgs))
+	}
+}

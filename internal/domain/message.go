@@ -42,6 +42,24 @@ type Message struct {
 	ToolCalls  []ToolCall  `json:"tool_calls,omitempty"`
 	ToolResult *ToolResult `json:"tool_result,omitempty"`
 	Usage      Usage       `json:"usage,omitzero"`
+	// Mark makes the message a context boundary.
+	Mark Mark `json:"mark,omitzero"`
+}
+
+// Context returns the part of a transcript the model sees: everything
+// after the last boundary. A compact boundary stays, carrying its
+// summary; a clear boundary is dropped.
+func Context(msgs []Message) []Message {
+	for i := len(msgs) - 1; i >= 0; i-- {
+		switch msgs[i].Mark {
+		case MarkClear:
+			return msgs[i+1:]
+		case MarkCompact:
+			return msgs[i:]
+		case MarkNone:
+		}
+	}
+	return msgs
 }
 
 // Request is everything a provider needs for one model call. When the

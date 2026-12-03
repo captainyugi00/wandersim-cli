@@ -34,6 +34,7 @@ type Store interface {
 // Sender runs one conversation turn.
 type Sender interface {
 	Send(ctx context.Context, s chat.Settings, text string) iter.Seq2[domain.Chunk, error]
+	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string) error
 }
 
 // Controller holds one session's settings.
@@ -111,6 +112,18 @@ func (c *Controller) SetEffort(ctx context.Context, e domain.Effort) error {
 	}
 	c.mu.Lock()
 	c.settings.Effort = e
+	c.mu.Unlock()
+	return nil
+}
+
+// Clear starts a fresh context: later turns see nothing said before. The
+// transcript keeps everything, so /resume and /rewind still can.
+func (c *Controller) Clear(ctx context.Context) error {
+	if err := c.conv.Mark(ctx, c.Settings(), domain.MarkClear, ""); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.lastInput = 0
 	c.mu.Unlock()
 	return nil
 }

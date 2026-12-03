@@ -162,3 +162,22 @@ const (
 var decisionSources = enum.New[DecisionSource]("decision source", "rule", "grant", "user")
 
 func (s DecisionSource) String() string { return decisionSources.Name(s) }
+
+// Mark flags a message that changes what the model sees: a boundary in
+// the append-only transcript.
+type Mark uint8
+
+// Marks.
+const (
+	MarkNone Mark = iota
+	// MarkClear starts a fresh context: nothing before it is sent.
+	MarkClear
+	// MarkCompact replaces everything before it with its text, a summary.
+	MarkCompact
+)
+
+var marks = enum.New[Mark]("mark", "none", "clear", "compact")
+
+func (m Mark) String() string                { return marks.Name(m) }
+func (m Mark) MarshalText() ([]byte, error)  { return []byte(m.String()), nil }
+func (m *Mark) UnmarshalText(b []byte) error { return marks.Unmarshal(m, b) }

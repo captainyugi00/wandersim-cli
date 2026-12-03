@@ -31,8 +31,16 @@ func (s *store) Update(_ context.Context, p ports.MetaPatch) error {
 	return nil
 }
 
-// echo records the settings each turn saw.
-type echo struct{ seen []chat.Settings }
+// echo records the settings each turn saw and the marks appended.
+type echo struct {
+	seen  []chat.Settings
+	marks []domain.Mark
+}
+
+func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, _ string) error {
+	e.marks = append(e.marks, m)
+	return nil
+}
 
 func (e *echo) Send(_ context.Context, s chat.Settings, _ string) iter.Seq2[domain.Chunk, error] {
 	e.seen = append(e.seen, s)
@@ -90,5 +98,21 @@ func TestRename(t *testing.T) {
 	}
 	if c.Name() != "auth refactor" || len(st.patches) != 1 || *st.patches[0].Name != "auth refactor" {
 		t.Fatalf("name %q patches %+v", c.Name(), st.patches)
+	}
+}
+
+func TestClear(t *testing.T) {
+	conv := &echo{}
+	c := New(conv, &slots{}, &store{}, models, chat.Settings{Model: models[0]})
+	for _, err := range c.Send(context.Background(), "x") {
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := c.Clear(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if len(conv.marks) != 1 || conv.marks[0] != domain.MarkClear || c.ContextUsed() != 0 {
+		t.Fatalf("marks %v context %v", conv.marks, c.ContextUsed())
 	}
 }
