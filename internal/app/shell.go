@@ -15,9 +15,11 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/brand/theme"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
 
@@ -31,8 +33,14 @@ type shell struct {
 	close func()
 }
 
+// dirs are where a shell keeps state and where its agents work.
+type dirs struct {
+	State     string
+	Workspace string
+}
+
 // newShell builds the shell model on a fresh stack and session.
-func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell, err error) {
+func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err error) {
 	var cleanup []func()
 	closeAll := func() {
 		for i := len(cleanup) - 1; i >= 0; i-- {
@@ -44,7 +52,7 @@ func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell
 			closeAll()
 		}
 	}()
-	rt, err := newStack(ctx, cfg, stateDir)
+	rt, err := newStack(ctx, cfg, d.State)
 	if err != nil {
 		return nil, err
 	}
@@ -75,10 +83,14 @@ func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell
 	// through the shell. The coding tools plug in here as Tools.
 	prompts := tui.NewPrompts()
 	gate := permission.NewGate(cfg.Permissions, prompts, rt.events, rt.clock, sess.ID())
-	var tools chat.Tools
+	toolset, closeTools, err := newTools(cfg, rt, d.Workspace)
+	if err != nil {
+		return nil, err
+	}
+	cleanup = append(cleanup, closeTools)
 	conv := &chat.Conversation{
 		Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
-		Tools: permission.Guard(tools, gate, mainAgent),
+		Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
 	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	var lastInput atomic.Int64
@@ -111,6 +123,28 @@ func newShell(ctx context.Context, cfg config.Config, stateDir string) (_ *shell
 	return &shell{model: m, rt: rt, close: closeAll}, nil
 }
 
+// newTools builds the coding toolset over a broker rooted at workspace.
+func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(), error) {
+	br, err := fsbroker.Open(fsbroker.Options{
+		Root: workspace, MaxReadSize: int64(cfg.Files.MaxReadSize), LockStripes: cfg.Files.WriteLockStripes,
+		Rationer: rt.gov, Events: rt.events, Clock: rt.clock,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	cat, err := tools.LoadCatalogue(assets.FS())
+	if err != nil {
+		_ = br.Close()
+		return nil, nil, err
+	}
+	set, err := tools.NewSet(cat, append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools))...)
+	if err != nil {
+		_ = br.Close()
+		return nil, nil, err
+	}
+	return set, func() { _ = br.Close() }, nil
+}
+
 // newKit builds the brand kit for the configured theme.
 func newKit(cfg config.Config) (*kit.Kit, error) {
 	themes, err := theme.Load(assets.FS(), theme.Dir, theme.Name(cfg.UI.Theme))
@@ -133,8 +167,8 @@ func newKit(cfg config.Config) (*kit.Kit, error) {
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.
-func runShell(ctx context.Context, cfg config.Config, stateDir string, stdio IO) error {
-	sh, err := newShell(ctx, cfg, stateDir)
+func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO) error {
+	sh, err := newShell(ctx, cfg, d)
 	if err != nil {
 		return err
 	}

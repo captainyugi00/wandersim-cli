@@ -69,6 +69,16 @@ func (c Config) Validate() error {
 		v.fail("model.effort", "unknown effort")
 	}
 
+	v.positive("tools.read_max_lines", c.Tools.ReadMaxLines)
+	v.positive("tools.list_max_entries", c.Tools.ListMaxEntries)
+	v.positive("tools.grep_max_matches", c.Tools.GrepMaxMatches)
+	v.positiveSize("tools.grep_max_file_size", c.Tools.GrepMaxFileSize)
+	v.positiveDur("tools.shell_timeout", c.Tools.ShellTimeout)
+	v.positiveSize("tools.shell_max_output", c.Tools.ShellMaxOutput)
+	if len(c.Tools.Shell[DefaultShell]) == 0 {
+		v.fail("tools.shell", "needs a %q entry", DefaultShell)
+	}
+
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
 	v.positiveDur("retry.max_delay", c.Retry.MaxDelay)

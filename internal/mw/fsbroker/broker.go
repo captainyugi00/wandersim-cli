@@ -233,6 +233,10 @@ func (b *Broker) lockFor(path string) *sync.Mutex {
 	return &b.locks[h.Sum32()%uint32(len(b.locks))] //nolint:gosec // len(locks) is a small positive config value
 }
 
+// FS returns the workspace as a read-only fs.FS, for listing and walking.
+// File content should still be read with Read, which is rationed.
+func (b *Broker) FS() fs.FS { return b.root.FS() }
+
 // Stat describes rel.
 func (b *Broker) Stat(rel string) (fs.FileInfo, error) {
 	info, err := b.root.Stat(clean(rel))

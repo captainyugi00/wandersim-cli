@@ -80,5 +80,9 @@ func start(ctx context.Context, stdio IO) error {
 	if err != nil {
 		return err
 	}
-	return runShell(ctx, cfg, cfg.State.ResolveDir(home), stdio)
+	workspace, err := os.Getwd()
+	if err != nil {
+		return err
+	}
+	return runShell(ctx, cfg, dirs{State: cfg.State.ResolveDir(home), Workspace: workspace}, stdio)
 }
