@@ -153,3 +153,18 @@ request behind both. A side question runs once the current turn ends.
 framed by the `goal` prompt in `prompts.json`, and it survives `/clear`
 and `/compact`. While a goal is set, the header shows it in place of
 the session name, cut to fit.
+
+## Permissions
+
+`/permissions` lists every tool with its effect and what happens when
+it is called:
+
+- runs without asking: no rule, and the effect is not in `permissions.ask`
+- asks first: no rule, and the effect is in `permissions.ask`
+- always allowed, or always denied: a rule
+
+`enter` cycles a tool through default, allow and deny. Backspace revokes
+an "always" answer given in this session. `/permissions <rule> <tool>`
+sets a rule directly (`allow`, `deny` or `default`). Rules apply at once
+to every session and are saved to the settings file. A rule that cannot
+be saved is rolled back.

@@ -178,17 +178,18 @@ func TestCatalogueMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[Name][]string{
-		ModelName:   {"title", "hint", "set", "empty", "more", "price"},
-		EffortName:  {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
-		ColorName:   {"title", "hint", "set"},
-		RenameName:  {"set", "empty"},
-		ClearName:   {"done"},
-		ConfigName:  {"title", "hint", "saved", "unknown", "on", "off", "unset"},
-		BtwName:     {"aside"},
-		GoalName:    {"set", "current", "none", "cleared", "clear_word"},
-		LoopName:    {"stop", "too_fast", "empty"},
-		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},
-		UsageName:   {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
+		ModelName:       {"title", "hint", "set", "empty", "more", "price"},
+		EffortName:      {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
+		ColorName:       {"title", "hint", "set"},
+		RenameName:      {"set", "empty"},
+		ClearName:       {"done"},
+		ConfigName:      {"title", "hint", "saved", "unknown", "on", "off", "unset"},
+		BtwName:         {"aside"},
+		PermissionsName: {"title", "hint", "rule_default", "rule_allow", "rule_deny", "asks", "auto", "granted", "saved", "revoked", "unknown", "legend"},
+		GoalName:        {"set", "current", "none", "cleared", "clear_word"},
+		LoopName:        {"stop", "too_fast", "empty"},
+		ContextName:     {"title", "hint", "system", "tools", "messages", "free", "window"},
+		UsageName:       {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
 	}
 	for name, keys := range want {
 		for _, k := range keys {

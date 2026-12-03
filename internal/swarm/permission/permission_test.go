@@ -3,6 +3,7 @@ package permission
 import (
 	"context"
 	"errors"
+	"slices"
 	"testing"
 	"time"
 
@@ -65,7 +66,7 @@ func TestDecide(t *testing.T) {
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			a, ev := &answers{d: tt.answer}, &events{}
-			g := NewGate(rules, a, ev, clock{}, "s")
+			g := NewGate(NewRuleSet(rules), a, ev, clock{}, "s")
 			d, err := g.Decide(context.Background(), tt.r)
 			if err != nil || d != tt.want || (a.n == 1) != tt.asked {
 				t.Fatalf("decision %v err %v asked %d", d, err, a.n)
@@ -80,7 +81,7 @@ func TestDecide(t *testing.T) {
 
 func TestAlwaysGrantsForTheSession(t *testing.T) {
 	a := &answers{d: domain.AllowAlways}
-	g := NewGate(rules, a, nil, clock{}, "s")
+	g := NewGate(NewRuleSet(rules), a, nil, clock{}, "s")
 	for range 3 {
 		d, err := g.Decide(context.Background(), req("write_file", domain.EffectWrite))
 		if err != nil || !d.Allowed() {
@@ -98,7 +99,7 @@ func TestAlwaysGrantsForTheSession(t *testing.T) {
 	if a.n != 2 {
 		t.Fatal("revoke must ask again")
 	}
-	other := NewGate(rules, a, nil, clock{}, "s2")
+	other := NewGate(NewRuleSet(rules), a, nil, clock{}, "s2")
 	_, _ = other.Decide(context.Background(), req("write_file", domain.EffectWrite))
 	if a.n != 3 {
 		t.Fatal("grants do not cross sessions")
@@ -106,7 +107,7 @@ func TestAlwaysGrantsForTheSession(t *testing.T) {
 }
 
 func TestAskErrorDenies(t *testing.T) {
-	g := NewGate(rules, &answers{err: context.Canceled}, nil, clock{}, "s")
+	g := NewGate(NewRuleSet(rules), &answers{err: context.Canceled}, nil, clock{}, "s")
 	d, err := g.Decide(context.Background(), req("write_file", domain.EffectWrite))
 	if !errors.Is(err, context.Canceled) || d.Allowed() {
 		t.Fatal(d, err)
@@ -126,7 +127,7 @@ func (t *tools) Run(_ context.Context, c domain.ToolCall) domain.ToolResult {
 
 func TestGuard(t *testing.T) {
 	inner := &tools{}
-	g := NewGate(rules, &answers{d: domain.Deny}, nil, clock{}, "s")
+	g := NewGate(NewRuleSet(rules), &answers{d: domain.Deny}, nil, clock{}, "s")
 	guarded := Guard(inner, g, "main")
 	if res := guarded.Run(context.Background(), domain.ToolCall{ID: "1", Name: "write_file"}); !res.IsError || res.Content != deniedResult || inner.ran != 0 {
 		t.Fatalf("denied write ran: %+v", res)
@@ -139,5 +140,27 @@ func TestGuard(t *testing.T) {
 	}
 	if Guard(nil, g, "main") != nil {
 		t.Fatal("no tools stay no tools")
+	}
+}
+
+func TestRuleChangesApplyAtOnce(t *testing.T) {
+	set := NewRuleSet(rules)
+	a := &answers{d: domain.AllowOnce}
+	g := NewGate(set, a, nil, clock{}, "s")
+	write := Request{Agent: "main", Call: domain.ToolCall{Name: "write_file"}, Effect: domain.EffectWrite}
+	stored := set.Set("write_file", RuleDeny)
+	if d, _ := g.Decide(context.Background(), write); d != domain.Deny || !slices.Contains(stored.Deny, "write_file") {
+		t.Fatalf("a deny rule applies to an open gate: %v %+v", d, stored)
+	}
+	set.Set("write_file", RuleAllow)
+	if d, _ := g.Decide(context.Background(), write); d != domain.AllowOnce || a.n != 0 {
+		t.Fatalf("switching to allow replaces the deny: %v", d)
+	}
+	stored = set.Set("write_file", RuleDefault)
+	if d, err := g.Decide(context.Background(), write); err != nil || d != domain.AllowOnce || a.n != 1 || slices.Contains(stored.Allow, "write_file") {
+		t.Fatalf("default asks again for a write: asked %d %+v", a.n, stored)
+	}
+	if set.Rule("write_file") != RuleDefault || len(Rules()) != 3 {
+		t.Fatal("rules")
 	}
 }

@@ -105,8 +105,11 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
+	rules := permission.NewRuleSet(cfg.Permissions)
+	perms := newPermissions(rules, config.File{Path: d.Settings}, toolset.For(mainAgent).Specs())
 	bind := func(sess *session.Session) control.Binding {
-		gate := permission.NewGate(cfg.Permissions, prompts, rt.events, rt.clock, sess.ID())
+		gate := permission.NewGate(rules, prompts, rt.events, rt.clock, sess.ID())
+		perms.bind(gate)
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
 			Prompts: builtin, Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
@@ -137,7 +140,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 			Context: ctl.ContextUsed(),
 		}
 	}
-	cmds, err := newCommands(cfg, rt, ctl, th)
+	cmds, err := newCommands(cfg, rt, ctl, th, perms)
 	if err != nil {
 		return nil, err
 	}
@@ -169,7 +172,7 @@ func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(
 
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
-func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *themes) (*commands.Set, error) {
+func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -190,6 +193,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Compact(ctl),
 		commands.Btw(ctl),
 		commands.Goal(ctl),
+		commands.Permissions(perms),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),

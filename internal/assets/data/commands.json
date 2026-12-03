@@ -216,5 +216,39 @@
       "cleared": "goal cleared",
       "clear_word": "clear"
     }
+  },
+  "permissions": {
+    "description": "manage which tools run without asking",
+    "args": [
+      {
+        "name": "rule",
+        "kind": "choice",
+        "choices": [
+          "default",
+          "allow",
+          "deny"
+        ],
+        "description": "allow, deny, or default to follow the tool's effect"
+      },
+      {
+        "name": "tool",
+        "kind": "text",
+        "description": "a tool, like write_file"
+      }
+    ],
+    "messages": {
+      "title": "permissions",
+      "hint": "enter cycles default → allow → deny · backspace revokes a session grant · esc closes",
+      "rule_default": "default",
+      "rule_allow": "always allowed",
+      "rule_deny": "always denied",
+      "asks": "asks first",
+      "auto": "runs without asking",
+      "granted": "allowed for this session",
+      "saved": "%s · %s · saved for every session",
+      "revoked": "%s · session grant revoked",
+      "unknown": "no tool is called %s",
+      "legend": "rules apply to every session and are saved to the settings file"
+    }
   }
 }

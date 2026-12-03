@@ -82,7 +82,8 @@ card inline in the turn. To answer, use the arrow keys and `enter`, the
 digits `1`–`3`, or a click; `esc` denies. The stream waits while the
 card is open. If the turn ends first, the call is refused. A denied call
 returns an error result to the model and does not run. Grants last for
-the session only. Every decision is kept, with its source (rule, grant
+the session only. Rules live in one `permission.RuleSet` that every
+session's gate reads, so `/permissions` changes apply at once. Every decision is kept, with its source (rule, grant
 or user), and published as a `PermissionDecided` event.
 
 ## Tools
