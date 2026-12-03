@@ -21,4 +21,6 @@ run's summary; this table gets real numbers as each issue lands (#17).
 | benchmark | result | issue |
 |---|---|---|
 | `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.0 µs, 70 allocs | #16 |
+| `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70 ns, 0 allocs (amortized) | #82 |
+| `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104 ns, 2 allocs | #82 |
 | _rest pending_ | | #17 |

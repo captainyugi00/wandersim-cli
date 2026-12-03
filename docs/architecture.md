@@ -30,7 +30,7 @@ app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports �
         mw: governor ─ fsbroker ─ session ─ meter ─ bus
                           │                         │
                           ▼                         ▼
-             ports.Provider ─► ports.Transport   tui (coalesced
+  resilience ► ports.Provider ─► ports.Transport   tui (coalesced
                 (mock | wandersim)   │            frames at the
                                      ▼            configured FPS)
                           wreq sidecar (python, shared)
@@ -45,6 +45,24 @@ app ─► tui ─► commands, swarm, brand ─► mw, adapters ─► ports �
 | bus | non-blocking fan-out of typed events; slow subscribers drop, publishers never block |
 | meter | goroutines, heap, process memory, tokens; read by `/usage` |
 | session | stateless sessions: immutable config + append-only transcript on disk |
+| resilience | wraps the provider: retries with backoff and full jitter, honours `Retry-After`, cuts off stalled tries, resumes broken answers without repeated or missing text |
+
+## Streaming
+
+Tokens are never batched on the way to the screen. The sidecar forwards
+each upstream read as one frame (docs/adr/0002), `adapters/sse` returns
+each event as soon as its blank line arrives, and `mw/resilience`
+forwards each delta the moment it gets it.
+
+When the upstream fails, the failure stays quiet. Retryable errors
+(network, timeouts, 408, 429, 5xx, stalls) are retried within
+`retry.attempts` and `retry.max_elapsed`. Between tries the stream
+carries a `Reconnecting` chunk, which the UI shows as a dim state. If
+answer text had already arrived, the next try asks the model to continue
+that text. Any repeat of its tail is trimmed before display, and a
+`Resumed` chunk marks the seam. Only a spent budget, or an error that
+retrying cannot fix (bad request, auth, credits), reaches the user as an
+error.
 
 ## Swarm (`internal/swarm`)
 

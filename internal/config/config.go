@@ -24,6 +24,7 @@ type Config struct {
 	Context   Context   `json:"context"`
 	Swarm     Swarm     `json:"swarm"`
 	Mock      Mock      `json:"mock"`
+	Retry     Retry     `json:"retry"`
 }
 
 // UI configures rendering and motion.
@@ -114,6 +115,26 @@ type Swarm struct {
 type Mock struct {
 	// TokenDelay paces streamed tokens like a real model.
 	TokenDelay Duration `json:"token_delay"`
+}
+
+// Retry configures how model calls survive an unreliable upstream.
+type Retry struct {
+	// Attempts is the total number of tries, the first included.
+	Attempts int `json:"attempts"`
+	// BaseDelay and MaxDelay bound exponential backoff with full jitter.
+	BaseDelay Duration `json:"base_delay"`
+	MaxDelay  Duration `json:"max_delay"`
+	// MaxElapsed caps the time spent on one call across all tries.
+	MaxElapsed Duration `json:"max_elapsed"`
+	// FirstByteTimeout and StallTimeout abandon a try that sends nothing
+	// at first, or stops sending mid-stream.
+	FirstByteTimeout Duration `json:"first_byte_timeout"`
+	StallTimeout     Duration `json:"stall_timeout"`
+	// OverlapWindow is how many trailing characters of a broken answer a
+	// resumed stream is compared against; MinOverlap is the shortest
+	// repeat treated as a duplicate rather than a coincidence.
+	OverlapWindow int `json:"overlap_window"`
+	MinOverlap    int `json:"min_overlap"`
 }
 
 // homePrefix marks a path relative to the user's home directory.

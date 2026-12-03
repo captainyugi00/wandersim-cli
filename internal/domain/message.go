@@ -41,7 +41,9 @@ type Message struct {
 	Usage      Usage       `json:"usage,omitzero"`
 }
 
-// Request is everything a provider needs for one model call.
+// Request is everything a provider needs for one model call. When the
+// last message is an assistant message, the provider continues that
+// message instead of starting a new one; stream resumption relies on it.
 type Request struct {
 	Model    ModelID    `json:"model"`
 	System   string     `json:"system,omitempty"`

@@ -52,5 +52,15 @@
   },
   "mock": {
     "token_delay": "25ms"
+  },
+  "retry": {
+    "attempts": 6,
+    "base_delay": "250ms",
+    "max_delay": "8s",
+    "max_elapsed": "90s",
+    "first_byte_timeout": "60s",
+    "stall_timeout": "45s",
+    "overlap_window": 512,
+    "min_overlap": 16
   }
 }
