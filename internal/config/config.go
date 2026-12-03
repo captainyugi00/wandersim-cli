@@ -28,6 +28,16 @@ type Config struct {
 	Mock      Mock      `json:"mock"`
 	Retry     Retry     `json:"retry"`
 	Model     Model     `json:"model"`
+	// Permissions are the consent rules for tool calls.
+	Permissions Permissions `json:"permissions"`
+}
+
+// Permissions decide which tool calls run without asking. Deny wins over
+// allow; anything neither names asks when its effect is in Ask.
+type Permissions struct {
+	Ask   []domain.ToolEffect `json:"ask"`
+	Allow []domain.ToolName   `json:"allow"`
+	Deny  []domain.ToolName   `json:"deny"`
 }
 
 // Model configures which model answers and how hard it thinks.

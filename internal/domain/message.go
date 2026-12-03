@@ -25,6 +25,9 @@ type ToolSpec struct {
 	Name        ToolName        `json:"name"`
 	Description string          `json:"description"`
 	Schema      json.RawMessage `json:"schema"`
+	// Effect decides whether calling the tool needs the user's consent.
+	// It is not sent to the model.
+	Effect ToolEffect `json:"-"`
 }
 
 // Message is one transcript entry. Exactly the fields relevant to its role

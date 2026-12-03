@@ -32,6 +32,16 @@ type Text struct {
 	Failed         string `json:"failed"`
 	Interrupted    string `json:"interrupted"`
 	ToolRunning    string `json:"tool_running"`
+	// Permission cards.
+	PermissionQuestion string `json:"permission_question"`
+	PermissionHint     string `json:"permission_hint"`
+	AllowOnce          string `json:"allow_once"`
+	AllowAlways        string `json:"allow_always"`
+	Deny               string `json:"deny"`
+	AllowedOnce        string `json:"allowed_once"`
+	AllowedAlways      string `json:"allowed_always"`
+	Denied             string `json:"denied"`
+	Unanswered         string `json:"unanswered"`
 }
 
 // LoadText decodes the UI copy. Unknown or empty fields are errors, so a

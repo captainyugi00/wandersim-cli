@@ -58,6 +58,11 @@
   "mock": {
     "token_delay": "25ms"
   },
+  "permissions": {
+    "ask": ["write", "exec", "net"],
+    "allow": [],
+    "deny": []
+  },
   "model": {
     "default": "",
     "effort": "medium"

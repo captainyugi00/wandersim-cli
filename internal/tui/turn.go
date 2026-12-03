@@ -35,8 +35,11 @@ type turn struct {
 	entry       *LiveEntry
 	next        func() (domain.Chunk, error, bool)
 	stop        func()
+	ctx         context.Context
 	cancel      context.CancelFunc
 	interrupted bool
+	// asking is the open permission question, if any.
+	asking *pendingAsk
 }
 
 // chunkMsg carries one pulled chunk.
@@ -64,11 +67,11 @@ func (m *Model) startTurn(text string) tea.Cmd {
 	m.turnSeq++
 	entry := newLiveEntry(&m.opts.Text, &m.showThinking)
 	next, stop := iter.Pull2(m.opts.Runner.Send(ctx, text))
-	m.turn = &turn{id: m.turnSeq, prompt: text, entry: entry, next: next, stop: stop, cancel: cancel}
+	m.turn = &turn{id: m.turnSeq, prompt: text, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel}
 	m.transcript.Append(entry)
 	m.transcript.Bottom()
 	m.failedPrompt = ""
-	return tea.Batch(m.turn.pull(), m.animate(entry))
+	return tea.Batch(m.turn.pull(), m.animate(entry), m.opts.Prompts.listen(ctx, m.turnSeq))
 }
 
 // onChunk applies a pulled chunk and asks for the next one.
@@ -96,8 +99,10 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 
 func (m *Model) endTurn(state turnState, failure string) {
 	t := m.turn
-	t.stop()
+	// Cancel first: an open question then returns, and the stream's
+	// iterator can finish.
 	t.cancel()
+	t.stop()
 	t.entry.finish(state, failure)
 	m.turn = nil
 	if m.opts.Info != nil {

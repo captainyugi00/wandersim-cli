@@ -104,3 +104,61 @@ func (s *AgentStatus) UnmarshalText(b []byte) error {
 
 // Terminal reports whether no further transitions follow.
 func (s AgentStatus) Terminal() bool { return s == AgentDone || s == AgentFailed }
+
+// ToolEffect is what a tool can do to the user's machine. Permission
+// rules ask before effects the user has not allowed.
+type ToolEffect uint8
+
+// Tool effects, least to most reach.
+const (
+	EffectRead ToolEffect = iota
+	EffectWrite
+	EffectExec
+	EffectNet
+)
+
+var toolEffects = enum.New[ToolEffect]("tool effect", "read", "write", "exec", "net")
+
+func (e ToolEffect) String() string                { return toolEffects.Name(e) }
+func (e ToolEffect) Valid() bool                   { return toolEffects.Valid(e) }
+func (e ToolEffect) MarshalText() ([]byte, error)  { return []byte(e.String()), nil }
+func (e *ToolEffect) UnmarshalText(b []byte) error { return toolEffects.Unmarshal(e, b) }
+func ParseToolEffect(s string) (ToolEffect, error) { return toolEffects.Parse(s) }
+
+// Decision answers a permission request.
+type Decision uint8
+
+// Decisions.
+const (
+	AllowOnce Decision = iota
+	AllowAlways
+	Deny
+)
+
+var decisions = enum.New[Decision]("decision", "allow_once", "allow_always", "deny")
+
+func (d Decision) String() string                { return decisions.Name(d) }
+func (d Decision) Valid() bool                   { return decisions.Valid(d) }
+func (d Decision) MarshalText() ([]byte, error)  { return []byte(d.String()), nil }
+func (d *Decision) UnmarshalText(b []byte) error { return decisions.Unmarshal(d, b) }
+func Decisions() []Decision                      { return decisions.All() }
+
+// Allowed reports whether the decision lets the call run.
+func (d Decision) Allowed() bool { return d == AllowOnce || d == AllowAlways }
+
+// DecisionSource says who decided a permission request.
+type DecisionSource uint8
+
+// Decision sources.
+const (
+	// ByRule: a configured allow or deny rule, or an effect that never asks.
+	ByRule DecisionSource = iota
+	// ByGrant: an "always" answer given earlier in the session.
+	ByGrant
+	// ByUser: the user answered a prompt.
+	ByUser
+)
+
+var decisionSources = enum.New[DecisionSource]("decision source", "rule", "grant", "user")
+
+func (s DecisionSource) String() string { return decisionSources.Name(s) }

@@ -10,28 +10,8 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/testutil/teaexec"
 )
-
-// pump runs cmd and the commands it leads to, feeding messages back into
-// the model. Animations are off, so nothing sleeps.
-func pump(m tea.Model, cmd tea.Cmd) {
-	queue := []tea.Cmd{cmd}
-	for len(queue) > 0 {
-		c := queue[0]
-		queue = queue[1:]
-		if c == nil {
-			continue
-		}
-		switch msg := c().(type) {
-		case nil:
-		case tea.BatchMsg:
-			queue = append(queue, msg...)
-		default:
-			_, next := m.Update(msg)
-			queue = append(queue, next)
-		}
-	}
-}
 
 // TestShellEndToEnd types a prompt into the wired shell and checks the
 // mock's answer streams into the transcript, usage reaches the status
@@ -51,8 +31,8 @@ func TestShellEndToEnd(t *testing.T) {
 	for _, r := range "hello there" {
 		m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
 	}
-	_, cmd := m.Update(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
-	pump(m, cmd)
+	r := teaexec.New(t, m, nil)
+	r.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
 
 	screen := ansi.Strip(m.View().Content)
 	if !strings.Contains(screen, "> hello there") || !strings.Contains(screen, "mock provider") {
