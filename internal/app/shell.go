@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -13,6 +14,8 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
@@ -64,7 +67,15 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
-	cleanup = append(cleanup, sess.Close)
+	// The controller owns the session once it exists; /resume swaps it.
+	var ctl *control.Controller
+	cleanup = append(cleanup, func() {
+		if ctl != nil {
+			ctl.Close()
+			return
+		}
+		sess.Close()
+	})
 	th, err := newThemes(cfg, config.File{Path: d.Settings})
 	if err != nil {
 		return nil, err
@@ -85,23 +96,38 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	// Every tool call passes the session's permission gate, which asks
 	// through the shell. The coding tools plug in here as Tools.
 	prompts := tui.NewPrompts()
-	gate := permission.NewGate(cfg.Permissions, prompts, rt.events, rt.clock, sess.ID())
 	toolset, closeTools, err := newTools(cfg, rt, d.Workspace)
 	if err != nil {
 		return nil, err
 	}
 	cleanup = append(cleanup, closeTools)
-	conv := &chat.Conversation{
-		Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
-		Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
+	bind := func(sess *session.Session) control.Binding {
+		gate := permission.NewGate(cfg.Permissions, prompts, rt.events, rt.clock, sess.ID())
+		conv := &chat.Conversation{
+			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
+			Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
+		}
+		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
+	}
+	open := func(ctx context.Context, id domain.SessionID) (control.Binding, ports.SessionMeta, []domain.Message, error) {
+		s, err := rt.resumeSession(ctx, id)
+		if err != nil {
+			return control.Binding{}, ports.SessionMeta{}, nil, err
+		}
+		meta, msgs, err := s.Transcript(ctx)
+		if err != nil {
+			s.Close()
+			return control.Binding{}, ports.SessionMeta{}, nil, err
+		}
+		return bind(s), meta, msgs, nil
 	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	builtin, err := chat.LoadPrompts(assets.FS())
 	if err != nil {
 		return nil, err
 	}
-	ctl := control.New(conv, rt.gov, sess, rt.models, settings, control.Options{
-		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact,
+	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
+		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, Open: open,
 	})
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
@@ -162,6 +188,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Rename(ctl),
 		commands.Clear(ctl),
 		commands.Compact(ctl),
+		commands.Resume(sessions{Controller: ctl, store: rt.store, clock: rt.clock}, cfg.UI.PickerRows),
 		commands.Config(newSettingsHost(th.settings, rt.models), settings, panel),
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
 		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, panel),
@@ -200,3 +227,19 @@ func (r meterReading) Reading() commands.Reading {
 		HeapBytes: s.HeapBytes, GoBytes: s.GoBytes, Handles: s.Handles, Budget: uint64(max(0, r.budget)),
 	}
 }
+
+// sessions is /resume's host: the store lists sessions, the controller
+// switches to one.
+type sessions struct {
+	*control.Controller
+	store ports.SessionStore
+	clock ports.Clock
+}
+
+// Sessions implements commands.ResumeHost.
+func (s sessions) Sessions(ctx context.Context) ([]ports.SessionMeta, error) {
+	return s.store.List(ctx)
+}
+
+// Now implements commands.ResumeHost.
+func (s sessions) Now() time.Time { return s.clock.Now() }

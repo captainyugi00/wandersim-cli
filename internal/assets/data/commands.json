@@ -151,5 +151,23 @@
       "off": "off",
       "unset": "unset"
     }
+  },
+  "resume": {
+    "description": "reopen a past session",
+    "args": [
+      {
+        "name": "query",
+        "kind": "text",
+        "description": "filter sessions by name or first prompt"
+      }
+    ],
+    "messages": {
+      "title": "resume a session",
+      "hint": "type to filter · enter opens · esc closes",
+      "detail": "%s ago · %d messages · %s",
+      "none": "no past sessions yet",
+      "untitled": "untitled session",
+      "resumed": "resumed · %s"
+    }
   }
 }

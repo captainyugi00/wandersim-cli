@@ -1,6 +1,9 @@
 package kit
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestNumbers(t *testing.T) {
 	counts := map[int64]string{0: "0", 950: "950", 12_345: "12.3k", 4_500_000: "4.5M"}
@@ -13,6 +16,17 @@ func TestNumbers(t *testing.T) {
 	for n, want := range sizes {
 		if got := Bytes(n); got != want {
 			t.Errorf("Bytes(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestAgo(t *testing.T) {
+	tests := map[time.Duration]string{
+		-time.Second: "0s", 45 * time.Second: "45s", 12 * time.Minute: "12m", 3*time.Hour + 59*time.Minute: "3h", 50 * time.Hour: "2d",
+	}
+	for d, want := range tests {
+		if got := Ago(d); got != want {
+			t.Errorf("Ago(%v) = %q, want %q", d, got, want)
 		}
 	}
 }

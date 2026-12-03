@@ -43,6 +43,14 @@ func newChoiceView(spec Spec, choices []Choice, current string, pick func(ctx co
 	return v
 }
 
+// ChooseWindow is Choose for long lists: at most rows options show, and
+// the window follows the cursor.
+func ChooseWindow(spec Spec, choices []Choice, current string, rows int, pick func(ctx context.Context, value string) Outcome) View {
+	v := newChoiceView(spec, choices, current, pick)
+	v.list.rows = rows
+	return v
+}
+
 // ChooseLive is Choose with a live preview: preview runs for the option
 // under the cursor as it moves, and for current again on cancel.
 func ChooseLive(spec Spec, choices []Choice, current string, pick func(ctx context.Context, value string) Outcome, preview func(value string) Outcome) View {
@@ -103,16 +111,18 @@ func (v *choiceView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 
 // Click picks the clicked option; line 0 is the question.
 func (v *choiceView) Click(ctx context.Context, line int) (Outcome, bool) {
-	if line < 1 || line > len(v.shown) {
+	first, last := v.list.window()
+	if line < 1 || line > last-first {
 		return nil, false
 	}
-	v.list.sel = line - 1
+	v.list.sel = first + line - 1
 	return v.Nav(ctx, NavSelect)
 }
 
 func (v *choiceView) Lines(k *kit.Kit, width int) []string {
-	opts := make([]kit.Option, 0, len(v.shown))
-	for _, c := range v.shown {
+	first, last := v.list.window()
+	opts := make([]kit.Option, 0, last-first)
+	for _, c := range v.shown[first:last] {
 		label := c.Label
 		if c.Value == v.current {
 			label = k.Glyphs().Check + " " + label
@@ -125,5 +135,5 @@ func (v *choiceView) Lines(k *kit.Kit, width int) []string {
 	if v.list.filter != "" {
 		hint += " " + v.list.filter
 	}
-	return splitLines(k.Select(kit.Select{Question: v.spec.Msg("title"), Hint: hint, Options: opts, Cursor: v.list.sel, Width: width}))
+	return splitLines(k.Select(kit.Select{Question: v.spec.Msg("title"), Hint: hint, Options: opts, Cursor: v.list.sel - first, Width: width}))
 }

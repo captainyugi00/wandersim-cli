@@ -16,6 +16,8 @@
   "failed": "%s · %s to retry",
   "interrupted": "interrupted",
   "tool_running": "running",
+  "history_cleared": "context cleared here",
+  "history_compacted": "context compacted here; the summary stands in for what came before",
   "compacted": "context compacted · %s → %s tokens",
   "auto_compacted": "context was nearly full, compacted automatically · %s → %s tokens",
   "permission_question": "Allow %s?",
