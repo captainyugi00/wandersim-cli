@@ -20,6 +20,13 @@ Download the archive for your OS and architecture from
 check it against `checksums.txt`, and put `wandersim` on your `PATH`.
 `wandersim --version` prints the release tag.
 
+Release builds check GitHub Releases for a newer version in the
+background (at most once a day) and show a hint in the status bar.
+`wandersim update --check` checks now. Set `update.policy` to `off` in
+`~/.wandersim/config.json` (or `WANDERSIM_UPDATE__POLICY=off`) to stop
+checking, and `update.channel` to `prerelease` to include release
+candidates.
+
 ## Build
 
 ```sh

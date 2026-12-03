@@ -119,6 +119,17 @@
     "default": "",
     "effort": "medium"
   },
+  "update": {
+    "policy": "notify",
+    "channel": "stable",
+    "repo": "captainyugi00/wandersim-cli",
+    "api": "https://api.github.com",
+    "check_interval": "24h",
+    "check_timeout": "10s",
+    "releases": 20,
+    "max_metadata": "2MiB",
+    "max_redirects": 5
+  },
   "retry": {
     "attempts": 6,
     "base_delay": "250ms",

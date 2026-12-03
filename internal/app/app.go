@@ -14,6 +14,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/buildinfo"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
 // ExitCode is the process exit status returned by [Run].
@@ -58,7 +59,16 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 		_, _ = fmt.Fprintln(stdio.Err, err)
 		return ExitError
 	}
-	if err := start(ctx, stdio); err != nil {
+	cfg, d, err := load()
+	if err != nil {
+		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
+		return ExitError
+	}
+	u := updates{cfg: cfg, stateDir: d.State, info: buildinfo.Get(), open: githubReleases, clock: ports.SystemClock{}}
+	if fs.Arg(0) == updateCommand {
+		return runUpdate(ctx, fs.Args()[1:], stdio, u)
+	}
+	if err := runShell(ctx, cfg, d, stdio, u); err != nil {
 		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
 		return ExitError
 	}
@@ -68,21 +78,21 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 // settingsFile is the user's settings, inside the state directory.
 const settingsFile = "config.json"
 
-// start loads the configuration (defaults, the settings file, then the
-// environment) and runs the shell.
-func start(ctx context.Context, stdio IO) error {
+// load reads the configuration (defaults, the settings file, then the
+// environment) and resolves the directories the CLI works in.
+func load() (config.Config, dirs, error) {
 	home, err := os.UserHomeDir()
 	if err != nil {
-		return err
+		return config.Config{}, dirs{}, err
 	}
 	settings := filepath.Join(config.Defaults().State.ResolveDir(home), settingsFile)
 	cfg, err := config.Load(config.File{Path: settings}, config.Env{})
 	if err != nil {
-		return err
+		return config.Config{}, dirs{}, err
 	}
 	workspace, err := os.Getwd()
 	if err != nil {
-		return err
+		return config.Config{}, dirs{}, err
 	}
-	return runShell(ctx, cfg, dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings}, stdio)
+	return cfg, dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings}, nil
 }

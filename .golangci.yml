@@ -138,6 +138,7 @@ linters:
           files:
             - "**/internal/commands/**"
             - "**/internal/swarm/**"
+            - "**/internal/update/**"
           deny:
             - pkg: "github.com/captainyugi00/wandersim-cli/internal/adapters"
               desc: "see docs/adr/0001-layering.md"

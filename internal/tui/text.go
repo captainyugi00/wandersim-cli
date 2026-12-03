@@ -23,6 +23,7 @@ type Text struct {
 	StatusEffort  string `json:"status_effort"`
 	StatusTokens  string `json:"status_tokens"`
 	StatusContext string `json:"status_context"`
+	StatusUpdate  string `json:"status_update"`
 	ScrollMore    string `json:"scroll_more"`
 	Thinking      string `json:"thinking"`
 	Welcome       string `json:"welcome"`

@@ -4,8 +4,15 @@ import "testing"
 
 func TestGetReturnsStampedValues(t *testing.T) {
 	got := Get()
-	if got.Version != version || got.Commit != commit || got.Date != date {
+	if got.Version != version || got.Commit != commit || got.Date != date || got.Released != (release == releaseStamp) {
 		t.Fatalf("Get() = %+v, want stamped package values", got)
+	}
+}
+
+func TestDevBuildIsNotReleased(t *testing.T) {
+	// Tests are never linked by the release pipeline.
+	if Get().Released {
+		t.Fatal("a test binary claims to be a release build")
 	}
 }
 
