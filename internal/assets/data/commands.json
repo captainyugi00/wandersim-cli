@@ -308,5 +308,32 @@
       "limit": "the demo runs 1 to %d agents",
       "failed": "the world could not open: %v"
     }
+  },
+  "diff": {
+    "description": "every worktree's changes, live, file by file like a pull request",
+    "messages": {
+      "title": "worktrees",
+      "hint": "enter opens · backspace removes an orphan · esc closes",
+      "files_hint": "enter opens a file · esc back",
+      "file_hint": "↑↓ scroll · space b page · n p file · esc back",
+      "workspace": "workspace",
+      "files": "%d changed",
+      "summary": "%d changed against %s",
+      "empty": "no worktrees: the workspace is not a git repository and no agent has one yet",
+      "no_changes": "no changes",
+      "pending": "reading changes…",
+      "binary": "binary file not shown",
+      "large": "large file not shown",
+      "empty_file": "empty file",
+      "untracked": "untracked",
+      "orphan": "left by an ended session",
+      "orphan_open": "%s was left behind · backspace removes it",
+      "reaped": "removed %s",
+      "position": "file %d of %d · lines %d–%d of %d",
+      "change_modified": "M",
+      "change_added": "A",
+      "change_deleted": "D",
+      "change_renamed": "R"
+    }
   }
 }

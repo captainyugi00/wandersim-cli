@@ -231,6 +231,10 @@ type UI struct {
 	ContextGrid GridSize `json:"context_grid"`
 	// HistorySize is how many submitted prompts up/down can recall.
 	HistorySize int `json:"history_size"`
+	// DiffRows is how many diff lines the diff viewer shows at once.
+	DiffRows int `json:"diff_rows"`
+	// TabWidth is how many columns a tab expands to in the diff viewer.
+	TabWidth int `json:"tab_width"`
 }
 
 // GridSize is a grid's columns and rows.

@@ -52,6 +52,35 @@ func (k *Kit) PlainBar(fraction float64, width int) string {
 	return strings.Repeat(k.g.Bar.Full, full) + strings.Repeat(k.g.Bar.Empty, width-full)
 }
 
+// DiffBar renders a change bar like GitHub's: one cell per changed line
+// up to width, split between added and removed lines in proportion,
+// and empty cells for the rest.
+func (k *Kit) DiffBar(added, removed, width int) string {
+	plus, minus, empty := diffCells(added, removed, width)
+	return k.s.added.Render(strings.Repeat(k.g.Bar.Full, plus)) +
+		k.s.removed.Render(strings.Repeat(k.g.Bar.Full, minus)) +
+		k.s.barEmpty.Render(strings.Repeat(k.g.Bar.Empty, empty))
+}
+
+// PlainDiffBar is DiffBar without colors, for a selection bar.
+func (k *Kit) PlainDiffBar(added, removed, width int) string {
+	plus, minus, empty := diffCells(added, removed, width)
+	return strings.Repeat(k.g.Bar.Full, plus+minus) + strings.Repeat(k.g.Bar.Empty, empty)
+}
+
+// diffCells splits a change bar of width cells.
+func diffCells(added, removed, width int) (plus, minus, empty int) {
+	if width <= 0 {
+		return 0, 0, 0
+	}
+	total := max(0, added) + max(0, removed)
+	filled := min(total, width)
+	if total > 0 {
+		plus = barFill(float64(added)/float64(total), filled)
+	}
+	return plus, filled - plus, width - filled
+}
+
 func barFill(fraction float64, width int) int {
 	return int(math.Round(max(0, min(1, fraction)) * float64(width)))
 }

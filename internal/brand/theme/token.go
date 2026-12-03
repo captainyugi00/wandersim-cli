@@ -31,6 +31,9 @@ const (
 	Thinking            Token = "thinking"
 	Selection           Token = "selection"
 	SelectionForeground Token = "selection_foreground"
+	// DiffAdded and DiffRemoved color the lines a diff adds and removes.
+	DiffAdded   Token = "diff_added"
+	DiffRemoved Token = "diff_removed"
 )
 
 // Required lists every token a resolved theme must have.
@@ -41,6 +44,7 @@ func Required() []Token {
 		Stream, StreamWord, StreamPacket,
 		Chart1, Chart2, Chart3, Chart4, Chart5,
 		Success, Warning, Thinking, Selection, SelectionForeground,
+		DiffAdded, DiffRemoved,
 	}
 }
 

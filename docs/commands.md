@@ -23,6 +23,7 @@
 | `/help` | list commands, or describe one | #23 |
 | `/world` | watch the swarm work as a pixel-art world | #45 |
 | `/update` | install the newest release, with live progress | #69 |
+| `/diff` | every worktree's changes, live, like a pull request | #74 |
 
 ## The palette
 
@@ -202,3 +203,29 @@ shows or hides its thinking. Messages between agents appear as speech
 bubbles over the speaker. `/world demo [n]` plays a seeded synthetic
 swarm of `n` agents (bounded by `world.demo` in the config), to see the
 view without a real task. `esc` closes it.
+
+## Diffs
+
+`/diff` opens every checkout the agents work in: your workspace (its
+changes against `HEAD`), each agent's worktree (against the commit it
+started from), and worktrees left behind by sessions that ended. Each
+row shows the owner, a status chip, the branch, a change bar and the
+lines added and removed. The list updates as agents write, within a
+frame of the write settling.
+
+| where | key | does |
+|---|---|---|
+| list | `enter`, click | open a worktree's changed files |
+| list | backspace | remove an orphan, keeping its branch if it has commits |
+| files | `enter`, click | open a file's diff |
+| diff | `↑` `↓` | scroll a line |
+| diff | space, `b` | page down, page up |
+| diff | `n`, `p` | next, previous file |
+| any | `esc` | back, then close |
+
+The diff is unified, in the site's window chrome: hunk headers with the
+enclosing function, old and new line numbers, and `+` and `-` gutters,
+so it reads without color. Added and removed lines take the theme's
+`diff_added` and `diff_removed` colors. Binary files and files over
+`worktree.diff_max_size` are listed but not rendered. `ui.diff_rows`
+sets the diff's height, and `ui.tab_width` how tabs expand.

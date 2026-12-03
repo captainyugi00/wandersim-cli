@@ -28,6 +28,7 @@ type Kit struct {
 type styles struct {
 	text, strong, muted, dim, primary, danger, success, thinking lipgloss.Style
 	inverted, selected, chip, chipOutline, card                  lipgloss.Style
+	added, removed                                               lipgloss.Style
 	barFull, barEmpty, border, cursor                            lipgloss.Style
 }
 
@@ -54,6 +55,8 @@ func New(th theme.Theme, g glyph.Set) *Kit {
 		barEmpty:    base.Foreground(c(theme.Faint)),
 		border:      base.Foreground(c(theme.Border)),
 		cursor:      base.Foreground(c(theme.PrimaryForeground)).Background(c(theme.Primary)),
+		added:       base.Foreground(c(theme.DiffAdded)),
+		removed:     base.Foreground(c(theme.DiffRemoved)),
 	}}
 }
 
@@ -76,6 +79,9 @@ const (
 	ToneDanger
 	ToneSuccess
 	ToneThinking
+	// ToneAdded and ToneRemoved mark what a diff adds and removes.
+	ToneAdded
+	ToneRemoved
 )
 
 // Paint renders s in the given tone.
@@ -95,6 +101,10 @@ func (k *Kit) tone(t Tone) lipgloss.Style {
 		return k.s.danger
 	case ToneSuccess:
 		return k.s.success
+	case ToneAdded:
+		return k.s.added
+	case ToneRemoved:
+		return k.s.removed
 	case ToneThinking:
 		return k.s.thinking
 	default:

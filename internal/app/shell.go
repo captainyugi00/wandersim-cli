@@ -157,7 +157,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	rew.ctl = ctl
 	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up)
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees)
 	if err != nil {
 		return nil, err
 	}
@@ -209,7 +209,8 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
 func newCommands(
-	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder, up commands.UpdateHost,
+	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
+	up commands.UpdateHost, trees *agentTrees,
 ) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
@@ -237,6 +238,9 @@ func newCommands(
 		commands.Goal(ctl),
 		commands.Permissions(perms),
 		commands.Rewind(rew, cfg.UI.PickerRows),
+		commands.Diff(&diffHost{trees: trees}, commands.DiffLayout{
+			Rows: cfg.UI.PickerRows, DiffRows: cfg.UI.DiffRows, TabWidth: cfg.UI.TabWidth, BarWidth: cfg.UI.PriceBarWidth,
+		}),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),
