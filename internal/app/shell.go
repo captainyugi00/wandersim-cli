@@ -12,6 +12,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -97,6 +98,10 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	keys, err := tui.LoadKeymap(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	lexicon, err := markdown.LoadLexicon(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -214,7 +219,8 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	m := tui.New(tui.Options{
 		Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
-		Editor: editor(cfg.Prompts, os.Getenv),
+		Editor:   editor(cfg.Prompts, os.Getenv),
+		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
 	})
 	return &shell{model: m, rt: rt, trees: trees, close: closeAll}, nil
 }

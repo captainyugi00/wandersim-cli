@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -66,6 +67,8 @@ type Options struct {
 	Commands *commands.Set
 	// Prompts brings permission questions from turns into the shell.
 	Prompts *Prompts
+	// Markdown renders answers; nil renders them without highlighting.
+	Markdown *markdown.Renderer
 	// Pages brings browser actions to the live page view.
 	Pages *PageFeed
 	// Editor is the command line that edits a file, which is appended.

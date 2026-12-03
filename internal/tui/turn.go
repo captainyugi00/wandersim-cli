@@ -73,14 +73,21 @@ func (m *Model) startTurn(text string) tea.Cmd {
 func (m *Model) stream(src source) tea.Cmd {
 	ctx, cancel := context.WithCancel(m.opts.context())
 	m.turnSeq++
-	entry := newLiveEntry(&m.opts.Text, &m.showThinking)
-	entry.swarmRows = m.opts.UI.SwarmRows
+	entry := m.newEntry()
 	next, stop := iter.Pull2(src(ctx))
 	m.turn = &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel}
 	m.transcript.Append(entry)
 	m.transcript.Bottom()
 	m.failed = nil
 	return tea.Batch(m.turn.pull(), m.animate(entry), m.opts.Prompts.listen(ctx, m.turnSeq))
+}
+
+// newEntry starts an assistant turn's live entry.
+func (m *Model) newEntry() *LiveEntry {
+	e := newLiveEntry(&m.opts.Text, &m.showThinking)
+	e.swarmRows = m.opts.UI.SwarmRows
+	e.render = m.opts.Markdown
+	return e
 }
 
 // onChunk applies a pulled chunk and asks for the next one.

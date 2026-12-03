@@ -34,6 +34,15 @@ const (
 	// DiffAdded and DiffRemoved color the lines a diff adds and removes.
 	DiffAdded   Token = "diff_added"
 	DiffRemoved Token = "diff_removed"
+	// Link colors links in rendered markdown.
+	Link Token = "link"
+	// Syntax tokens color highlighted code in answers' code blocks.
+	SyntaxKeyword Token = "syntax_keyword"
+	SyntaxType    Token = "syntax_type"
+	SyntaxFunc    Token = "syntax_func"
+	SyntaxString  Token = "syntax_string"
+	SyntaxNumber  Token = "syntax_number"
+	SyntaxComment Token = "syntax_comment"
 )
 
 // Sprite tokens color the pixel people in /world: a dark outline, and
@@ -80,6 +89,7 @@ func Required() []Token {
 		Hair1, Hair1Light, Hair2, Hair2Light, Hair3, Hair3Light, Hair4, Hair4Light,
 		Shirt1, Shirt1Shade, Shirt2, Shirt2Shade, Shirt3, Shirt3Shade, Shirt4, Shirt4Shade,
 		Trousers, TrousersShade,
+		Link, SyntaxKeyword, SyntaxType, SyntaxFunc, SyntaxString, SyntaxNumber, SyntaxComment,
 	}
 }
 

@@ -32,6 +32,10 @@ and `trousers`. Mono keeps them greyscale; the people read through
 value contrast and the outline.
 
 Values live in `internal/assets/data/themes/*.json`, never in Go code.
+Terminal-only tokens color rendered answers: `link` and the `syntax_*`
+tokens of highlighted code. Mono keeps them grey; forest and ember map
+them onto their own palette by reference. The keyword lists live in
+`internal/assets/data/syntax.json`.
 
 ## Type
 
@@ -43,7 +47,7 @@ hierarchy comes from weight (bold), inversion and dimming, not size.
 | site | terminal component |
 |---|---|
 | `> wandersim▮`: wordmark with a block caret, `blink` 1.1 s `steps(1)` | `kit.Caret`, `kit.Wordmark` |
-| window chrome `○ ○ ○   title   [x]` | `kit.Window` |
+| window chrome `○ ○ ○   title   [x]` | `kit.Window`; also frames fenced code in answers, titled with the language |
 | `// section` labels in muted mono | `kit.Section` |
 | `$ command` with a dim `$` | `kit.Prompt` |
 | `? Question (↑↓ enter)` + inverted selection bar with `›` | `kit.Select` |

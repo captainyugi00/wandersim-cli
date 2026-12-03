@@ -91,12 +91,19 @@ would take minutes. Numbers are from the CI budget job (ubuntu-latest).
 | `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70–77 ns, 0 allocs (amortized) | #82 |
 | `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104–108 ns, 2 allocs | #82 |
 | `tui.BenchmarkView500`: one full shell frame with a 500-message transcript, 120×40 | 78 µs, 175 allocs | #19 |
+| `markdown.BenchmarkStreamToken`: append one streamed word to a long markdown answer (headings, lists, a table, a quote, a highlighted code window) and re-render it, width 48 | 22 µs and 108 allocs per token at 5 KB; 31 µs and 110 allocs at 20 KB | #140 |
 | `wordmark.BenchmarkFrame`: render one splash frame | 0.27 ms | #9 |
 | `tui.BenchmarkPagePane`: add one browser frame, render the page pane in theme shades and draw the screen, 120×40 | 0.17 ms, 321 allocs | #59 |
 | `tui.BenchmarkPrepareShot`: decode a 320×200 PNG screenshot and reduce it, off the update loop | 1.4 ms, 20 allocs | #59 |
 | `pixel.BenchmarkReduceScreenshot`: reduce a 1280×800 screenshot to 240×150 luminance pixels | 7.1 ms, 2 allocs | #59 |
 | `pixel.BenchmarkEncode`: draw 40 moving sprites on a 160×80-pixel canvas and encode the changed rows | 0.37–0.42 ms, 275 allocs (12×16 sprites) | #45, #141 |
 | `world.BenchmarkFrame1000`: one `/world` frame of a 1 000-agent demo mid-run (apply due events, step, draw, encode, dialogue box), 120×40 | 0.20–0.25 ms, 360 allocs (12×16 sprites) | #45, #141 |
+
+Markdown answers stay near flat as they grow because a streamed answer
+is split into segments at blank lines and code fences: a segment that
+more text follows is final, rendered once and cached per theme and
+width, and each token re-renders only the open segment. What still
+grows is copying the settled lines into the frame.
 
 The world stays flat as the swarm grows because each room draws at most
 its capacity (`world.max_room_agents`, or what fits) and counts the

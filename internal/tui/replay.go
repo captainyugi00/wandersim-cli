@@ -21,7 +21,7 @@ func (m *Model) replay(msgs []domain.Message) {
 	}
 	turn := func() *LiveEntry {
 		if live == nil {
-			live = newLiveEntry(&m.opts.Text, &m.showThinking)
+			live = m.newEntry()
 			m.transcript.Append(live)
 		}
 		return live

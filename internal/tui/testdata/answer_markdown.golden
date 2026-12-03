@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+1. Survey: map the packages
+2. Edit: run go test
+
+╭──────────────────────────────────────────────────────────────╮
+│ ○ ○ ○                        go                          [x] │
+├──────────────────────────────────────────────────────────────┤
+│ func (s *Session) Close() {                                  │
+│     s.cancel()                                               │
+│ }                                                            │
+╰──────────────────────────────────────────────────────────────╯
+
+Done.
+----------------------------------------------------------------
+>  ask anything · / for commands · shift+enter for a new line
+ WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 

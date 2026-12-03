@@ -54,6 +54,13 @@
     "shirt_4": "#e9efe9",
     "shirt_4_shade": "#aebcb3",
     "trousers": "#34506a",
-    "trousers_shade": "#233a4f"
+    "trousers_shade": "#233a4f",
+    "link": "@chart_2",
+    "syntax_keyword": "@primary",
+    "syntax_type": "@chart_2",
+    "syntax_func": "@foreground",
+    "syntax_string": "@stream",
+    "syntax_number": "@destructive",
+    "syntax_comment": "@muted_foreground"
   }
 }
