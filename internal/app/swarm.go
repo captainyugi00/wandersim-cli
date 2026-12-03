@@ -8,10 +8,14 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/router"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/verify"
 )
@@ -114,17 +118,58 @@ func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.
 	return &swarm{rt: rt, store: store, suite: suite, text: text}, nil
 }
 
-// executor returns an executor running plans for session.
-func (s *swarm) executor(session domain.SessionID) *executor.Executor {
+// executor returns an executor running plans for session. Its events
+// go to the bus and, when set, to progress.
+func (s *swarm) executor(session domain.SessionID, progress router.Publisher) *executor.Executor {
+	events := fanout{s.rt.events}
+	if progress != nil {
+		events = append(events, progress)
+	}
 	return executor.New(executor.Options{
 		Spawner: s.agents, Verifier: s.suite, Pool: s.rt.gov, Slots: s.rt.gov, Changes: s.rt.changes, Leases: s.rt.live,
-		Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session,
+		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session,
 		RetryBudget: s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
 	})
 }
 
 // close releases the swarm store.
 func (s *swarm) close() { _ = s.store.Close() }
+
+// newRouter routes the shell's prompts: agentic ones to the swarm, after
+// the consent card when swarm.ask_first is set; the rest to single.
+// Swarm events carry session()'s ID.
+func newRouter(cfg config.Swarm, sw *swarm, session func() domain.SessionID, single router.Single, asker intent.Asker) (*router.Router, error) {
+	lexicon, err := intent.LoadLexicon(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	planner, err := newPlanner()
+	if err != nil {
+		return nil, err
+	}
+	text, err := router.LoadText(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	return &router.Router{
+		Detector: intent.Detector{Classifier: lexicon, Threshold: float64(cfg.IntentThreshold)},
+		Planner:  planner, Asker: asker, AskFirst: cfg.AskFirst, Validate: sw.suite.Validate,
+		Run: func(ctx context.Context, p plan.Plan, progress router.Publisher) (executor.Result, error) {
+			return sw.executor(session(), progress).Run(ctx, p)
+		},
+		Single: single, Text: text,
+	}, nil
+}
+
+// heldAsker asks for permission with the asking agent's liveness lease
+// held, so waiting on the user never gets a step agent reaped.
+type heldAsker struct{ permission.Asker }
+
+func (a heldAsker) Ask(ctx context.Context, r permission.Request) (domain.Decision, error) {
+	release := liveness.Hold(ctx)
+	defer release()
+	return a.Asker.Ask(ctx, r)
+}
 
 // newPlanner returns the planner: scripted until the wandersim API lands.
 func newPlanner() (plan.Planner, error) {

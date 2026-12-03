@@ -68,6 +68,15 @@ type Text struct {
 	AllowedAlways   string `json:"allowed_always"`
 	Denied          string `json:"denied"`
 	Unanswered      string `json:"unanswered"`
+	// Swarm consent cards and progress.
+	ConsentQuestion string `json:"consent_question"`
+	ConsentSwarm    string `json:"consent_swarm"`
+	ConsentSingle   string `json:"consent_single"`
+	ConsentHint     string `json:"consent_hint"`
+	ConsentSwarmed  string `json:"consent_swarmed"`
+	ConsentSingled  string `json:"consent_singled"`
+	SwarmLayer      string `json:"swarm_layer"`
+	SwarmMore       string `json:"swarm_more"`
 	// Commands.
 	PaletteTitle   string `json:"palette_title"`
 	PaletteHint    string `json:"palette_hint"`

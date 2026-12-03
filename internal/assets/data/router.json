@@ -1,0 +1,4 @@
+{
+  "finished": "Swarm finished: %d agents verified across %d layers.",
+  "failed": "Swarm stopped in %s: %v"
+}

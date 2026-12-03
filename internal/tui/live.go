@@ -48,15 +48,21 @@ const (
 	// blockNote is a quiet line about the turn, such as a compaction.
 	blockNote
 	blockAsk
+	// blockConsent asks whether the prompt runs as a swarm.
+	blockConsent
+	// blockSwarm is a running swarm's progress, replaced as it moves.
+	blockSwarm
 )
 
 // block is one piece of a turn, in arrival order: a run of thinking, a
 // run of answer text, or a tool card.
 type block struct {
-	kind blockKind
-	text strings.Builder
-	card toolCard
-	ask  *askCard
+	kind    blockKind
+	text    strings.Builder
+	card    toolCard
+	ask     *askCard
+	consent *consentCard
+	swarm   domain.SwarmProgress
 }
 
 // LiveEntry is an assistant turn as it streams: thinking, answer text
@@ -82,6 +88,8 @@ type LiveEntry struct {
 	// headers are the rendered line numbers of thinking headers, from the
 	// latest render, so a click can find them.
 	headers []int
+	// swarmRows caps the steps listed per swarm layer (ui.swarm_rows).
+	swarmRows int
 }
 
 func newLiveEntry(text *Text, shown *bool) *LiveEntry {
@@ -100,6 +108,18 @@ func (e *LiveEntry) run(kind blockKind) *block {
 		return e.blocks[n-1]
 	}
 	b := &block{kind: kind}
+	e.blocks = append(e.blocks, b)
+	return b
+}
+
+// swarmBlock returns the turn's swarm progress block, adding it.
+func (e *LiveEntry) swarmBlock() *block {
+	for _, b := range e.blocks {
+		if b.kind == blockSwarm {
+			return b
+		}
+	}
+	b := &block{kind: blockSwarm}
 	e.blocks = append(e.blocks, b)
 	return b
 }
@@ -149,6 +169,8 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 		b := &block{kind: blockNote}
 		fmt.Fprintf(&b.text, format, kit.Count(c.Before), kit.Count(c.After))
 		e.blocks = append(e.blocks, b)
+	case domain.SwarmProgress:
+		e.swarmBlock().swarm = c
 	case domain.UsageChunk, domain.DoneChunk, domain.Resumed:
 	}
 	e.touch()
@@ -163,6 +185,9 @@ func (e *LiveEntry) finish(state turnState, failure string) {
 		}
 		if b.kind == blockAsk && b.ask.open() {
 			b.ask.unanswered = true
+		}
+		if b.kind == blockConsent && b.consent.open() {
+			b.consent.unanswered = true
 		}
 	}
 	e.touch()
@@ -244,6 +269,10 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, e.card(k, b.card, width))
 		case blockAsk:
 			out = append(out, e.askLines(k, b.ask, width, len(out))...)
+		case blockConsent:
+			out = append(out, e.consentLines(k, b.consent, width, len(out))...)
+		case blockSwarm:
+			out = append(out, e.swarmLines(k, b.swarm, width, e.swarmRows)...)
 		case blockNote:
 			out = append(out, k.Truncate(k.Paint(kit.TonePrimary, k.Glyphs().Section)+" "+k.Paint(kit.ToneMuted, b.text.String()), width))
 		}

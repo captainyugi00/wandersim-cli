@@ -1,0 +1,218 @@
+package router
+
+import (
+	"context"
+	"errors"
+	"iter"
+	"strings"
+	"testing"
+
+	"go.uber.org/goleak"
+
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+)
+
+func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
+
+// single answers every prompt with "single".
+type single struct{ calls int }
+
+func (s *single) Send(context.Context, string) iter.Seq2[domain.Chunk, error] {
+	s.calls++
+	return func(yield func(domain.Chunk, error) bool) { yield(domain.TextDelta{Text: "single"}, nil) }
+}
+
+// asker answers with a fixed answer and records the question.
+type asker struct {
+	a   intent.Answer
+	err error
+	q   *intent.Question
+}
+
+func (k *asker) Consent(_ context.Context, q intent.Question) (intent.Answer, error) {
+	k.q = &q
+	return k.a, k.err
+}
+
+// fakeRun publishes a plan's events as an executor would and succeeds,
+// or fails with err.
+func fakeRun(err error) RunFunc {
+	return func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+		pub.Publish(domain.PlanReady{Task: p.Task, Layers: executor.Progress(p, "r")})
+		var res executor.Result
+		for _, l := range p.Layers {
+			pub.Publish(domain.LayerChanged{Layer: l.ID, Status: domain.AgentWorking, Total: len(l.Steps)})
+			lr := executor.LayerResult{Layer: l.ID}
+			for _, s := range l.Steps {
+				id := domain.AgentID("r/" + string(s.ID))
+				pub.Publish(domain.AgentStatusChanged{Meta: domain.Meta{Agent: id}, Status: domain.AgentDone})
+				pub.Publish(domain.AgentSaid{Meta: domain.Meta{Agent: id}, Text: "verified"})
+				lr.Steps = append(lr.Steps, executor.StepResult{Step: s, Agent: id})
+			}
+			res.Layers = append(res.Layers, lr)
+			if err != nil {
+				return res, err
+			}
+			pub.Publish(domain.LayerChanged{Layer: l.ID, Status: domain.AgentDone, Done: len(l.Steps), Total: len(l.Steps)})
+		}
+		return res, ctx.Err()
+	}
+}
+
+func newRouter(t *testing.T, ask *asker, run RunFunc) (*Router, *single) {
+	t.Helper()
+	lex, err := intent.LoadLexicon(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	scripts, err := plan.LoadScripts(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	pl, err := plan.NewScripted(scripts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	text, err := LoadText(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s := &single{}
+	r := &Router{
+		Detector: intent.Detector{Classifier: lex, Threshold: 0.6},
+		Planner:  pl, AskFirst: true, Run: run, Single: s, Text: text,
+	}
+	if ask != nil {
+		r.Asker = ask
+	}
+	return r, s
+}
+
+// collect drains a turn.
+func collect(t *testing.T, seq iter.Seq2[domain.Chunk, error]) ([]domain.SwarmProgress, string, error) {
+	t.Helper()
+	var progress []domain.SwarmProgress
+	var text strings.Builder
+	for c, err := range seq {
+		if err != nil {
+			return progress, text.String(), err
+		}
+		switch c := c.(type) {
+		case domain.SwarmProgress:
+			progress = append(progress, c)
+		case domain.TextDelta:
+			text.WriteString(c.Text)
+		}
+	}
+	return progress, text.String(), nil
+}
+
+const agenticTask = "refactor and rename the config package, then fix the tests"
+
+func TestRouting(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		text   string
+		ask    *asker
+		swarm  bool
+		agents int
+	}{
+		{name: "chat stays single", text: "what does this repo do?", ask: &asker{a: intent.Answer{Swarm: true}}},
+		{name: "declined", text: agenticTask, ask: &asker{a: intent.Answer{Swarm: false}}},
+		{name: "accepted at proposed size", text: agenticTask, ask: &asker{a: intent.Answer{Swarm: true}}, swarm: true},
+		{name: "accepted with more agents", text: agenticTask, ask: &asker{a: intent.Answer{Swarm: true, Agents: 40}}, swarm: true, agents: 40},
+		{name: "no asking", text: agenticTask, swarm: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			r, s := newRouter(t, tc.ask, fakeRun(nil))
+			if tc.ask == nil {
+				r.AskFirst = false
+			}
+			var planned plan.Plan
+			run := r.Run
+			r.Run = func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+				planned = p
+				return run(ctx, p, pub)
+			}
+			progress, text, err := collect(t, r.Send(context.Background(), tc.text))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !tc.swarm {
+				if s.calls != 1 || text != "single" || len(progress) != 0 {
+					t.Fatalf("single path: calls=%d text=%q progress=%d", s.calls, text, len(progress))
+				}
+				return
+			}
+			if s.calls != 0 || len(progress) == 0 {
+				t.Fatalf("swarm path: calls=%d progress=%d", s.calls, len(progress))
+			}
+			if tc.agents > 0 && planned.Steps() != tc.agents {
+				t.Fatalf("planned %d agents, want %d", planned.Steps(), tc.agents)
+			}
+			last := progress[len(progress)-1]
+			for _, l := range last.Layers {
+				for _, st := range l.Steps {
+					if st.Status != domain.AgentDone || st.Note != "verified" {
+						t.Fatalf("final progress %+v", st)
+					}
+				}
+			}
+			if !strings.Contains(text, "verified across") {
+				t.Fatalf("summary %q", text)
+			}
+			if tc.ask != nil && (tc.ask.q == nil || tc.ask.q.Agents == 0) {
+				t.Fatalf("question %+v", tc.ask.q)
+			}
+		})
+	}
+}
+
+func TestFailedRunSummarises(t *testing.T) {
+	r, _ := newRouter(t, nil, fakeRun(executor.ErrLayerFailed))
+	r.AskFirst = false
+	_, text, err := collect(t, r.Send(context.Background(), agenticTask))
+	if err != nil || !strings.Contains(text, "layer-1") {
+		t.Fatalf("text=%q err=%v", text, err)
+	}
+}
+
+func TestConsentErrorEndsTurn(t *testing.T) {
+	boom := errors.New("boom")
+	r, s := newRouter(t, &asker{err: boom}, fakeRun(nil))
+	if _, _, err := collect(t, r.Send(context.Background(), agenticTask)); !errors.Is(err, boom) || s.calls != 0 {
+		t.Fatalf("err=%v calls=%d", err, s.calls)
+	}
+}
+
+// TestStopEarlyJoinsRun: a consumer that stops mid-run cancels the swarm
+// and leaves nothing running (goleak checks).
+func TestStopEarlyJoinsRun(t *testing.T) {
+	started := make(chan struct{})
+	r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+		pub.Publish(domain.PlanReady{Layers: executor.Progress(p, "r")})
+		close(started)
+		<-ctx.Done()
+		return executor.Result{}, ctx.Err()
+	})
+	r.AskFirst = false
+	for c, err := range r.Send(context.Background(), agenticTask) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := c.(domain.SwarmProgress); ok {
+			break
+		}
+	}
+	<-started
+}
+
+func TestLoadText(t *testing.T) {
+	if _, err := LoadText(assets.FS()); err != nil {
+		t.Fatal(err)
+	}
+}
