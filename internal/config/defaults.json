@@ -16,6 +16,7 @@
     "panel_width": 64,
     "meter_bar_width": 12,
     "meter_refresh": "500ms",
+    "context_grid": {"cols": 20, "rows": 5},
     "history_size": 200
   },
   "runtime": {

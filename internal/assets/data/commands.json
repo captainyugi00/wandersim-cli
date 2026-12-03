@@ -105,5 +105,17 @@
       "goroutines": "goroutines",
       "handles": "open handles"
     }
+  },
+  "context": {
+    "description": "see what fills the context window",
+    "messages": {
+      "title": "context",
+      "hint": "esc closes",
+      "system": "system prompt",
+      "tools": "tool definitions",
+      "messages": "conversation",
+      "free": "free",
+      "window": "%s · %s of %s tokens"
+    }
   }
 }

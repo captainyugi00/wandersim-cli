@@ -14,3 +14,42 @@ func EstimateTokens(s string) int64 {
 	n := utf8.RuneCountInString(s)
 	return int64((n + charsPerToken - 1) / charsPerToken)
 }
+
+// Tokens estimates what the message costs in context.
+func (m Message) Tokens() int64 {
+	n := EstimateTokens(m.Text)
+	for _, c := range m.ToolCalls {
+		n += EstimateTokens(string(c.Name)) + EstimateTokens(string(c.Args))
+	}
+	if m.ToolResult != nil {
+		n += EstimateTokens(m.ToolResult.Content)
+	}
+	return n
+}
+
+// Tokens estimates what offering the tool costs in context.
+func (t ToolSpec) Tokens() int64 {
+	return EstimateTokens(string(t.Name)) + EstimateTokens(t.Description) + EstimateTokens(string(t.Schema))
+}
+
+// Footprint is a request's estimated context use, by part.
+type Footprint struct {
+	System   int64
+	Tools    int64
+	Messages int64
+}
+
+// Total is the whole footprint.
+func (f Footprint) Total() int64 { return f.System + f.Tools + f.Messages }
+
+// Footprint estimates the request's context use.
+func (r Request) Footprint() Footprint {
+	f := Footprint{System: EstimateTokens(r.System)}
+	for _, t := range r.Tools {
+		f.Tools += t.Tokens()
+	}
+	for _, m := range r.Messages {
+		f.Messages += m.Tokens()
+	}
+	return f
+}

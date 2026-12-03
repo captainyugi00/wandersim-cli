@@ -49,6 +49,7 @@ func Usage(host UsageHost, p Panel) Command {
 }
 
 type usageView struct {
+	readOnly
 	host    UsageHost
 	spec    Spec
 	panel   Panel
@@ -62,15 +63,6 @@ func (v *usageView) Tick(now time.Time) {
 		return
 	}
 	v.last, v.reading = now, v.host.Reading()
-}
-
-func (v *usageView) Type(string) {}
-
-func (v *usageView) Nav(_ context.Context, n Nav) (Outcome, bool) {
-	if n == NavCancel || n == NavSelect {
-		return None{}, true
-	}
-	return nil, false
 }
 
 func (v *usageView) Lines(k *kit.Kit, width int) []string {
@@ -94,7 +86,5 @@ func (v *usageView) Lines(k *kit.Kit, width int) []string {
 		{Key: m("goroutines"), Value: kit.Count(r.Goroutines)},
 		{Key: m("handles"), Value: kit.Count(r.Handles)},
 	}
-	head := k.Paint(kit.TonePrimary, k.Glyphs().Section) + " " + k.Paint(kit.ToneStrong, m("title")) + " " +
-		k.Paint(kit.ToneMuted, "("+m("hint")+")")
-	return append([]string{k.Truncate(head, width)}, splitLines(k.Receipt(rows, w))...)
+	return append([]string{panelHead(k, v.spec, width)}, splitLines(k.Receipt(rows, w))...)
 }

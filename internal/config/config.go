@@ -103,8 +103,16 @@ type UI struct {
 	MeterBarWidth int `json:"meter_bar_width"`
 	// MeterRefresh is how often live panels reread the meters.
 	MeterRefresh Duration `json:"meter_refresh"`
+	// ContextGrid sizes /context's grid of the context window.
+	ContextGrid GridSize `json:"context_grid"`
 	// HistorySize is how many submitted prompts up/down can recall.
 	HistorySize int `json:"history_size"`
+}
+
+// GridSize is a grid's columns and rows.
+type GridSize struct {
+	Cols int `json:"cols"`
+	Rows int `json:"rows"`
 }
 
 // Runtime configures the middleware governor.

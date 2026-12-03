@@ -29,3 +29,15 @@ func TestContext(t *testing.T) {
 		}
 	}
 }
+
+func TestFootprint(t *testing.T) {
+	r := Request{
+		System:   "12345678",
+		Tools:    []ToolSpec{{Name: "grep", Description: "find"}},
+		Messages: []Message{{Text: "abcd"}, {ToolResult: &ToolResult{Content: "abcdabcd"}}},
+	}
+	f := r.Footprint()
+	if f.System == 0 || f.Tools == 0 || f.Messages == 0 || f.Total() != f.System+f.Tools+f.Messages {
+		t.Fatalf("%+v", f)
+	}
+}
