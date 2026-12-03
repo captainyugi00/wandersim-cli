@@ -205,3 +205,26 @@ Command verifiers run through the shell tool, so each holds a governor
 CPU slot while it runs. By default only `verify` steps run commands;
 implement, test and document steps are held to their scope. Verifiers
 are registered in `internal/app` like tools and commands.
+
+### The world (`swarm/world`, `/world`)
+
+`swarm/world` turns domain events into a top-down office: one room per
+layer, one desk per step category, agents walking, typing, talking and
+finishing as `AgentStatusChanged`, `AgentStreamed`, `AgentSaid`,
+`ToolStarted` and `LayerChanged` arrive. Its layout input is
+`world.Plan` (layers, step categories, assigned agents); without one it
+builds rooms from `LayerChanged` alone and seats unplaced agents in a
+commons room. Past a room's capacity agents become counters, so a
+thousand agents cost what a full room does.
+
+Drawing goes through `brand/pixel`: a canvas of theme colors, sprite
+sheets decoded from `assets/data/world/sprites.json` (roles bound to
+theme tokens, so every theme recolors the art), and an encoder that
+prints two pixels per cell with the half block and re-encodes only the
+rows that changed. `world.colors` picks truecolor or the xterm 256-color
+palette. The world steps at `world.fps`, and the shell stops ticking
+when nothing moves; a bus event wakes it (`commands.Waker`).
+
+`/world` follows the live bus; `/world demo [n]` plays a seeded
+synthetic swarm of `n` agents, so the view can be seen before the
+executor exists.

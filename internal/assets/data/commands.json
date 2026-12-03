@@ -261,5 +261,30 @@
       "done": "rewound to before “%s”",
       "done_files": "rewound to before “%s” · restored %d files: %s"
     }
+  },
+  "world": {
+    "description": "watch the swarm work as a pixel-art world",
+    "args": [
+      {
+        "name": "mode",
+        "kind": "choice",
+        "choices": [
+          "live",
+          "demo"
+        ],
+        "description": "follow the live swarm, or play a synthetic one"
+      },
+      {
+        "name": "agents",
+        "kind": "number",
+        "description": "how many agents the demo runs"
+      }
+    ],
+    "messages": {
+      "title": "world",
+      "hint": "↑↓ agent · enter thinking · esc closes",
+      "limit": "the demo runs 1 to %d agents",
+      "failed": "the world could not open: %v"
+    }
   }
 }

@@ -168,7 +168,11 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 	case commands.Quit:
 		return tea.Quit
 	case commands.Open:
-		m.panel = o.View
+		if c, ok := m.panel.(commands.Closer); ok && m.panel != o.View {
+			c.Close()
+		}
+		m.panel, m.waking = o.View, false
+		m.fitPanel()
 		if _, live := o.View.(commands.Ticker); live {
 			return m.startTicks()
 		}

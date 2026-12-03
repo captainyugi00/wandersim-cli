@@ -102,8 +102,10 @@ type Model struct {
 	blink int
 
 	palette palette
-	// panel is the view a command opened, if any.
-	panel commands.View
+	// panel is the view a command opened, if any; waking is set while a
+	// still panel's Wait runs.
+	panel  commands.View
+	waking bool
 
 	showThinking bool
 	turn         *turn
@@ -160,6 +162,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
+		m.fitPanel()
+	case wakeMsg:
+		return m, m.onWake(msg)
 	case caretTick:
 		if msg.gen == m.blink {
 			m.caretOn = !m.caretOn

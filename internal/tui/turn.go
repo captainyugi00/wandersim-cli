@@ -9,7 +9,6 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
-	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
@@ -171,14 +170,11 @@ func (m *Model) onAnim(msg animTick) tea.Cmd {
 		}
 	}
 	m.animated = live
-	ticker, livePanel := m.panel.(commands.Ticker)
-	if livePanel {
-		ticker.Tick(now)
-	}
+	livePanel := m.tickPanel(now)
 	if len(live) == 0 && !livePanel {
 		m.ticking = false
 		m.animGen++
-		return nil
+		return m.waitPanel()
 	}
 	return m.animTick()
 }

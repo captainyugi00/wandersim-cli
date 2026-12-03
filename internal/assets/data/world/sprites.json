@@ -1,0 +1,197 @@
+{
+  "transparent": ".",
+  "palette": {
+    "h": "chart_4",
+    "s": "foreground",
+    "e": "background",
+    "b": "primary",
+    "l": "muted_foreground",
+    "f": "faint",
+    "F": "card",
+    "G": "muted",
+    "W": "accent",
+    "T": "border",
+    "K": "faint",
+    "D": "chart_4",
+    "L": "faint",
+    "M": "muted_foreground",
+    "S": "stream",
+    "P": "stream_packet",
+    "g": "chart_2",
+    "u": "chart_5",
+    "c": "success",
+    "x": "destructive",
+    "o": "thinking",
+    "p": "primary"
+  },
+  "sprites": {
+    "agent": {
+      "anims": {
+        "walk_down": {
+          "hold": 2,
+          "frames": [
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbb.", ".l..l.", ".f...."],
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", ".bbbbs", ".l..l.", "....f."]
+          ]
+        },
+        "walk_up": {
+          "hold": 2,
+          "frames": [
+            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", ".bbbbs", ".l..l.", ".f...."],
+            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "bbbbbb", "sbbbb.", ".l..l.", "....f."]
+          ]
+        },
+        "walk_left": {
+          "hold": 2,
+          "frames": [
+            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", "..bsb.", "..ll..", "..ff.."],
+            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", ".sbbb.", ".l..l.", "f....f"],
+            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", "..bsb.", "..ll..", "..ff.."],
+            ["..hhh.", ".hhhhh", ".sehhh", ".sssh.", "..bbb.", "..bbbs", "..l.l.", ".f..f."]
+          ]
+        },
+        "idle": {
+          "hold": 9,
+          "frames": [
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hssssh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."]
+          ]
+        },
+        "work": {
+          "hold": 2,
+          "frames": [
+            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", "sbbbb.", ".bbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hhhhhh", ".hhhh.", ".bbbbs", "sbbbb.", ".l..l.", ".f..f."]
+          ]
+        },
+        "talk": {
+          "hold": 3,
+          "frames": [
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sbbbbs", ".l..l.", ".f..f."],
+            [".hhhh.", "hhhhhh", "hesseh", ".sees.", "bbbbbb", "sbbbb.", ".l..l.", ".f..f."]
+          ]
+        },
+        "done": {
+          "hold": 1,
+          "frames": [
+            [".hhhh.", "hhhhhh", "hesseh", ".ssss.", "sbbbbs", ".bbbb.", ".l..l.", ".f..f."]
+          ]
+        },
+        "failed": {
+          "hold": 1,
+          "frames": [
+            ["......", ".hhhh.", "hhhhhh", "hesseh", ".ssss.", "bbbbbb", "sl..ls", ".f..f."]
+          ]
+        }
+      },
+      "mirror": {
+        "walk_right": "walk_left"
+      }
+    },
+    "desk": {
+      "anims": {
+        "idle": {
+          "hold": 1,
+          "frames": [
+            ["..MMMMMM..", "..MSSSSM..", "..MSSSSM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"]
+          ]
+        },
+        "busy": {
+          "hold": 2,
+          "frames": [
+            ["..MMMMMM..", "..MPPSSM..", "..MSPPPM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"],
+            ["..MMMMMM..", "..MPSPPM..", "..MPPSSM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"],
+            ["..MMMMMM..", "..MSPPSM..", "..MPSPPM..", "..MMMMMM..", "DDDDDDDDDD", "L........L", "L........L"]
+          ]
+        }
+      }
+    },
+    "floor": {
+      "anims": {
+        "tile": {
+          "hold": 1,
+          "frames": [
+            ["FFFFFFFF", "FFFFFFFF", "FFFFFFFF", "GFFFFFFF"]
+          ]
+        }
+      }
+    },
+    "wall_top": {
+      "anims": {
+        "tile": {
+          "hold": 1,
+          "frames": [
+            ["TTTT", "WWWW", "WWWW", "KKKK"]
+          ]
+        }
+      }
+    },
+    "wall_bottom": {
+      "anims": {
+        "tile": {
+          "hold": 1,
+          "frames": [
+            ["WWWW", "TTTT"]
+          ]
+        }
+      }
+    },
+    "wall_side": {
+      "anims": {
+        "tile": {
+          "hold": 1,
+          "frames": [
+            ["T"]
+          ]
+        }
+      }
+    },
+    "plant": {
+      "anims": {
+        "idle": {
+          "hold": 1,
+          "frames": [
+            [".g.g.", "ggggg", ".ggg.", "..g..", ".uuu.", ".uuu.", "..u.."]
+          ]
+        }
+      }
+    },
+    "icons": {
+      "anims": {
+        "done": {
+          "hold": 1,
+          "frames": [
+            ["....c", "...c.", "c.c..", ".c...", "....."]
+          ]
+        },
+        "failed": {
+          "hold": 1,
+          "frames": [
+            ["x...x", ".x.x.", "..x..", ".x.x.", "x...x"]
+          ]
+        },
+        "think": {
+          "hold": 4,
+          "frames": [
+            [".....", ".....", ".....", ".....", "o...."],
+            [".....", ".....", ".....", ".....", "o.o.."],
+            [".....", ".....", ".....", ".....", "o.o.o"]
+          ]
+        },
+        "cursor": {
+          "hold": 6,
+          "frames": [
+            [".....", ".....", ".....", "ppppp", ".ppp."],
+            [".....", ".....", ".....", ".....", "ppppp"]
+          ]
+        }
+      }
+    }
+  }
+}

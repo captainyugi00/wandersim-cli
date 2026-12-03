@@ -1,0 +1,55 @@
+package app
+
+import (
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/world"
+)
+
+// worldHost builds /world's scenes: live ones subscribe to the event
+// bus, demo ones play a synthetic swarm.
+type worldHost struct {
+	content *world.Content
+	cfg     config.Config
+	events  *bus.Bus[domain.Event]
+}
+
+func newWorldHost(cfg config.Config, events *bus.Bus[domain.Event]) (*worldHost, error) {
+	c, err := world.LoadContent(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	return &worldHost{content: c, cfg: cfg, events: events}, nil
+}
+
+func (h *worldHost) limits() commands.DemoLimits {
+	return commands.DemoLimits{Default: h.cfg.World.Demo.Agents, Max: h.cfg.World.Demo.MaxAgents}
+}
+
+func (h *worldHost) options() world.SceneOptions {
+	return world.SceneOptions{Content: h.content, Config: h.cfg.World, FPS: h.cfg.UI.FPS}
+}
+
+// Live implements commands.WorldHost: a scene fed by the bus from now on.
+func (h *worldHost) Live() (commands.Scene, error) {
+	sub, err := h.events.Subscribe(h.cfg.Bus.SubscriberBuffer, nil)
+	if err != nil {
+		return nil, err
+	}
+	o := h.options()
+	o.Feed, o.Unsubscribe = sub.C(), sub.Close
+	return world.NewScene(o), nil
+}
+
+// Demo implements commands.WorldHost: n synthetic agents on a made-up
+// plan.
+func (h *worldHost) Demo(n int) (commands.Scene, error) {
+	d := world.NewDemo(h.content, h.cfg.World.Demo, n)
+	plan := d.Plan()
+	o := h.options()
+	o.Plan, o.Source = &plan, d
+	return world.NewScene(o), nil
+}

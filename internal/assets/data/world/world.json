@@ -1,0 +1,75 @@
+{
+  "sheet": "world/sprites.json",
+  "background": "background",
+  "variants": [
+    {"b": "chart_3", "h": "chart_4"},
+    {"b": "chart_2", "h": "chart_5"},
+    {"b": "primary", "h": "chart_3"},
+    {"b": "stream_packet", "h": "chart_4"},
+    {"b": "chart_4", "h": "chart_2"}
+  ],
+  "tints": {
+    "failed": {"b": "destructive", "h": "destructive"}
+  },
+  "styles": {
+    "bubble": {"fg": "primary_foreground", "bg": "primary"},
+    "title": {"fg": "foreground", "bg": "border"},
+    "label": {"fg": "muted_foreground", "bg": "accent"},
+    "counter": {"fg": "muted_foreground", "bg": "accent"}
+  },
+  "layout": {
+    "margin": 2,
+    "desk_gap": 3,
+    "slot_gap": 2,
+    "row_gap": 1,
+    "stand": 3
+  },
+  "text": {
+    "lobby": "commons",
+    "progress": "%s %d/%d",
+    "said": "%s %s",
+    "heard": "%s %s",
+    "tool": "%s",
+    "crowd": "+%d %s%d %s%d %s%d",
+    "rooms_hidden": "+%d rooms",
+    "summary": "%d agents",
+    "working": "%d working",
+    "done": "%d done",
+    "failed": "%d failed",
+    "empty": "no agents yet: run a swarm task, or try /world demo",
+    "who": "%s · %s · %s",
+    "thinking_hidden": "thinking hidden · enter shows it"
+  },
+  "demo": {
+    "session": "demo",
+    "agent": "a%03d",
+    "layers": ["survey", "build", "verify", "ship", "polish", "audit"],
+    "categories": ["explore", "design", "implement", "test", "verify", "document"],
+    "tools": ["read_file", "grep", "write_file", "run_tests", "list_dir"],
+    "thoughts": [
+      "the parser keeps state between calls; that is the bug.",
+      "two callers depend on the old signature, so keep a shim.",
+      "tests cover the happy path only. add the empty case first.",
+      "this loop allocates per item. hoist the buffer."
+    ],
+    "lines": [
+      "reading the module layout.",
+      "found three call sites that need the new type.",
+      "patched the handler and its table test.",
+      "tests pass locally; handing off for review.",
+      "docs updated to match the new flag."
+    ],
+    "handoffs": [
+      "your turn: the api compiles.",
+      "tests green, please review.",
+      "found a nil map on line 42.",
+      "verified. merging the layer.",
+      "need the schema before i start."
+    ],
+    "failures": [
+      "build broke on windows paths.",
+      "verifier rejected the diff."
+    ],
+    "fail_rate": 0.1
+  }
+}

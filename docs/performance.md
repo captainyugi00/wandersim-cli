@@ -11,6 +11,7 @@ Targets the middleware must hold. Measured results are below.
 | idle CLI, no sidecar | < 25 MB RSS, 0% CPU when nothing animates |
 | startup to first frame | < 50 ms |
 | frame render, 500-message transcript | < 1 ms |
+| swarm world frame, 1 000 agents, 120×40 | < 1 ms (the frame budget at `world.fps` 12 is 83 ms) |
 | 1 000 queued agents, mock provider | goroutines bounded by config, heap < 64 MB |
 | concurrent reads of one file | one disk read (single-flight) |
 | sidecar (when networking) | one process total, exits when idle |
@@ -53,3 +54,10 @@ tests runs `goleak.VerifyTestMain`. `internal/archtest` enforces that.
 | `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104–108 ns, 2 allocs | #82 |
 | `tui.BenchmarkView500`: one full shell frame with a 500-message transcript, 120×40 | 78 µs, 175 allocs | #19 |
 | `wordmark.BenchmarkFrame`: render one splash frame | 0.27 ms | #9 |
+| `pixel.BenchmarkEncode`: draw 40 moving sprites on a 160×80-pixel canvas and encode the changed rows | 0.25–0.27 ms, 254 allocs | #45 |
+| `world.BenchmarkFrame1000`: one `/world` frame of a 1 000-agent demo mid-run (apply due events, step, draw, encode, dialogue box), 120×40 | 0.15–0.17 ms, 375 allocs | #45 |
+
+The world stays flat as the swarm grows because each room draws at most
+its capacity (`world.max_room_agents`, or what fits) and counts the
+rest; only drawn agents walk and animate, and unchanged rows are not
+re-encoded.

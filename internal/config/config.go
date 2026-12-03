@@ -32,6 +32,7 @@ type Config struct {
 	// Permissions are the consent rules for tool calls.
 	Permissions Permissions `json:"permissions"`
 	Tools       Tools       `json:"tools"`
+	World       World       `json:"world"`
 	Liveness    Liveness    `json:"liveness"`
 	Browser     Browser     `json:"browser"`
 }

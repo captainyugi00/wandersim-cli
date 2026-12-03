@@ -21,7 +21,8 @@
     "rule": "-",
     "box": { "top_left": "╭", "top_right": "╮", "bottom_left": "╰", "bottom_right": "╯", "horizontal": "─", "vertical": "│", "tee_left": "├", "tee_right": "┤" },
     "ramp_dense": "@#$%&8",
-    "ramp_light": "*+=-:."
+    "ramp_light": "*+=-:.",
+    "half_block": "▀"
   },
   "ascii": {
     "caret": "_",
@@ -45,6 +46,7 @@
     "rule": "-",
     "box": { "top_left": "+", "top_right": "+", "bottom_left": "+", "bottom_right": "+", "horizontal": "-", "vertical": "|", "tee_left": "+", "tee_right": "+" },
     "ramp_dense": "@#$%&8",
-    "ramp_light": "*+=-:."
+    "ramp_light": "*+=-:.",
+    "half_block": " "
   }
 }
