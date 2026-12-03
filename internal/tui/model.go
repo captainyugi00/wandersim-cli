@@ -65,6 +65,8 @@ type Options struct {
 	Prompts *Prompts
 	// Pages brings browser actions to the live page view.
 	Pages *PageFeed
+	// Editor is the command line that edits a file, which is appended.
+	Editor []string
 	// Now is the clock for motion; nil means time.Now.
 	Now func() time.Time
 	// After delivers msg after d; nil means tea.Tick. Tests make it
@@ -215,6 +217,8 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case pageMsg:
 		m.page.add(msg.frames, m.opts.UI.Page.History)
 		return m, m.listenPages()
+	case editedMsg:
+		return m, m.onEdited(msg)
 	case tea.MouseClickMsg:
 		return m, m.click(msg.Mouse())
 	case tea.PasteMsg:

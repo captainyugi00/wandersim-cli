@@ -34,8 +34,12 @@ var ErrStepLimit = errors.New("chat: turn exceeded its step limit")
 // Settings are a conversation's per-turn choices. They are a value: the
 // owner swaps them (a /model or /effort command) between turns.
 type Settings struct {
-	Model    domain.Model
-	Effort   domain.Effort
+	Model  domain.Model
+	Effort domain.Effort
+	// Prompt is the system prompt the user chose for the model, sent
+	// first and as written; empty means none.
+	Prompt string
+	// System is what the CLI adds after it: the runtime manual.
 	System   string
 	MaxSteps int
 	// Goal is the session's goal, kept in the system prompt.

@@ -94,8 +94,19 @@ func (c Config) Validate() error {
 	v.positiveSize("tools.grep_max_file_size", c.Tools.GrepMaxFileSize)
 	v.positiveDur("tools.shell_timeout", c.Tools.ShellTimeout)
 	v.positiveSize("tools.shell_max_output", c.Tools.ShellMaxOutput)
-	if len(c.Tools.Shell[DefaultShell]) == 0 {
-		v.fail("tools.shell", "needs a %q entry", DefaultShell)
+	v.byOS("tools.shell", c.Tools.Shell)
+
+	v.nonEmpty("prompts.dir", c.Prompts.Dir)
+	v.nonEmpty("prompts.project_dir", c.Prompts.ProjectDir)
+	v.byOS("prompts.editor", c.Prompts.Editor)
+	v.positive("prompts.preview_lines", c.Prompts.PreviewLines)
+	if c.Prompts.Default != "" && !c.Prompts.Default.Valid() {
+		v.fail("prompts.default", "%q is not a prompt name", c.Prompts.Default)
+	}
+	for model, name := range c.Prompts.Assign {
+		if !name.Valid() {
+			v.fail("prompts.assign."+string(model), "%q is not a prompt name", name)
+		}
 	}
 
 	v.positive("ui.palette_rows", c.UI.PaletteRows)
@@ -238,6 +249,12 @@ func (v *validator) positiveSize(path string, s ByteSize) {
 func (v *validator) nonEmpty(path, s string) {
 	if s == "" {
 		v.fail(path, "must not be empty")
+	}
+}
+
+func (v *validator) byOS(path string, b ByOS) {
+	if len(b[DefaultShell]) == 0 {
+		v.fail(path, "needs a %q entry", DefaultShell)
 	}
 }
 

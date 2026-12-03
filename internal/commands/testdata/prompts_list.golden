@@ -1,0 +1,11 @@
+// system prompts (enter assigns or clears · type filters · esc closes)
+  glm-5.4 runs coder
+    base     user    default · plain and short
+› ✓ coder    project careful engineer                                   
+    reviewer user    strict reviewer
+  ----------------------------------------------------------------------
+  You are a careful engineer.
+  Read before you write.
+  Run the tests.
+  …
+  /prompts new|edit|delete|default <name> · ~/.wandersim/prompts

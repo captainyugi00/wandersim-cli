@@ -20,6 +20,7 @@
 | `/mcp` | manage MCP servers | #37 |
 | `/permissions` | manage allow and deny rules | #38 |
 | `/rewind` | roll back conversation and file edits | #39 |
+| `/prompts` | write system prompts and pick one per model | #80 |
 | `/help` | list commands, or describe one | #23 |
 | `/world` | watch the swarm work as a pixel-art world | #45 |
 | `/update` | install the newest release, with live progress | #69 |
@@ -229,3 +230,36 @@ so it reads without color. Added and removed lines take the theme's
 `diff_added` and `diff_removed` colors. Binary files and files over
 `worktree.diff_max_size` are listed but not rendered. `ui.diff_rows`
 sets the diff's height, and `ui.tab_width` how tabs expand.
+
+## System prompts
+
+Each model runs with a system prompt the user writes. Prompts are
+markdown files, one per prompt, named `<name>.md`:
+
+- `~/.wandersim/prompts` (`prompts.dir`, under the state directory)
+- `.wandersim/prompts` in the workspace (`prompts.project_dir`); a
+  project prompt wins over a user prompt of the same name
+
+A file may open with front matter between `---` lines carrying `name:`
+and `description:`. The rest is the prompt, sent first and as written.
+The CLI only appends its generated runtime manual (`swarm/manual`) and
+the session goal, if any.
+
+`/prompts` lists the library with a preview of the prompt under the
+cursor and says which prompt the current model runs with. `enter`
+assigns the prompt to the current model; `enter` on the assigned one
+takes it away. Typing filters.
+
+| command | does |
+|---|---|
+| `/prompts new <name>` | writes a prompt from a template and opens it in the editor |
+| `/prompts edit <name>` | opens the prompt's file in the editor |
+| `/prompts delete <name>` | deletes it; models that used it lose it |
+| `/prompts assign [name]` | gives the current model the prompt; no name takes it away |
+| `/prompts default [name]` | the prompt of models without their own; no name clears it |
+
+The editor is `$VISUAL`, else `$EDITOR`, else `prompts.editor` for the
+OS. The shell hands it the terminal and rereads the library when it
+exits. Assignments (`prompts.assign`, model to prompt) and the default
+(`prompts.default`) are saved to the settings file. The prompt follows
+the active model, so `/model` and `/resume` switch it too.

@@ -163,6 +163,17 @@
     "max_download": "256MiB",
     "download_timeout": "10m"
   },
+  "prompts": {
+    "dir": "prompts",
+    "project_dir": ".wandersim/prompts",
+    "default": "",
+    "assign": {},
+    "editor": {
+      "windows": ["notepad"],
+      "default": ["vi"]
+    },
+    "preview_lines": 6
+  },
   "retry": {
     "attempts": 6,
     "base_delay": "250ms",

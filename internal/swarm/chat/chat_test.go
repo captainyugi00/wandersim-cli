@@ -12,6 +12,7 @@ import (
 
 	"go.uber.org/goleak"
 
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
@@ -301,5 +302,27 @@ func TestGoalJoinsTheSystemPrompt(t *testing.T) {
 		if got := c.system(Settings{System: tt.system, Goal: tt.goal}); got != tt.want {
 			t.Errorf("%q + %q = %q, want %q", tt.system, tt.goal, got, tt.want)
 		}
+	}
+}
+
+func TestManualFollowsTheUsersPrompt(t *testing.T) {
+	c := &Conversation{Prompts: Prompts{Goal: "goal: %s"}}
+	tests := []struct {
+		prompt, goal, want string
+	}{
+		{"", "", "manual"},
+		{"  my prompt\n", "", "  my prompt\n\n\nmanual"},
+		{"mine", "ship it", "mine\n\nmanual\n\ngoal: ship it"},
+	}
+	for _, tt := range tests {
+		if got := c.system(Settings{Prompt: tt.prompt, System: "manual", Goal: tt.goal}); got != tt.want {
+			t.Errorf("%q + %q = %q, want %q", tt.prompt, tt.goal, got, tt.want)
+		}
+	}
+}
+
+func TestBuiltinPrompts(t *testing.T) {
+	if _, err := LoadPrompts(assets.FS()); err != nil {
+		t.Fatal(err)
 	}
 }

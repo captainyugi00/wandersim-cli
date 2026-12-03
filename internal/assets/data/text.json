@@ -58,5 +58,6 @@
   "palette_empty": "no matching command",
   "unknown_command": "unknown command %s · %s lists them",
   "command_usage": "%v · usage: %s",
-  "busy": "an answer is still running"
+  "busy": "an answer is still running",
+  "no_editor": "no editor is set · set $EDITOR or prompts.editor"
 }

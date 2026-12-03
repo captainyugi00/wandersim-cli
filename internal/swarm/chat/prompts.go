@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+	"strings"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
@@ -54,15 +55,23 @@ func LoadPrompts(fsys fs.FS) (Prompts, error) {
 	return p, nil
 }
 
-// system is the system prompt for settings s: the configured prompt, then
-// the goal if one is set.
+// partSep separates the parts of a system prompt.
+const partSep = "\n\n"
+
+// system is the system prompt for settings s: the user's prompt as
+// written, then the CLI's runtime manual, then the goal if one is set.
 func (c *Conversation) system(s Settings) string {
-	if s.Goal == "" {
-		return s.System
+	parts := make([]string, 0, systemParts)
+	for _, p := range []string{s.Prompt, s.System} {
+		if p != "" {
+			parts = append(parts, p)
+		}
 	}
-	goal := fmt.Sprintf(c.Prompts.Goal, s.Goal)
-	if s.System == "" {
-		return goal
+	if s.Goal != "" {
+		parts = append(parts, fmt.Sprintf(c.Prompts.Goal, s.Goal))
 	}
-	return s.System + "\n\n" + goal
+	return strings.Join(parts, partSep)
 }
+
+// systemParts is the most parts a system prompt has.
+const systemParts = 3

@@ -58,6 +58,9 @@ type Options struct {
 	// Restore puts back every file the session changed at or after a
 	// time, for Rewind, and returns their paths.
 	Restore func(ctx context.Context, since time.Time) ([]string, error)
+	// Prompt returns the system prompt the user chose for a model; empty
+	// means none. Nil keeps the starting settings' prompt.
+	Prompt func(model domain.ModelID) string
 }
 
 // ErrNoTurn is returned when a rewind names no prompt in the context.
@@ -155,11 +158,17 @@ func (c *Controller) Resume(ctx context.Context, id domain.SessionID) ([]domain.
 // Models returns the catalogue.
 func (c *Controller) Models() []domain.Model { return c.models }
 
-// Settings returns the current settings.
+// Settings returns the current settings. The user's prompt is the one
+// the current model runs with now, so it follows /model, /resume and
+// changes to the prompt library.
 func (c *Controller) Settings() chat.Settings {
 	c.mu.Lock()
-	defer c.mu.Unlock()
-	return c.settings
+	s := c.settings
+	c.mu.Unlock()
+	if c.opts.Prompt != nil {
+		s.Prompt = c.opts.Prompt(s.Model.ID)
+	}
+	return s
 }
 
 // Name returns the session's display name.

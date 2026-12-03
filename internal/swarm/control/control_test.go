@@ -236,6 +236,31 @@ func TestAutoCompact(t *testing.T) {
 	}
 }
 
+func TestSystemPromptFollowsTheModel(t *testing.T) {
+	prompts := map[domain.ModelID]string{"a": "prompt a"}
+	conv := &echo{}
+	open := func(_ context.Context, id domain.SessionID) (Binding, ports.SessionMeta, []domain.Message, error) {
+		return Binding{ID: id, Conv: conv, Store: &store{}}, ports.SessionMeta{ID: id, Model: "a"}, nil, nil
+	}
+	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{
+		Open: open, Prompt: func(m domain.ModelID) string { return prompts[m] },
+	})
+	c.SetSystem("manual")
+	if s := c.Settings(); s.Prompt != "prompt a" || s.System != "manual" {
+		t.Fatal("the starting model's prompt, next to the manual")
+	}
+	if _, err := c.SetModel(context.Background(), "b"); err != nil || c.Settings().Prompt != "" {
+		t.Fatalf("model b has none: %v", err)
+	}
+	prompts["b"] = "prompt b"
+	if _, err := drain(t, c.Send(context.Background(), "x")); err != nil || conv.seen[0].Prompt != "prompt b" {
+		t.Fatalf("a newly assigned prompt reaches the next turn: %v %+v", err, conv.seen)
+	}
+	if _, err := c.Resume(context.Background(), "s2"); err != nil || c.Settings().Prompt != "prompt a" {
+		t.Fatalf("resume brings the session's model and its prompt: %v", err)
+	}
+}
+
 func TestResume(t *testing.T) {
 	high := domain.EffortHigh
 	closed := 0
