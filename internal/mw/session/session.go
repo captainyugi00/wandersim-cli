@@ -103,17 +103,31 @@ func (s *Session) Append(ctx context.Context, agent domain.AgentID, model domain
 		return fmt.Errorf("session: %w", err)
 	}
 	for _, m := range msgs {
-		if m.Usage.Total() == 0 {
-			continue
-		}
-		cost := model.Cost(m.Usage)
-		s.deps.Meter.Record(agent, m.Usage, cost)
-		s.deps.Events.Publish(domain.UsageRecorded{
-			Meta:  domain.Meta{At: s.deps.Clock.Now(), Session: s.id, Agent: agent},
-			Usage: m.Usage, Cost: cost,
-		})
+		s.spend(agent, model, m.Usage)
 	}
 	return nil
+}
+
+// Spend meters usage that no stored message carries, such as a side
+// question's, priced at model's rates.
+func (s *Session) Spend(agent domain.AgentID, model domain.Model, u domain.Usage) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	if !s.closed {
+		s.spend(agent, model, u)
+	}
+}
+
+func (s *Session) spend(agent domain.AgentID, model domain.Model, u domain.Usage) {
+	if u.Total() == 0 {
+		return
+	}
+	cost := model.Cost(u)
+	s.deps.Meter.Record(agent, u, cost)
+	s.deps.Events.Publish(domain.UsageRecorded{
+		Meta:  domain.Meta{At: s.deps.Clock.Now(), Session: s.id, Agent: agent},
+		Usage: u, Cost: cost,
+	})
 }
 
 // Transcript reads the full transcript back from the store.

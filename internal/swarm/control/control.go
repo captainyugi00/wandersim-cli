@@ -50,6 +50,8 @@ type Options struct {
 	AutoCompactAt float64
 	// CompactPrompt asks the model for the summary.
 	CompactPrompt string
+	// BtwPrompt frames a side question.
+	BtwPrompt string
 	// Open reopens stored sessions, for Resume.
 	Open Opener
 }
@@ -67,8 +69,8 @@ type Store interface {
 // Sender runs one conversation turn.
 type Sender interface {
 	Send(ctx context.Context, s chat.Settings, text string) iter.Seq2[domain.Chunk, error]
-	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string, usage domain.Usage) error
-	Summarize(ctx context.Context, s chat.Settings, instruction string) iter.Seq2[domain.Chunk, error]
+	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string) error
+	Aside(ctx context.Context, s chat.Settings, instruction string) iter.Seq2[domain.Chunk, error]
 	Footprint(ctx context.Context, s chat.Settings) (domain.Footprint, error)
 }
 
@@ -204,7 +206,7 @@ func (c *Controller) SetEffort(ctx context.Context, e domain.Effort) error {
 // Clear starts a fresh context: later turns see nothing said before. The
 // transcript keeps everything, so /resume and /rewind still can.
 func (c *Controller) Clear(ctx context.Context) error {
-	if err := c.bound().Conv.Mark(ctx, c.Settings(), domain.MarkClear, "", domain.Usage{}); err != nil {
+	if err := c.bound().Conv.Mark(ctx, c.Settings(), domain.MarkClear, ""); err != nil {
 		return err
 	}
 	c.mu.Lock()
@@ -256,6 +258,27 @@ func (c *Controller) Send(ctx context.Context, text string) iter.Seq2[domain.Chu
 // Compact replaces the context with the model's summary of it, streaming
 // the summary as it is written. focus, if any, says what to keep.
 func (c *Controller) Compact(ctx context.Context, focus string) iter.Seq2[domain.Chunk, error] {
+	return c.holding(ctx, func(ctx context.Context, yield func(domain.Chunk, error) bool) {
+		c.compact(ctx, focus, false, yield)
+	})
+}
+
+// Btw streams the answer to a side question asked over the current
+// context. Neither the question nor the answer is stored, so later turns
+// never see them; the call's tokens are metered.
+func (c *Controller) Btw(ctx context.Context, question string) iter.Seq2[domain.Chunk, error] {
+	return c.holding(ctx, func(ctx context.Context, yield func(domain.Chunk, error) bool) {
+		for ch, err := range c.bound().Conv.Aside(ctx, c.Settings(), c.opts.BtwPrompt+"\n\n"+question) {
+			if !yield(ch, err) || err != nil {
+				return
+			}
+		}
+	})
+}
+
+// holding runs fn as a stream while the controller counts as busy and
+// holds a model slot.
+func (c *Controller) holding(ctx context.Context, fn func(ctx context.Context, yield func(domain.Chunk, error) bool)) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
 		c.busy.Add(1)
 		defer c.busy.Add(-1)
@@ -265,7 +288,7 @@ func (c *Controller) Compact(ctx context.Context, focus string) iter.Seq2[domain
 			return
 		}
 		defer release()
-		c.compact(ctx, focus, false, yield)
+		fn(ctx, yield)
 	}
 }
 
@@ -282,13 +305,9 @@ func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield
 		instruction += "\n\n" + focus
 	}
 	var summary strings.Builder
-	var usage domain.Usage
-	for ch, err := range conv.Summarize(ctx, s, instruction) {
-		switch ch := ch.(type) {
-		case domain.TextDelta:
-			summary.WriteString(ch.Text)
-		case domain.UsageChunk:
-			usage = usage.Add(ch.Usage)
+	for ch, err := range conv.Aside(ctx, s, instruction) {
+		if d, ok := ch.(domain.TextDelta); ok {
+			summary.WriteString(d.Text)
 		}
 		if !yield(ch, err) || err != nil {
 			return
@@ -299,7 +318,7 @@ func (c *Controller) compact(ctx context.Context, focus string, auto bool, yield
 		yield(nil, ErrEmptySummary)
 		return
 	}
-	if err := conv.Mark(ctx, s, domain.MarkCompact, text, usage); err != nil {
+	if err := conv.Mark(ctx, s, domain.MarkCompact, text); err != nil {
 		yield(nil, err)
 		return
 	}

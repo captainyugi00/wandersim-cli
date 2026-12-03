@@ -135,3 +135,12 @@ A line above the prompt shows the run count and when the next run
 starts. A loop ends with `/loop stop`, after `loop.max_runs` runs, or
 when a run fails or is interrupted. The shell owns the schedule: wake-ups
 are Bubble Tea ticks, and a stale one from a stopped loop does nothing.
+
+## Side questions
+
+`/btw <question>` asks something without derailing the work. The model
+answers over the current context, with no tools. The answer streams like
+a turn, but neither the question nor the answer is stored, so later
+turns never see them. Its tokens are still metered (`Session.Spend`).
+`/compact` and `/btw` share `chat.Conversation.Aside`, the one-off
+request behind both. A side question runs once the current turn ends.
