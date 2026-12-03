@@ -307,6 +307,29 @@ func TestFromPlan(t *testing.T) {
 	}
 }
 
+// TestPlanReadyLaysOutRooms: the executor's PlanReady event lays the
+// world out with every agent assigned to its layer and desk.
+func TestPlanReadyLaysOutRooms(t *testing.T) {
+	w := New(content(t), cfg())
+	w.Apply(domain.PlanReady{Layers: []domain.LayerProgress{
+		{Layer: "layer-1", Total: 1, Steps: []domain.StepProgress{{Step: "a", Agent: "r/a", Category: "explore"}}},
+		{Layer: "layer-2", Total: 2, Steps: []domain.StepProgress{
+			{Step: "b", Agent: "r/b", Category: "implement"}, {Step: "c", Agent: "r/c", Category: "test"},
+		}},
+	}})
+	r := w.byLayer["layer-2"]
+	if r == nil || !r.planned || len(r.cats) != 2 {
+		t.Fatalf("room %+v", r)
+	}
+	if got := w.assigned["r/c"]; got.layer != "layer-2" || got.cat != "test" {
+		t.Fatalf("assignment %+v", got)
+	}
+	w.Apply(domain.AgentStatusChanged{Meta: meta("r/b"), Status: domain.AgentWorking})
+	if w.agents["r/b"].room != r {
+		t.Fatal("an assigned agent should appear in its layer's room")
+	}
+}
+
 func TestLogCap(t *testing.T) {
 	var l log
 	for range 100 {

@@ -56,6 +56,20 @@ func FromPlan(p plan.Plan, assign func(domain.StepID) domain.AgentID) Plan {
 	return out
 }
 
+// FromProgress lays the world out from the plan a PlanReady event
+// carries, every step's agent assigned.
+func FromProgress(layers []domain.LayerProgress) Plan {
+	out := Plan{Layers: make([]Layer, 0, len(layers))}
+	for _, l := range layers {
+		layer := Layer{ID: l.Layer, Name: string(l.Layer), Steps: make([]Step, 0, len(l.Steps))}
+		for _, s := range l.Steps {
+			layer.Steps = append(layer.Steps, Step{ID: s.Step, Category: Category(s.Category), Agent: s.Agent})
+		}
+		out.Layers = append(out.Layers, layer)
+	}
+	return out
+}
+
 // categories returns the layer's distinct categories in step order.
 func (l Layer) categories() []Category {
 	var out []Category

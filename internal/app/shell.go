@@ -177,7 +177,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.Store) (*tools.Set, *fsbroker.Broker, error) {
 	br, err := fsbroker.Open(fsbroker.Options{
 		Root: workspace, MaxReadSize: int64(cfg.Files.MaxReadSize), LockStripes: cfg.Files.WriteLockStripes,
-		Rationer: rt.gov, Events: rt.events, Clock: rt.clock, Checkpoint: cps,
+		Rationer: rt.gov, Events: fanout{rt.events, rt.changes}, Clock: rt.clock, Checkpoint: cps,
 	})
 	if err != nil {
 		return nil, nil, err

@@ -142,3 +142,35 @@ type WorktreeChanged struct {
 }
 
 func (WorktreeChanged) isEvent() {}
+
+// PlanReady announces a swarm's plan just before it runs: every layer
+// and every step with the agent assigned to it, so views (the world)
+// can lay out rooms and desks up front.
+type PlanReady struct {
+	Meta
+	Task   string
+	Layers []LayerProgress
+}
+
+func (PlanReady) isEvent() {}
+
+// LayerProgress is one layer of a swarm plan and where it stands.
+type LayerProgress struct {
+	Layer  LayerID
+	Status AgentStatus
+	Done   int
+	Total  int
+	Steps  []StepProgress
+}
+
+// StepProgress is one step of a swarm plan and its agent.
+type StepProgress struct {
+	Step  StepID
+	Agent AgentID
+	// Category is the step's kind of work (explore, implement, ...).
+	Category string
+	Brief    string
+	Status   AgentStatus
+	// Note is the agent's latest status note or verdict.
+	Note string
+}

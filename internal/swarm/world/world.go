@@ -254,6 +254,9 @@ func (w *World) Apply(e domain.Event) {
 	w.busy = true
 	t := w.c.file.Text
 	switch e := e.(type) {
+	case domain.PlanReady:
+		w.SetPlan(FromProgress(e.Layers))
+		return
 	case domain.LayerChanged:
 		r := w.room(e.Layer)
 		r.done, r.total = e.Done, e.Total

@@ -1,0 +1,144 @@
+package app
+
+import (
+	"context"
+	"path/filepath"
+
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/verify"
+)
+
+// swarmDir is where step agents' transcripts live under the state
+// directory, apart from the sessions /resume lists.
+const swarmDir = "swarm"
+
+// fanout publishes each event to every publisher.
+type fanout []interface{ Publish(domain.Event) int }
+
+func (f fanout) Publish(e domain.Event) int {
+	n := 0
+	for _, p := range f {
+		n += p.Publish(e)
+	}
+	return n
+}
+
+// swarm is what a shell needs to run plans: step agents, verifiers and
+// the executor's copy.
+type swarm struct {
+	rt     *stack
+	store  *diskstore.Store
+	suite  *verify.Suite
+	text   executor.Text
+	agents stepAgents
+}
+
+// stepAgents spawns step agents: each a conversation in a session of
+// its own in the swarm store, with the tools tools returns (coding and
+// self tools, as the main agent has) and, when manual is set, its own
+// runtime manual as the system prompt.
+type stepAgents struct {
+	rt       *stack
+	store    *diskstore.Store
+	tools    func(domain.SessionID, domain.AgentID) chat.Tools
+	manual   func(domain.AgentID) (string, error)
+	settings func() chat.Settings
+	prompts  chat.Prompts
+}
+
+// Spawn implements executor.Spawner.
+func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step) (executor.Agent, error) {
+	set := s.settings()
+	if s.manual != nil {
+		guide, err := s.manual(id)
+		if err != nil {
+			return nil, err
+		}
+		set.System = guide
+	}
+	deps := s.rt.sessionDeps()
+	deps.Store = s.store
+	sess, err := session.Start(ctx, s.rt.cfg, deps, set.Model.ID)
+	if err != nil {
+		return nil, err
+	}
+	conv := &chat.Conversation{
+		Session: sess, Provider: s.rt.provider, Agent: id, Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids,
+		Prompts: s.prompts, Tools: s.tools(sess.ID(), id),
+	}
+	return &executor.Conversation{Conv: conv, Settings: set, Done: sess.Close}, nil
+}
+
+// newSwarm wires the swarm over rt. Command verifiers run in workspace
+// through their own shell tool; file checks go through ws.
+func newSwarm(rt *stack, stateDir, workspace string, ws verify.Stater, agents stepAgents) (*swarm, error) {
+	store, err := diskstore.Open(diskstore.Options{
+		Dir: filepath.Join(stateDir, swarmDir), Clock: rt.clock, PreviewLength: rt.cfg.State.PreviewLength,
+	})
+	if err != nil {
+		return nil, err
+	}
+	sw, err := buildSwarm(rt, workspace, ws, store)
+	if err != nil {
+		_ = store.Close()
+		return nil, err
+	}
+	agents.rt, agents.store = rt, store
+	sw.agents = agents
+	return sw, nil
+}
+
+func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.Store) (*swarm, error) {
+	defaults, err := verify.LoadDefaults(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	runner := verify.ShellRunner(tools.Shell(workspace, rt.gov, rt.cfg.Tools))
+	suite, err := verify.NewSuite(defaults, append(verify.Commands(rt.cfg.Swarm.Verify, runner),
+		verify.FileExists(ws), verify.DiffScope())...)
+	if err != nil {
+		return nil, err
+	}
+	text, err := executor.LoadText(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	return &swarm{rt: rt, store: store, suite: suite, text: text}, nil
+}
+
+// executor returns an executor running plans for session.
+func (s *swarm) executor(session domain.SessionID) *executor.Executor {
+	return executor.New(executor.Options{
+		Spawner: s.agents, Verifier: s.suite, Pool: s.rt.gov, Slots: s.rt.gov, Changes: s.rt.changes, Leases: s.rt.live,
+		Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session,
+		RetryBudget: s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
+	})
+}
+
+// close releases the swarm store.
+func (s *swarm) close() { _ = s.store.Close() }
+
+// newPlanner returns the planner: scripted until the wandersim API lands.
+func newPlanner() (plan.Planner, error) {
+	scripts, err := plan.LoadScripts(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	return plan.NewScripted(scripts)
+}
+
+// swarmSettings are step agents' settings: the main agent's model and
+// effort, without its goal, which each step's brief replaces.
+func swarmSettings(s chat.Settings, cfg config.Swarm) chat.Settings {
+	s.Goal = ""
+	s.MaxSteps = cfg.MaxSteps
+	return s
+}

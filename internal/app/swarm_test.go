@@ -1,0 +1,194 @@
+package app
+
+import (
+	"context"
+	"os"
+	"path/filepath"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/checkpoint"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+)
+
+// quickCheck is a verifier command that passes at once on every shell.
+const quickCheck = "exit 0"
+
+// eventBuffer holds every event of a small swarm run.
+const eventBuffer = 1 << 16
+
+// swarmRig is a stack with a workspace, coding tools and a swarm.
+type swarmRig struct {
+	rt *stack
+	sw *swarm
+}
+
+func newSwarmRig(t *testing.T, cfg config.Config) swarmRig {
+	t.Helper()
+	ctx, cancel := context.WithCancel(context.Background())
+	t.Cleanup(cancel)
+	state, workspace := t.TempDir(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(workspace, "README.md"), []byte("# demo\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg.Swarm.Verify = map[string]string{"build": quickCheck, "lint": quickCheck, "test": quickCheck}
+	rt, err := newStack(ctx, cfg, state)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(rt.close)
+	set, br, err := newTools(cfg, rt, workspace, checkpoint.New(filepath.Join(state, checkpointDir), rt.clock))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = br.Close() })
+	model, err := rt.model("")
+	if err != nil {
+		t.Fatal(err)
+	}
+	prompts, err := chat.LoadPrompts(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	settings := swarmSettings(chat.Settings{Model: model, Effort: domain.EffortMedium, Goal: "main goal"}, cfg.Swarm)
+	sw, err := newSwarm(rt, state, workspace, br, stepAgents{
+		tools: func(s domain.SessionID, id domain.AgentID) chat.Tools { return set.In(s, id) },
+		manual: func(id domain.AgentID) (string, error) {
+			return runtimeManual(cfg, id, set.For(id).Specs(), nil)
+		},
+		settings: func() chat.Settings { return settings },
+		prompts:  prompts,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(sw.close)
+	return swarmRig{rt: rt, sw: sw}
+}
+
+func (r swarmRig) plan(t *testing.T, task string, agents int) plan.Plan {
+	t.Helper()
+	pl, err := newPlanner()
+	if err != nil {
+		t.Fatal(err)
+	}
+	p, err := pl.Plan(context.Background(), plan.Request{Task: task, Agents: agents})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.sw.suite.Validate(p); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// TestSwarmRunsAPlan runs a scripted plan end to end on the mock
+// provider: every step agent reads the README, is verified, and passes.
+func TestSwarmRunsAPlan(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
+	r := newSwarmRig(t, cfg)
+	sub, err := r.rt.events.Subscribe(eventBuffer, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sub.Close()
+	res, err := r.sw.executor("main-session").Run(context.Background(), r.plan(t, "fix the parser", 8))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(res.Layers) != 4 {
+		t.Fatalf("%d layers", len(res.Layers))
+	}
+	for _, l := range res.Layers {
+		for _, s := range l.Steps {
+			if s.Err != nil || s.Answer == "" {
+				t.Fatalf("step %s: %v (answer %q)", s.Step.ID, s.Err, s.Answer)
+			}
+		}
+	}
+	sessions, err := r.sw.store.List(context.Background())
+	if err != nil || len(sessions) != 8 {
+		t.Fatalf("%d step sessions on disk (%v)", len(sessions), err)
+	}
+	if listed, _ := r.rt.store.List(context.Background()); len(listed) != 0 {
+		t.Fatalf("step sessions leaked into /resume's store: %d", len(listed))
+	}
+	seen := map[string]bool{}
+	for len(sub.C()) > 0 {
+		switch e := (<-sub.C()).(type) {
+		case domain.LayerChanged:
+			seen["layer"] = true
+		case domain.AgentStatusChanged:
+			seen[e.Status.String()] = true
+		case domain.AgentSaid:
+			seen["said"] = true
+		case domain.ToolStarted:
+			seen["tool"] = true
+		case domain.PlanReady:
+			seen["plan"] = true
+		case domain.AgentStreamed:
+			seen["stream"] = true
+		}
+	}
+	for _, k := range []string{"layer", "idle", "working", "verifying", "done", "said", "stream", "tool", "plan"} {
+		if !seen[k] {
+			t.Errorf("no %s event published", k)
+		}
+	}
+}
+
+// TestThousandAgentSwarmStaysInBudget runs a 1000-agent plan through the
+// executor on the real middleware and the mock provider. Each agent is a
+// conversation in its own disk-backed session that streams a reply,
+// calls read_file and is verified. Goroutines stay bounded by the worker
+// cap and the live heap within budget.
+func TestThousandAgentSwarmStaysInBudget(t *testing.T) {
+	if testing.Short() {
+		t.Skip("stress test")
+	}
+	cfg := config.Defaults()
+	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
+	r := newSwarmRig(t, cfg)
+	p := r.plan(t, "fix the bug", stressAgents)
+
+	runtime.GC()
+	baseline := r.rt.meter.Snapshot().Goroutines
+	peaks := samplePeaks(r.rt.meter)
+	start := time.Now()
+	res, err := r.sw.executor("main-session").Run(context.Background(), p)
+	elapsed := time.Since(start)
+	peaks.finish()
+	if err != nil {
+		t.Fatal(err)
+	}
+	passed := 0
+	for _, l := range res.Layers {
+		for _, s := range l.Steps {
+			if s.Err == nil && s.Report.Passed() {
+				passed++
+			}
+		}
+	}
+	if passed != stressAgents {
+		t.Fatalf("%d of %d steps passed", passed, stressAgents)
+	}
+	if n := len(r.rt.meter.Snapshot().PerAgent); n != stressAgents {
+		t.Fatalf("metered %d agents, want %d", n, stressAgents)
+	}
+	ceiling := baseline + uint64(cfg.Runtime.Workers) + stressGoroutineSlack
+	t.Logf("%d-agent swarm in %v (%d layers): peak %d goroutines (ceiling %d), peak live heap %.1f MiB (ceiling %d MiB)",
+		stressAgents, elapsed.Round(time.Millisecond), len(res.Layers), peaks.goroutines.Load(), ceiling,
+		float64(peaks.heap.Load())/(1<<20), stressHeapCeiling>>20)
+	if peaks.goroutines.Load() > ceiling {
+		t.Errorf("peak goroutines %d exceed %d", peaks.goroutines.Load(), ceiling)
+	}
+	if peaks.heap.Load() > stressHeapCeiling {
+		t.Errorf("peak live heap %d exceeds %d", peaks.heap.Load(), stressHeapCeiling)
+	}
+}

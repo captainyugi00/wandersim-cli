@@ -22,6 +22,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 )
 
 // sessionsDir is where transcripts live under the state directory.
@@ -52,6 +53,8 @@ type stack struct {
 	journal *journal.Journal
 	clock   ports.Clock
 	ids     ports.IDSource
+	// changes records which files each agent wrote, for diff-scope.
+	changes *executor.Changes
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -110,6 +113,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
 		}),
 		journal: jour,
+		changes: executor.NewChanges(),
 	}, nil
 }
 
