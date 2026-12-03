@@ -20,3 +20,36 @@
 | `/mcp` | manage MCP servers | #37 |
 | `/permissions` | manage allow and deny rules | #38 |
 | `/rewind` | roll back conversation and file edits | #39 |
+| `/help` | list commands, or describe one | #23 |
+
+## The palette
+
+Typing `/` opens the palette above the prompt. It fuzzy-matches as you
+type: matches at the start of a name rank first, then runs of
+consecutive letters.
+
+| key | does |
+|---|---|
+| `↑` `↓` | move the selection bar |
+| `tab` | complete the selected command |
+| `enter` | run it, or complete it if it needs arguments |
+| `esc` | close the palette |
+
+A click also runs a command. Arguments follow the name. Quote one that
+has spaces, or let it run to the end of the line when it is the last
+text argument: `/rename my new name`.
+
+## Adding a command
+
+1. Add its entry to `internal/assets/data/commands.json`: description,
+   then args, each with a name, kind (`text`, `choice` or `number`),
+   `required`, and `choices` for the choice kind.
+2. Implement `commands.Command`. Its `Run` returns an `Outcome`:
+   `Notice`, `Listing`, `Submit`, `Quit` or `None`. The shell applies
+   the outcome; a command never draws.
+3. Register the command in `internal/app` (`newCommands`).
+
+`commands.NewSet` refuses a command without an entry, and an entry
+without a command. Validation runs before `Run`. Errors such as a
+missing argument, a bad choice or an unknown command show the usage
+line.

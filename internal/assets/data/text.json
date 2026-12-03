@@ -24,5 +24,11 @@
   "allowed_once": "allowed once",
   "allowed_always": "always allowed this session",
   "denied": "denied",
-  "unanswered": "not answered"
+  "unanswered": "not answered",
+  "palette_title": "commands",
+  "palette_hint": "↑↓ · tab completes · enter runs · esc closes",
+  "palette_empty": "no matching command",
+  "unknown_command": "unknown command %s · %s lists them",
+  "command_usage": "%v · usage: %s",
+  "busy": "an answer is still running"
 }

@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 )
 
 // UserEntry is a submitted prompt, shown after the prompt glyph.
@@ -46,3 +47,24 @@ func (e *TextEntry) Lines(k *kit.Kit, width int) []string {
 func (e *TextEntry) Version() uint64 { return 0 }
 
 func spaces(n int) string { return strings.Repeat(" ", n) }
+
+// ListingEntry shows rows of key and value in two aligned columns, like
+// /help.
+type ListingEntry struct{ Rows []commands.Row }
+
+// Lines implements Entry.
+func (l *ListingEntry) Lines(k *kit.Kit, width int) []string {
+	keyWidth := 0
+	for _, r := range l.Rows {
+		keyWidth = max(keyWidth, kit.Width(r.Key))
+	}
+	out := make([]string, 0, len(l.Rows))
+	for _, r := range l.Rows {
+		key := r.Key + spaces(keyWidth-kit.Width(r.Key)+2)
+		out = append(out, k.Truncate(k.Paint(kit.ToneStrong, key)+k.Paint(kit.ToneMuted, r.Value), width))
+	}
+	return out
+}
+
+// Version implements Entry.
+func (l *ListingEntry) Version() uint64 { return 0 }

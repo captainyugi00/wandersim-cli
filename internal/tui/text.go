@@ -42,6 +42,13 @@ type Text struct {
 	AllowedAlways      string `json:"allowed_always"`
 	Denied             string `json:"denied"`
 	Unanswered         string `json:"unanswered"`
+	// Commands.
+	PaletteTitle   string `json:"palette_title"`
+	PaletteHint    string `json:"palette_hint"`
+	PaletteEmpty   string `json:"palette_empty"`
+	UnknownCommand string `json:"unknown_command"`
+	CommandUsage   string `json:"command_usage"`
+	Busy           string `json:"busy"`
 }
 
 // LoadText decodes the UI copy. Unknown or empty fields are errors, so a

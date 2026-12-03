@@ -10,6 +10,7 @@
     "mouse": true,
     "prompt_max_rows": 8,
     "scroll_step": 3,
+    "palette_rows": 8,
     "history_size": 200
   },
   "runtime": {

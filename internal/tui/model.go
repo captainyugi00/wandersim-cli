@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
@@ -48,6 +49,8 @@ type Options struct {
 	Info func() Info
 	// Context parents every turn; cancelling it stops them.
 	Context context.Context
+	// Commands are the slash commands; nil sends "/..." as a prompt.
+	Commands *commands.Set
 	// Prompts brings permission questions from turns into the shell.
 	Prompts *Prompts
 	// Now is the clock for motion; nil means time.Now.
@@ -84,6 +87,8 @@ type Model struct {
 	caretOn bool
 	// blink invalidates stale caret ticks after the caret is reset.
 	blink int
+
+	palette palette
 
 	showThinking bool
 	turn         *turn
@@ -153,6 +158,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.click(msg.Mouse())
 	case tea.PasteMsg:
 		m.editor.Insert(msg.Content)
+		m.syncPalette()
 		return m, m.resetCaret()
 	case tea.MouseWheelMsg:
 		m.wheel(msg.Mouse())
@@ -185,11 +191,17 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 			return cmd
 		}
 	}
+	if bound {
+		if cmd, used := m.paletteKey(act); used {
+			return cmd
+		}
+	}
 	if !bound {
 		if msg.Text == "" {
 			return nil
 		}
 		m.editor.Insert(msg.Text)
+		m.syncPalette()
 		return m.resetCaret()
 	}
 	switch act {
@@ -211,8 +223,11 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case ActScrollUp, ActScrollDown, ActPageUp, ActPageDown, ActTop, ActBottom:
 		m.view(act)
 		return nil
+	case ActComplete:
+		return nil
 	default:
 		m.edit(act)
+		m.syncPalette()
 		return m.resetCaret()
 	}
 }
@@ -312,6 +327,9 @@ type clickable interface{ Click(line int) bool }
 const transcriptTop = 2
 
 func (m *Model) click(ev tea.Mouse) tea.Cmd {
+	if cmd, ran := m.clickPalette(ev.Y); ran {
+		return cmd
+	}
 	e, line, ok := m.transcript.Hit(m.opts.Kit, m.width, m.transcriptHeight(), ev.Y-transcriptTop)
 	if !ok {
 		return nil
@@ -327,7 +345,8 @@ func (m *Model) click(ev tea.Mouse) tea.Cmd {
 
 func (m *Model) submit() tea.Cmd {
 	text := strings.TrimSpace(m.editor.Value())
-	if text == "" || m.turn != nil {
+	isCommand := m.opts.Commands != nil && commands.IsCommand(text)
+	if text == "" || (m.turn != nil && !isCommand) {
 		// One turn at a time: the draft stays until the answer ends.
 		return nil
 	}
@@ -337,6 +356,11 @@ func (m *Model) submit() tea.Cmd {
 	}
 	m.recall, m.draft = len(m.history), ""
 	m.editor.Reset()
+	m.syncPalette()
+	if isCommand {
+		m.transcript.Bottom()
+		return tea.Batch(m.resetCaret(), m.runCommand(text))
+	}
 	m.transcript.Append(&UserEntry{Text: text})
 	m.transcript.Bottom()
 	return tea.Batch(m.resetCaret(), m.startTurn(text))
@@ -356,8 +380,13 @@ func (m *Model) promptLines() []string {
 	return m.editor.Render(m.opts.Kit, m.width, m.editorView())
 }
 
+// footerLines are the palette, if open, and the prompt.
+func (m *Model) footerLines() []string {
+	return append(m.paletteLines(), m.promptLines()...)
+}
+
 func (m *Model) transcriptHeight() int {
-	return max(0, m.height-chromeRows-len(m.promptLines()))
+	return max(0, m.height-chromeRows-len(m.footerLines()))
 }
 
 // View renders the whole screen: exactly height lines of width cells.
@@ -376,7 +405,7 @@ func (m *Model) render() string {
 		return ""
 	}
 	k := m.opts.Kit
-	prompt := m.promptLines()
+	prompt := m.footerLines()
 	body, below := m.transcript.View(k, m.width, max(0, m.height-chromeRows-len(prompt)))
 	rule := k.Rule(m.width)
 	if below > 0 {

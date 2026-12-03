@@ -91,6 +91,8 @@ type UI struct {
 	PromptMaxRows int `json:"prompt_max_rows"`
 	// ScrollStep is how many lines one wheel notch or arrow scroll moves.
 	ScrollStep int `json:"scroll_step"`
+	// PaletteRows caps how many commands the palette lists.
+	PaletteRows int `json:"palette_rows"`
 	// HistorySize is how many submitted prompts up/down can recall.
 	HistorySize int `json:"history_size"`
 }

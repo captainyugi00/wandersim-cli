@@ -1,0 +1,8 @@
+{
+  "help": {
+    "description": "list commands, or describe one",
+    "args": [
+      {"name": "command", "kind": "text", "description": "the command to describe"}
+    ]
+  }
+}
