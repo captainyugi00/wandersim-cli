@@ -35,6 +35,19 @@ type Config struct {
 	World       World       `json:"world"`
 	Liveness    Liveness    `json:"liveness"`
 	Browser     Browser     `json:"browser"`
+	// Introspection bounds what agents can read about the CLI itself.
+	Introspection Introspection `json:"introspection"`
+}
+
+// Introspection bounds the self-awareness tools.
+type Introspection struct {
+	// EventHistory is how many recent events the journal keeps.
+	EventHistory int `json:"event_history"`
+	// MaxEvents caps the events one read_events call returns.
+	MaxEvents int `json:"max_events"`
+	// MaxEventSize caps one event as the model sees it; larger events
+	// are summarised.
+	MaxEventSize ByteSize `json:"max_event_size"`
 }
 
 // Liveness configures how the middleware finds and reaps hung agents.

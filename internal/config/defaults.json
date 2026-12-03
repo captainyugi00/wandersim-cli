@@ -110,6 +110,11 @@
     "stale_after": "3m",
     "reap_after": "5m"
   },
+  "introspection": {
+    "event_history": 512,
+    "max_events": 50,
+    "max_event_size": "2KiB"
+  },
   "model": {
     "default": "",
     "effort": "medium"

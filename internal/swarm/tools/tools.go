@@ -68,8 +68,10 @@ func LoadCatalogue(fsys fs.FS) (Catalogue, error) {
 
 // Call is one invocation of a tool.
 type Call struct {
-	Agent domain.AgentID
-	Args  json.RawMessage
+	// Session is empty when the set was bound with For.
+	Session domain.SessionID
+	Agent   domain.AgentID
+	Args    json.RawMessage
 }
 
 // Tool is one implementation. Run returns the text the model sees; an
@@ -109,11 +111,17 @@ func NewSet(cat Catalogue, impls ...Tool) (*Set, error) {
 }
 
 // For returns the set as one agent's chat.Tools.
-func (s *Set) For(agent domain.AgentID) chat.Tools { return agentTools{set: s, agent: agent} }
+func (s *Set) For(agent domain.AgentID) chat.Tools { return s.In("", agent) }
+
+// In returns the set as the chat.Tools of agent in session.
+func (s *Set) In(session domain.SessionID, agent domain.AgentID) chat.Tools {
+	return agentTools{set: s, session: session, agent: agent}
+}
 
 type agentTools struct {
-	set   *Set
-	agent domain.AgentID
+	set     *Set
+	session domain.SessionID
+	agent   domain.AgentID
 }
 
 func (a agentTools) Specs() []domain.ToolSpec { return a.set.specs }
@@ -125,7 +133,7 @@ func (a agentTools) Run(ctx context.Context, call domain.ToolCall) domain.ToolRe
 		res.Content, res.IsError = fmt.Sprintf("%v: %s", ErrUnknown, call.Name), true
 		return res
 	}
-	out, err := t.Run(ctx, Call{Agent: a.agent, Args: call.Args})
+	out, err := t.Run(ctx, Call{Session: a.session, Agent: a.agent, Args: call.Args})
 	res.Content = out
 	if err != nil {
 		res.IsError = true
@@ -159,9 +167,27 @@ type tool[A any] struct {
 func (t tool[A]) Name() domain.ToolName { return t.name }
 
 func (t tool[A]) Run(ctx context.Context, c Call) (string, error) {
+	return decoded(c, func(a A) (string, error) { return t.run(ctx, c.Agent, a) })
+}
+
+// callTool adapts a typed function that needs the whole call (its
+// session as well as its agent) to Tool.
+type callTool[A any] struct {
+	name domain.ToolName
+	run  func(ctx context.Context, c Call, args A) (string, error)
+}
+
+func (t callTool[A]) Name() domain.ToolName { return t.name }
+
+func (t callTool[A]) Run(ctx context.Context, c Call) (string, error) {
+	return decoded(c, func(a A) (string, error) { return t.run(ctx, c, a) })
+}
+
+// decoded decodes c's arguments and passes them to fn.
+func decoded[A any](c Call, fn func(A) (string, error)) (string, error) {
 	var args A
 	if err := decode(c.Args, &args); err != nil {
 		return "", err
 	}
-	return t.run(ctx, c.Agent, args)
+	return fn(args)
 }

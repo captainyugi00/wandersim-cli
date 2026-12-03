@@ -89,5 +89,68 @@
       "required": ["command"],
       "additionalProperties": false
     }
+  },
+  "report_status": {
+    "effect": "read",
+    "description": "Tell the user what you are doing now. The UI shows it next to your name. Call it whenever your activity changes.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "status": {"type": "string", "enum": ["idle", "thinking", "working", "talking", "verifying"]},
+        "note": {"type": "string", "description": "A few words on what, e.g. 'running the tests'."}
+      },
+      "required": ["status"],
+      "additionalProperties": false
+    }
+  },
+  "report_progress": {
+    "effect": "read",
+    "description": "Report progress on multi-step work: done of total steps, with a short note. The UI shows it as a progress bar.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "done": {"type": "integer", "minimum": 0},
+        "total": {"type": "integer", "minimum": 1},
+        "note": {"type": "string"}
+      },
+      "required": ["done", "total"],
+      "additionalProperties": false
+    }
+  },
+  "send_message": {
+    "effect": "read",
+    "description": "Send a short message to another agent, by its id from list_agents. The user sees it as a speech bubble.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "to": {"type": "string", "description": "The recipient agent's id."},
+        "text": {"type": "string"}
+      },
+      "required": ["to", "text"],
+      "additionalProperties": false
+    }
+  },
+  "list_agents": {
+    "effect": "read",
+    "description": "List the agents the middleware is tracking, with their liveness (live, stale) and how long each has been silent. Marks which one is you.",
+    "schema": {"type": "object", "properties": {}, "additionalProperties": false}
+  },
+  "read_events": {
+    "effect": "read",
+    "description": "Read recent runtime events of this session, oldest first: status changes, progress, messages, tool calls, file writes, permission decisions. Pass the returned cursor as after to get only newer events.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "after": {"type": "integer", "description": "Cursor from an earlier call; 0 for the most recent events."},
+        "agent": {"type": "string", "description": "Only events from this agent."},
+        "limit": {"type": "integer", "minimum": 1}
+      },
+      "additionalProperties": false
+    }
+  },
+  "runtime_status": {
+    "effect": "read",
+    "description": "Live state of the middleware: governor slots in use and waiting per resource class, worker pool, memory budget, goroutines, heap, open handles, tokens and cost so far, and agents by liveness. Check it before heavy or parallel work.",
+    "schema": {"type": "object", "properties": {}, "additionalProperties": false}
   }
 }

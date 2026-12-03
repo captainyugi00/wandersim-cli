@@ -117,3 +117,14 @@ type AgentLivenessChanged struct {
 }
 
 func (AgentLivenessChanged) isEvent() {}
+
+// AgentProgressed is an agent's own report of how far it has got: Done
+// of Total units of work, with a short note.
+type AgentProgressed struct {
+	Meta
+	Done  int
+	Total int
+	Note  string
+}
+
+func (AgentProgressed) isEvent() {}

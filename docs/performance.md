@@ -48,6 +48,7 @@ tests runs `goleak.VerifyTestMain`. `internal/archtest` enforces that.
 | `fsbroker.BenchmarkRead`: rationed, jailed 4 KiB read | 79 µs, 20 allocs | #12 |
 | `liveness.BenchmarkBeat`: one agent heartbeat | 9 ns, 0 allocs | #78 |
 | `liveness.BenchmarkSweep10k`: one stale/reap sweep over 10 000 tracked agents | 175 µs, 0 allocs | #78 |
+| `journal.BenchmarkRecord`: keep one event in the recent-events ring | 13 ns, 0 allocs | #77 |
 | `meter.BenchmarkSnapshot`: read goroutines, heap, usage | 478 ns, 1 alloc | #14 |
 | `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.1 µs, 70 allocs | #16 |
 | `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70–77 ns, 0 allocs (amortized) | #82 |

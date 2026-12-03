@@ -20,6 +20,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/manual"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
@@ -117,7 +118,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		cps.Bind(sess.ID())
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
-			Prompts: builtin, Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
+			Prompts: builtin, Tools: permission.Guard(toolset.In(sess.ID(), mainAgent), gate, mainAgent),
 		}
 		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
 	}
@@ -151,6 +152,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
+	// Every agent starts with the runtime manual, generated from the
+	// registries just built.
+	guide, err := runtimeManual(cfg, mainAgent, toolset.For(mainAgent).Specs(), cmds.Specs())
+	if err != nil {
+		return nil, err
+	}
+	ctl.SetSystem(guide)
 	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: ctl, Info: info, Context: ctx, Prompts: prompts})
 	return &shell{model: m, rt: rt, close: closeAll}, nil
 }
@@ -170,7 +178,11 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 		_ = br.Close()
 		return nil, nil, err
 	}
-	set, err := tools.NewSet(cat, append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools))...)
+	self := tools.Self(tools.Runtime{
+		Slots: rt.gov, Agents: rt.live, Governor: rt.gov, Meter: rt.meter, Journal: rt.journal,
+		Events: rt.events, Clock: rt.clock, Limits: cfg.Introspection,
+	})
+	set, err := tools.NewSet(cat, append(append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools)), self...)...)
 	if err != nil {
 		_ = br.Close()
 		return nil, nil, err
@@ -217,6 +229,20 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.World(worlds, worlds.limits()),
 	)
 	return set, err
+}
+
+// runtimeManual renders agent's runtime manual from the toolset, the
+// commands and the config. Swarm agents get theirs the same way.
+func runtimeManual(cfg config.Config, agent domain.AgentID, specs []domain.ToolSpec, cmds []commands.Spec) (string, error) {
+	m, err := manual.Load(assets.FS())
+	if err != nil {
+		return "", err
+	}
+	list := make([]manual.Command, 0, len(cmds))
+	for _, c := range cmds {
+		list = append(list, manual.Command{Usage: c.Usage(), Description: c.Description})
+	}
+	return m.Render(manual.Data{Agent: agent, Tools: specs, Commands: list, Config: cfg})
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.
