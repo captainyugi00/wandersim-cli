@@ -127,7 +127,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
-		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, Open: open,
+		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
 	})
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
@@ -188,6 +188,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Rename(ctl),
 		commands.Clear(ctl),
 		commands.Compact(ctl),
+		commands.Btw(ctl),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),

@@ -14,6 +14,8 @@ const PromptsFile = "prompts.json"
 type Prompts struct {
 	// Compact asks the model for a summary that replaces the context.
 	Compact string `json:"compact"`
+	// Btw frames a side question that stays out of the conversation.
+	Btw string `json:"btw"`
 }
 
 // LoadPrompts reads the built-in prompts. Every prompt is required.
@@ -28,8 +30,8 @@ func LoadPrompts(fsys fs.FS) (Prompts, error) {
 	if err := dec.Decode(&p); err != nil {
 		return Prompts{}, fmt.Errorf("chat: %s: %w", PromptsFile, err)
 	}
-	if p.Compact == "" {
-		return Prompts{}, fmt.Errorf("chat: %s: compact is required", PromptsFile)
+	if p.Compact == "" || p.Btw == "" {
+		return Prompts{}, fmt.Errorf("chat: %s: compact and btw are required", PromptsFile)
 	}
 	return p, nil
 }

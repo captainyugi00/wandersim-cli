@@ -45,9 +45,15 @@ func (s *memStore) Load(context.Context, domain.SessionID) (ports.SessionMeta, [
 func (s *memStore) List(context.Context) ([]ports.SessionMeta, error)               { return nil, nil }
 func (s *memStore) Update(context.Context, domain.SessionID, ports.MetaPatch) error { return nil }
 
-type events struct{ n int }
+type events struct{ n, usage int }
 
-func (e *events) Publish(domain.Event) int { e.n++; return 1 }
+func (e *events) Publish(ev domain.Event) int {
+	e.n++
+	if _, ok := ev.(domain.UsageRecorded); ok {
+		e.usage++
+	}
+	return 1
+}
 
 // scripted answers each call with the next script; it records requests.
 type scripted struct {
@@ -223,7 +229,7 @@ func TestClearHidesEarlierTurns(t *testing.T) {
 	if _, err := collect(c.Send(context.Background(), settings(), "before")); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Mark(context.Background(), settings(), domain.MarkClear, "", domain.Usage{}); err != nil {
+	if err := c.Mark(context.Background(), settings(), domain.MarkClear, ""); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := collect(c.Send(context.Background(), settings(), "after")); err != nil {
@@ -237,17 +243,17 @@ func TestClearHidesEarlierTurns(t *testing.T) {
 	}
 }
 
-func TestSummarize(t *testing.T) {
+func TestAside(t *testing.T) {
 	p := &scripted{scripts: [][]domain.Chunk{{domain.TextDelta{Text: "ok"}, domain.DoneChunk{}}}}
 	c, store, _ := newConv(t, p, nil)
 	if _, err := collect(c.Send(context.Background(), settings(), "before")); err != nil {
 		t.Fatal(err)
 	}
-	if err := c.Mark(context.Background(), settings(), domain.MarkCompact, "old summary", domain.Usage{}); err != nil {
+	if err := c.Mark(context.Background(), settings(), domain.MarkCompact, "old summary"); err != nil {
 		t.Fatal(err)
 	}
 	stored := len(store.msgs)
-	out, err := collect(c.Summarize(context.Background(), settings(), "summarize"))
+	out, err := collect(c.Aside(context.Background(), settings(), "summarize"))
 	if err != nil || len(out) == 0 {
 		t.Fatalf("%v %v", out, err)
 	}
@@ -257,5 +263,16 @@ func TestSummarize(t *testing.T) {
 	}
 	if len(store.msgs) != stored {
 		t.Fatal("summarizing stores nothing")
+	}
+}
+
+func TestAsideIsMetered(t *testing.T) {
+	p := &scripted{scripts: [][]domain.Chunk{{domain.TextDelta{Text: "it is"}, usage, domain.DoneChunk{}}}}
+	c, store, ev := newConv(t, p, nil)
+	if _, err := collect(c.Aside(context.Background(), settings(), "why?")); err != nil {
+		t.Fatal(err)
+	}
+	if ev.usage != 1 || len(store.msgs) != 0 {
+		t.Fatalf("usage metered once (%d), nothing stored (%d)", ev.usage, len(store.msgs))
 	}
 }

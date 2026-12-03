@@ -288,3 +288,11 @@ func TestCommandStreamRetries(t *testing.T) {
 		t.Fatalf("retry reruns the command's stream, not a prompt: %d calls", s.calls)
 	}
 }
+
+func TestBtwAnswer(t *testing.T) {
+	m := testModel(t, fullTurn())
+	answer := &script{chunks: []domain.Chunk{domain.TextDelta{Text: "Backoff spreads retries so the upstream can recover."}, domain.DoneChunk{}}}
+	m.transcript.Append(&UserEntry{Text: "/btw why back off?"})
+	drive(m, m.apply(commands.Batch{streamOf(answer), commands.Notice{Text: "side question · not kept in the conversation"}}))
+	golden.Assert(t, "btw_answer", screen(m))
+}

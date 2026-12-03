@@ -53,9 +53,9 @@ type Conversation struct {
 
 // Mark appends a context boundary. A compact mark carries the summary
 // that stands in for everything before it.
-func (c *Conversation) Mark(ctx context.Context, s Settings, mark domain.Mark, summary string, usage domain.Usage) error {
+func (c *Conversation) Mark(ctx context.Context, s Settings, mark domain.Mark, summary string) error {
 	m := c.message(domain.RoleSystem)
-	m.Mark, m.Text, m.Usage = mark, summary, usage
+	m.Mark, m.Text = mark, summary
 	return c.Session.Append(ctx, c.Agent, s.Model, m)
 }
 
@@ -77,10 +77,10 @@ func (c *Conversation) Footprint(ctx context.Context, s Settings) (domain.Footpr
 	return c.request(s, domain.Context(history)).Footprint(), nil
 }
 
-// Summarize streams the model's summary of the current context, asked
-// for with instruction. No tools are offered and nothing is stored: the
-// caller stores the summary as a compact boundary.
-func (c *Conversation) Summarize(ctx context.Context, s Settings, instruction string) iter.Seq2[domain.Chunk, error] {
+// Aside streams a one-off answer to instruction over the current
+// context: a summary for /compact, a side question for /btw. No tools are
+// offered and nothing is stored; the call's usage is metered.
+func (c *Conversation) Aside(ctx context.Context, s Settings, instruction string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
 		_, history, err := c.Session.Transcript(ctx)
 		if err != nil {
@@ -96,6 +96,9 @@ func (c *Conversation) Summarize(ctx context.Context, s Settings, instruction st
 		for chunk, err := range c.Provider.Stream(ctx, req) {
 			if err == nil {
 				c.publish(chunk)
+			}
+			if u, ok := chunk.(domain.UsageChunk); ok {
+				c.Session.Spend(c.Agent, s.Model, u.Usage)
 			}
 			if !yield(chunk, err) || err != nil {
 				return

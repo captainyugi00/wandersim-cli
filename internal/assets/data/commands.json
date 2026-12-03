@@ -185,5 +185,19 @@
       "too_fast": "loops run at most every %s",
       "empty": "a loop needs a prompt after the interval"
     }
+  },
+  "btw": {
+    "description": "ask a side question that stays out of the conversation",
+    "args": [
+      {
+        "name": "question",
+        "kind": "text",
+        "required": true,
+        "description": "what you want to know"
+      }
+    ],
+    "messages": {
+      "aside": "side question · not kept in the conversation"
+    }
   }
 }

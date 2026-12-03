@@ -52,7 +52,7 @@ func (e *echo) Footprint(context.Context, chat.Settings) (domain.Footprint, erro
 	return domain.Footprint{Messages: 900}, nil
 }
 
-func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, summary string, _ domain.Usage) error {
+func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, summary string) error {
 	e.marks = append(e.marks, m)
 	if m == domain.MarkCompact {
 		e.stored = append(e.stored, summary)
@@ -60,7 +60,7 @@ func (e *echo) Mark(_ context.Context, _ chat.Settings, m domain.Mark, summary s
 	return nil
 }
 
-func (e *echo) Summarize(_ context.Context, _ chat.Settings, instruction string) iter.Seq2[domain.Chunk, error] {
+func (e *echo) Aside(_ context.Context, _ chat.Settings, instruction string) iter.Seq2[domain.Chunk, error] {
 	e.instructions = append(e.instructions, instruction)
 	return func(yield func(domain.Chunk, error) bool) {
 		half := len(e.summary) / 2
@@ -146,7 +146,7 @@ func TestClear(t *testing.T) {
 }
 
 func compactCtl(conv *echo, auto float64) *Controller {
-	return New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{AutoCompactAt: auto, CompactPrompt: "summarize"})
+	return New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{AutoCompactAt: auto, CompactPrompt: "summarize", BtwPrompt: "aside"})
 }
 
 func drain(t *testing.T, seq iter.Seq2[domain.Chunk, error]) ([]domain.Chunk, error) {
@@ -267,5 +267,16 @@ func TestResumeRefusedMidTurn(t *testing.T) {
 	}
 	if _, err := c.Resume(context.Background(), "s2"); !errors.Is(err, ErrBusy) {
 		t.Fatalf("err %v", err)
+	}
+}
+
+func TestBtw(t *testing.T) {
+	conv := &echo{summary: "because"}
+	out, err := drain(t, compactCtl(conv, 0).Btw(context.Background(), "why retries?"))
+	if err != nil || len(out) != 2 {
+		t.Fatalf("%v %v", out, err)
+	}
+	if conv.instructions[0] != "aside\n\nwhy retries?" || len(conv.marks) != 0 {
+		t.Fatalf("framed %q, marks %v", conv.instructions[0], conv.marks)
 	}
 }
