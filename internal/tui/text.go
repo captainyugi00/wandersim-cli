@@ -1,0 +1,57 @@
+package tui
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"io/fs"
+	"reflect"
+)
+
+// TextFile is the UI copy, relative to the asset root.
+const TextFile = "text.json"
+
+// Text is every user-facing string the shell shows. Fields ending in a
+// format verb are fmt templates.
+type Text struct {
+	Brand         string `json:"brand"`
+	Name          string `json:"name"`
+	Placeholder   string `json:"placeholder"`
+	Untitled      string `json:"untitled"`
+	NoModel       string `json:"no_model"`
+	StatusEffort  string `json:"status_effort"`
+	StatusTokens  string `json:"status_tokens"`
+	StatusContext string `json:"status_context"`
+	ScrollMore    string `json:"scroll_more"`
+	Thinking      string `json:"thinking"`
+	Welcome       string `json:"welcome"`
+}
+
+// LoadText decodes the UI copy. Unknown or empty fields are errors, so a
+// typo in the data file cannot blank part of the screen.
+func LoadText(fsys fs.FS) (Text, error) {
+	var t Text
+	if err := decodeStrict(fsys, TextFile, &t); err != nil {
+		return Text{}, err
+	}
+	v := reflect.ValueOf(t)
+	for i := range v.NumField() {
+		if v.Field(i).String() == "" {
+			return Text{}, fmt.Errorf("tui: %s: %q is empty", TextFile, v.Type().Field(i).Tag.Get("json"))
+		}
+	}
+	return t, nil
+}
+
+func decodeStrict(fsys fs.FS, name string, v any) error {
+	raw, err := fs.ReadFile(fsys, name)
+	if err != nil {
+		return fmt.Errorf("tui: %w", err)
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("tui: %s: %w", name, err)
+	}
+	return nil
+}

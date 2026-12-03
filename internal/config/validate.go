@@ -30,6 +30,9 @@ func (c Config) Validate() error {
 	v.positiveDur("ui.caret_period", c.UI.CaretPeriod)
 	v.positiveDur("ui.rise_duration", c.UI.RiseDuration)
 	v.positiveDur("ui.splash_duration", c.UI.SplashDuration)
+	v.positive("ui.prompt_max_rows", c.UI.PromptMaxRows)
+	v.positive("ui.scroll_step", c.UI.ScrollStep)
+	v.positive("ui.history_size", c.UI.HistorySize)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

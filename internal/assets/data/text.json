@@ -1,0 +1,13 @@
+{
+  "brand": "WANDERSIM",
+  "name": "wandersim",
+  "placeholder": "ask anything · / for commands · shift+enter for a new line",
+  "untitled": "new session",
+  "no_model": "no model",
+  "status_effort": "effort %s",
+  "status_tokens": "%s tokens",
+  "status_context": "ctx %d%%",
+  "scroll_more": "%d more below · end to follow",
+  "thinking": "thinking",
+  "welcome": "// ready. type a prompt, or / for commands."
+}
