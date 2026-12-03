@@ -38,3 +38,17 @@ may run thousands of agents, and must use as few resources as possible.
 - Python 3.12+ with `wreq` is a runtime requirement for networked use;
   the UI and mock provider work without it.
 - The frame protocol is versioned in its handshake frame.
+
+## Implementation notes (#15)
+
+- Frames: `u32 length | u8 type | u32 stream | payload`, types HELLO,
+  REQUEST, CANCEL, HEAD, DATA, END, ERROR. Codec in
+  `sidecar/wreq_sidecar/protocol.py` and `internal/adapters/wreq/frame.go`.
+- The Python sources are embedded in the binary (`sidecar/embed.go`) and
+  installed into the state directory under their content hash, so users
+  only need `pip install wreq`.
+- Every DATA frame is written and flushed as soon as wreq yields it; the
+  Go reader hands it to the consumer without coalescing. Tests on both
+  sides assert that N upstream chunks arrive as N reads.
+- Errors are typed (`ports.TransportError`) with a retryable flag; the
+  retry policy (#82) lives in the middleware, not here.

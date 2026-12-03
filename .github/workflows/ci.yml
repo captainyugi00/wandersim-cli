@@ -58,6 +58,12 @@ jobs:
       - name: test
         if: ${{ hashFiles('sidecar/pyproject.toml') != '' }}
         run: python -m pytest -q sidecar
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: go against the real sidecar
+        shell: bash
+        run: WANDERSIM_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')" go test -race -count=1 -run TestRealSidecar -v ./internal/adapters/wreq/
 
   budget:
     name: resource budget

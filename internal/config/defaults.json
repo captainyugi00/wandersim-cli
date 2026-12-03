@@ -37,7 +37,9 @@
     "emulation": "Chrome137",
     "start_timeout": "10s",
     "idle_timeout": "2m",
-    "request_timeout": "10m"
+    "request_timeout": "10m",
+    "stream_buffer": 256,
+    "shutdown_grace": "2s"
   },
   "context": {
     "auto_compact_at": 0.85
