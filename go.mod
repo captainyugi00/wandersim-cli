@@ -5,6 +5,7 @@ go 1.27.1
 require (
 	charm.land/lipgloss/v2 v2.1.1
 	github.com/charmbracelet/x/ansi v0.12.0
+	go.uber.org/goleak v1.3.0
 )
 
 require (
