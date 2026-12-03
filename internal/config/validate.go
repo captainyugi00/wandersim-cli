@@ -111,6 +111,9 @@ func (c Config) Validate() error {
 	v.positiveDur("browser.start_timeout", c.Browser.StartTimeout)
 	v.positiveDur("browser.ready_poll", c.Browser.ReadyPoll)
 	v.positiveDur("browser.idle_timeout", c.Browser.IdleTimeout)
+	v.positiveSize("browser.max_message", c.Browser.MaxMessage)
+	v.positive("browser.console_buffer", c.Browser.ConsoleBuffer)
+	v.positive("browser.network_buffer", c.Browser.NetworkBuffer)
 
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
