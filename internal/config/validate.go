@@ -112,6 +112,7 @@ func (c Config) Validate() error {
 	if c.Retry.MinOverlap > c.Retry.OverlapWindow {
 		v.fail("retry.min_overlap", "must not exceed retry.overlap_window")
 	}
+	c.World.validate(&v)
 	return errors.Join(v.errs...)
 }
 

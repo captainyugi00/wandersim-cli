@@ -111,5 +111,27 @@
     "stall_timeout": "45s",
     "overlap_window": 512,
     "min_overlap": 16
+  },
+  "world": {
+    "fps": 12,
+    "rows": 18,
+    "min_rows": 10,
+    "dialogue_rows": 3,
+    "colors": "truecolor",
+    "min_room_width": 30,
+    "max_room_agents": 24,
+    "walk_speed": 1,
+    "bubble_duration": "2.5s",
+    "bubble_width": 26,
+    "history": 4000,
+    "drain_limit": 4096,
+    "max_catch_up": 4,
+    "demo": {
+      "agents": 12,
+      "max_agents": 5000,
+      "layers": 3,
+      "interval": "900ms",
+      "seed": 45
+    }
   }
 }

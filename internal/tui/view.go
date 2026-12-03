@@ -1,6 +1,8 @@
 package tui
 
 import (
+	"time"
+
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
@@ -48,11 +50,69 @@ func (m *Model) closeView(out commands.Outcome, done bool) tea.Cmd {
 	if !done {
 		return nil
 	}
-	m.panel = nil
+	if c, ok := m.panel.(commands.Closer); ok {
+		c.Close()
+	}
+	m.panel, m.waking = nil, false
 	if out == nil {
 		return nil
 	}
 	return m.apply(out)
+}
+
+// minTranscriptRows is the transcript a sized view always leaves.
+const minTranscriptRows = 1
+
+// fitPanel tells a sized view the room it has: everything but the
+// chrome, the prompt and a line of transcript.
+func (m *Model) fitPanel() {
+	if s, ok := m.panel.(commands.Sizer); ok && m.width > 0 {
+		s.Resize(m.width, max(0, m.height-chromeRows-len(m.promptLines())-minTranscriptRows))
+	}
+}
+
+// tickPanel advances a live view and reports whether it still needs
+// ticks: always for plain live views, while animating for Animators.
+func (m *Model) tickPanel(now time.Time) bool {
+	t, ok := m.panel.(commands.Ticker)
+	if !ok {
+		return false
+	}
+	t.Tick(now)
+	if a, ok := m.panel.(commands.Animator); ok {
+		return a.Animating()
+	}
+	return true
+}
+
+// wakeMsg reports that a still view has news.
+type wakeMsg struct {
+	view commands.View
+	more bool
+}
+
+// waitPanel waits, off the update loop, for news from a still view, so
+// the shell can stop ticking without missing what comes next.
+func (m *Model) waitPanel() tea.Cmd {
+	w, ok := m.panel.(commands.Waker)
+	if !ok || m.waking {
+		return nil
+	}
+	m.waking = true
+	view, ctx := m.panel, m.opts.context()
+	return func() tea.Msg { return wakeMsg{view: view, more: w.Wait(ctx)} }
+}
+
+// onWake restarts the ticks when the open view has news.
+func (m *Model) onWake(msg wakeMsg) tea.Cmd {
+	if msg.view != m.panel {
+		return nil
+	}
+	m.waking = false
+	if msg.more {
+		return m.startTicks()
+	}
+	return nil
 }
 
 // viewLines renders the open view above the prompt.

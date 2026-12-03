@@ -66,6 +66,10 @@ type Set struct {
 	// Spinners cycle through the dense ramp.
 	RampDense string `json:"ramp_dense"`
 	RampLight string `json:"ramp_light"`
+	// HalfBlock is the upper half block the pixel renderer draws two
+	// pixels per cell with. A space means the terminal cannot show it:
+	// each cell then shows its upper pixel only.
+	HalfBlock string `json:"half_block"`
 }
 
 // Sets holds the Unicode set and its ASCII fallback.

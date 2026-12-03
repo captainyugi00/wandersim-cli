@@ -143,6 +143,64 @@ type tickView struct {
 
 func (v *tickView) Tick(time.Time) { v.ticks++ }
 
+// stillView is a live view that idles until woken.
+type stillView struct {
+	tickView
+	moving  bool
+	news    chan bool
+	closed  bool
+	w, h    int
+	resized int
+}
+
+func (v *stillView) Animating() bool           { return v.moving }
+func (v *stillView) Wait(context.Context) bool { return <-v.news }
+func (v *stillView) Close()                    { v.closed = true }
+func (v *stillView) Resize(w, h int)           { v.w, v.h, v.resized = w, h, v.resized+1 }
+func newStillView(moving bool) *stillView {
+	return &stillView{moving: moving, news: make(chan bool, 1)}
+}
+func (v *stillView) wake(more bool) *stillView        { v.news <- more; return v }
+func (v *stillView) Lines(k *kit.Kit, w int) []string { return v.listView.Lines(k, w) }
+
+func TestStillViewsStopTickingAndWake(t *testing.T) {
+	m := testModel(t, fullTurn())
+	m.opts.UI.Animations = true
+	m.Update(tea.WindowSizeMsg{Width: 80, Height: 30})
+	v := newStillView(true)
+	m.apply(commands.Open{View: v})
+	if v.resized != 1 || v.w != 80 || v.h <= 0 || v.h >= 30 {
+		t.Fatalf("an opened view is sized: %dx%d", v.w, v.h)
+	}
+	if cmd := m.onAnim(animTick{gen: m.animGen}); cmd == nil {
+		t.Fatal("a moving view keeps ticking")
+	}
+	v.moving = false
+	wait := m.onAnim(animTick{gen: m.animGen})
+	if wait == nil || m.ticking {
+		t.Fatal("a still view stops the ticks and waits for news")
+	}
+	if again := m.waitPanel(); again != nil {
+		t.Fatal("one wait at a time")
+	}
+	v.wake(true)
+	msg := wait()
+	if _, cmd := m.Update(msg); cmd == nil || !m.ticking {
+		t.Fatal("news restarts the ticks")
+	}
+	m.Update(tea.WindowSizeMsg{Width: 60, Height: 30})
+	if v.resized != 2 || v.w != 60 {
+		t.Fatal("a resize reaches the view")
+	}
+	m.closeView(commands.None{}, true)
+	if !v.closed {
+		t.Fatal("closing the view releases it")
+	}
+	if _, cmd := m.Update(wakeMsg{view: v, more: true}); cmd != nil {
+		t.Fatal("a stale wake is ignored")
+	}
+}
+
 func TestLiveViewsKeepTicking(t *testing.T) {
 	m := testModel(t, fullTurn())
 	m.opts.UI.Animations = true

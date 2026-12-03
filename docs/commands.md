@@ -21,6 +21,7 @@
 | `/permissions` | manage allow and deny rules | #38 |
 | `/rewind` | roll back conversation and file edits | #39 |
 | `/help` | list commands, or describe one | #23 |
+| `/world` | watch the swarm work as a pixel-art world | #45 |
 
 ## The palette
 
@@ -189,3 +190,14 @@ Checkpoints come from `mw/fsbroker`: before every write or removal, the
 broker saves the file's previous content to `mw/checkpoint`, one log per
 session under `<state>/checkpoints/`. A rewind's own restores are
 checkpointed too, so a later rewind can go back past them.
+
+## World
+
+`/world` opens the swarm world above the prompt: agents as pixel-art
+people in a room per layer, at a desk per step category (see
+[architecture](architecture.md#the-world-swarmworld-world)). Up and down
+pick an agent; the box at the bottom streams what it says, and `enter`
+shows or hides its thinking. Messages between agents appear as speech
+bubbles over the speaker. `/world demo [n]` plays a seeded synthetic
+swarm of `n` agents (bounded by `world.demo` in the config), to see the
+view without a real task. `esc` closes it.

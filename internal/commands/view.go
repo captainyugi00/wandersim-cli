@@ -49,6 +49,32 @@ type Ticker interface {
 	Tick(now time.Time)
 }
 
+// Animator is a live view that can be still. While Animating reports
+// false the shell stops ticking for it, so an idle view costs nothing.
+type Animator interface {
+	Animating() bool
+}
+
+// Waker is a still live view that has news of its own, such as events
+// from the bus. The shell calls Wait when it stops ticking; Wait blocks
+// until there is news (true: tick again), or the view closes or ctx
+// ends (false).
+type Waker interface {
+	Wait(ctx context.Context) bool
+}
+
+// Closer is a view that holds something to release when it closes.
+type Closer interface {
+	Close()
+}
+
+// Sizer is a view that fits the space the shell gives it: width cells
+// and at most height rows. The shell calls Resize when the view opens
+// and when the terminal changes size.
+type Sizer interface {
+	Resize(width, height int)
+}
+
 // Clicker is a view that reacts to a click on one of its lines.
 type Clicker interface {
 	Click(ctx context.Context, line int) (out Outcome, done bool)
