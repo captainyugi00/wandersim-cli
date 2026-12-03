@@ -296,6 +296,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case ActTogglePage:
 		m.page.toggle()
 		return nil
+	case ActAgents:
+		return m.openAgents()
 	case ActPagePrev:
 		m.page.step(-1)
 		return nil

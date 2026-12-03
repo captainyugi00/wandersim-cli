@@ -1,8 +1,6 @@
 package tui
 
 import (
-	"strings"
-
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
@@ -152,16 +150,7 @@ func (t *Transcript) View(k *kit.Kit, width, height int) (lines []string, below 
 // wrap word-wraps plain text to width and paints each line in tone,
 // with prefix on the first line and indent on the rest.
 func wrap(k *kit.Kit, text string, width int, tone kit.Tone, prefix, indent string) []string {
-	wrapped := strings.Split(wrapPlain(text, max(1, width-kit.Width(prefix))), "\n")
-	out := make([]string, len(wrapped))
-	for i, l := range wrapped {
-		lead := indent
-		if i == 0 {
-			lead = prefix
-		}
-		out[i] = lead + k.Paint(tone, l)
-	}
-	return out
+	return k.Wrap(text, width, tone, prefix, indent)
 }
 
 // wrapPlain word-wraps unstyled text to width cells.

@@ -3,11 +3,9 @@ package tui
 import (
 	"encoding/json"
 	"fmt"
-	"maps"
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -352,21 +350,5 @@ func (e *LiveEntry) card(k *kit.Kit, t toolCard, width int) string {
 // compactArgs shows tool arguments on one line: the values of a flat
 // object, or the raw JSON.
 func compactArgs(raw json.RawMessage) string {
-	var obj map[string]any
-	if json.Unmarshal(raw, &obj) != nil {
-		return truncateRunes(string(raw), argPreviewRunes)
-	}
-	keys := slices.Sorted(maps.Keys(obj))
-	parts := make([]string, 0, len(keys))
-	for _, key := range keys {
-		parts = append(parts, fmt.Sprint(obj[key]))
-	}
-	return truncateRunes(strings.Join(parts, " "), argPreviewRunes)
-}
-
-func truncateRunes(s string, n int) string {
-	if utf8.RuneCountInString(s) <= n {
-		return s
-	}
-	return string([]rune(s)[:n])
+	return domain.ToolCall{Args: raw}.Preview(argPreviewRunes)
 }

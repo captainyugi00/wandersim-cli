@@ -142,6 +142,11 @@
     "capacity": 16,
     "max_letter": "4KiB"
   },
+  "roster": {
+    "history": "16KiB",
+    "max_agents": 2048,
+    "preview_runes": 80
+  },
   "model": {
     "default": "",
     "effort": "medium"

@@ -5,6 +5,7 @@ import (
 	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
 // WorldName is the /world command's name.
@@ -27,14 +28,21 @@ type Scene interface {
 	// or hides the selected agent's thinking.
 	Select(delta int)
 	ToggleThinking()
+	// Selected is the selected agent, if any.
+	Selected() domain.AgentID
 }
 
 // WorldHost builds scenes: one following the live swarm, or a demo of n
-// synthetic agents.
+// synthetic agents. Focus opens the live agent focus view on an agent.
 type WorldHost interface {
 	Live() (Scene, error)
 	Demo(n int) (Scene, error)
+	Focus(ctx context.Context, agent domain.AgentID) Outcome
 }
+
+// keyThinking, typed in the world, shows or hides the selected agent's
+// thinking. It is a control, not copy.
+const keyThinking = "t"
 
 // DemoLimits bound /world demo's crowd size.
 type DemoLimits struct {
@@ -48,7 +56,8 @@ func World(host WorldHost, limits DemoLimits) Command {
 			scene Scene
 			err   error
 		)
-		if inv.Arg(spec, "mode") == worldDemo {
+		demo := inv.Arg(spec, "mode") == worldDemo
+		if demo {
 			n := limits.Default
 			if inv.Arg(spec, "agents") != "" {
 				n = inv.Number(spec, "agents")
@@ -63,16 +72,23 @@ func World(host WorldHost, limits DemoLimits) Command {
 		if err != nil {
 			return Notice{Text: spec.Msg("failed", err), Tone: kit.ToneDanger}
 		}
-		return Open{View: &worldView{scene: scene, spec: spec}}
+		v := &worldView{scene: scene, spec: spec}
+		if !demo {
+			v.host = host
+		}
+		return Open{View: v}
 	}}
 }
 
 // worldView frames a scene with the panel's title line and maps the
-// shell's navigation onto it: up and down pick an agent, enter toggles
+// shell's navigation onto it: up and down pick an agent, enter focuses
+// it (in the live world; it toggles thinking in a demo), t toggles
 // thinking, esc closes.
 type worldView struct {
-	scene  Scene
-	spec   Spec
+	scene Scene
+	spec  Spec
+	// host focuses agents; nil in a demo, whose agents are made up.
+	host   WorldHost
 	height int
 }
 
@@ -80,13 +96,17 @@ func (v *worldView) Lines(k *kit.Kit, width int) []string {
 	return append([]string{panelHead(k, v.spec, width)}, v.scene.Lines(k, width, max(0, v.height-1))...)
 }
 
-func (v *worldView) Nav(_ context.Context, n Nav) (Outcome, bool) {
+func (v *worldView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 	switch n {
 	case NavUp:
 		v.scene.Select(-1)
 	case NavDown:
 		v.scene.Select(1)
 	case NavSelect:
+		if id := v.scene.Selected(); v.host != nil && id != "" {
+			v.scene.Close()
+			return v.host.Focus(ctx, id), true
+		}
 		v.scene.ToggleThinking()
 	case NavCancel:
 		v.scene.Close()
@@ -96,7 +116,11 @@ func (v *worldView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 	return nil, false
 }
 
-func (v *worldView) Type(string) {}
+func (v *worldView) Type(text string) {
+	if text == keyThinking {
+		v.scene.ToggleThinking()
+	}
+}
 
 // Tick implements Ticker.
 func (v *worldView) Tick(now time.Time) { v.scene.Tick(now) }
