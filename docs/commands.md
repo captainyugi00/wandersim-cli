@@ -299,3 +299,37 @@ names the model and points at `/prompts`, and the request carries the
 its first reply. Both stop once a prompt is assigned, or after
 `/prompts dismiss`, which turns the warning off for the current model
 and saves that in `prompts.dismissed`.
+
+## MCP servers
+
+`/mcp` lists the Model Context Protocol servers in the settings file,
+each with a status chip:
+
+- ready: enabled, and its program is on the `PATH`
+- not found: enabled, but its program is not on the `PATH`
+- remote: enabled and reached over HTTP; not contacted, so unchecked
+- off: disabled
+
+`enter` enables or disables the selected server. Backspace asks first,
+and a second backspace removes it. The direct forms are:
+
+```
+/mcp add <name> [KEY=value...] <command args...>
+/mcp add <name> <http(s) url>
+/mcp remove <name>
+/mcp enable <name>
+/mcp disable <name>
+```
+
+Leading `KEY=value` words become the server's environment. A name uses
+letters, digits, `-` and `_`. Servers live under `mcp.servers` in
+`~/.wandersim/config.json`, keyed by name, with `command` or `url`,
+`env` and `enabled`. Every change goes through `config.File.Patch` or
+`config.File.Unset`, so a definition that does not validate (no command
+and no url, both, a url that is not http or https, a bad env name) is
+never written.
+
+What connects: nothing yet. `/mcp` manages the definitions and checks
+only what it can without starting a server. Running stdio servers and
+giving their tools to the agent is later work; a remote server will
+connect through the wreq sidecar (`ports.Transport`), never `net/http`.

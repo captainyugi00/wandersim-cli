@@ -1,0 +1,6 @@
+// mcp servers (enter enables or disables · backspace twice removes · e…
+› docs         remote      https://mcp.example.com/sse                  
+  filesystem   ready       present --root .
+  github       not found   gh-mcp  +1 env
+  old          off         present
+  saved to the settings file · servers are not connected to yet

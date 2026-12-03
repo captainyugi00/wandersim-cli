@@ -337,6 +337,7 @@ func newCommands(
 			Rows: cfg.UI.PickerRows, DiffRows: cfg.UI.DiffRows, TabWidth: cfg.UI.TabWidth, BarWidth: cfg.UI.PriceBarWidth,
 		}),
 		commands.Prompts(prompts, promptBrowser(cfg)),
+		commands.MCP(newMCPHost(th.settings)),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),

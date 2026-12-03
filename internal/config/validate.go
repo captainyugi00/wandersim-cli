@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"errors"
 	"fmt"
 	"strings"
@@ -206,6 +207,11 @@ func (c Config) Validate() error {
 	v.positiveSize("worktree.diff_max_size", c.Worktree.DiffMaxSize)
 	if !c.Worktree.Cleanup.Valid() {
 		v.fail("worktree.cleanup", "unknown cleanup policy")
+	}
+	for name, srv := range c.MCP.Servers {
+		if err := cmp.Or(name.Validate(), srv.Validate()); err != nil {
+			v.fail("mcp.servers."+string(name), "%v", err)
+		}
 	}
 	return errors.Join(v.errs...)
 }

@@ -195,6 +195,10 @@ func TestCatalogueMessages(t *testing.T) {
 		LoopName:    {"stop", "too_fast", "empty"},
 		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},
 		UsageName:   {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
+		MCPName: {
+			"title", "hint", "status_off", "status_ready", "status_missing", "status_remote", "env", "empty", "legend",
+			"added", "removed", "enabled", "disabled", "confirm", "exists", "unknown", "need_name", "extra",
+		},
 	}
 	for name, keys := range want {
 		for _, k := range keys {

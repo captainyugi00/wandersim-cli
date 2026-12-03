@@ -413,5 +413,51 @@
       "default_cleared": "no default prompt",
       "dismissed": "no more warnings that %s has no system prompt"
     }
+  },
+  "mcp": {
+    "description": "manage MCP servers",
+    "args": [
+      {
+        "name": "action",
+        "kind": "choice",
+        "choices": [
+          "add",
+          "remove",
+          "enable",
+          "disable"
+        ],
+        "description": "add, remove, enable or disable a server"
+      },
+      {
+        "name": "name",
+        "kind": "text",
+        "description": "the server's name, like github"
+      },
+      {
+        "name": "target",
+        "kind": "text",
+        "description": "for add: [KEY=value...] then a command line, or an http(s) url"
+      }
+    ],
+    "messages": {
+      "title": "mcp servers",
+      "hint": "enter enables or disables · backspace twice removes · esc closes",
+      "status_off": "off",
+      "status_ready": "ready",
+      "status_missing": "not found",
+      "status_remote": "remote",
+      "env": "+%d env",
+      "empty": "no servers yet · add one with /mcp add <name> <command or url>",
+      "legend": "saved to the settings file · servers are not connected to yet",
+      "added": "%s · added and enabled",
+      "removed": "%s · removed",
+      "enabled": "%s · enabled",
+      "disabled": "%s · disabled",
+      "confirm": "backspace again to remove %s",
+      "exists": "a server is already called %s · remove it first",
+      "unknown": "no server is called %s",
+      "need_name": "/mcp %s needs a server name",
+      "extra": "/mcp %s takes only a server name"
+    }
   }
 }
