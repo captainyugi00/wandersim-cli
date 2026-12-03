@@ -142,6 +142,7 @@ func newCommands(cfg config.Config, ctl *control.Controller) (*commands.Set, err
 	set, err = commands.NewSet(cat,
 		commands.Help(func() []commands.Spec { return set.Specs() }),
 		commands.Model(ctl, commands.Picker{Rows: cfg.UI.PickerRows, BarWidth: cfg.UI.PriceBarWidth}),
+		commands.Effort(ctl),
 	)
 	return set, err
 }

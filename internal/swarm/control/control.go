@@ -63,6 +63,9 @@ func (c *Controller) Settings() chat.Settings {
 	return c.settings
 }
 
+// Effort returns the current reasoning effort.
+func (c *Controller) Effort() domain.Effort { return c.Settings().Effort }
+
 // Model returns the current model.
 func (c *Controller) Model() domain.Model { return c.Settings().Model }
 

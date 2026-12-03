@@ -2,6 +2,7 @@ package commands
 
 import (
 	"context"
+	"strings"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/enum"
@@ -85,3 +86,6 @@ func (l *list) window() (int, int) {
 	first := min(max(0, l.sel-l.rows/2), l.n-l.rows)
 	return first, first + l.rows
 }
+
+// splitLines splits rendered text into lines.
+func splitLines(s string) []string { return strings.Split(s, "\n") }
