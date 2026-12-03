@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"sync/atomic"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -104,7 +105,11 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	// through the shell. The coding tools plug in here as Tools.
 	prompts := tui.NewPrompts()
 	cps := checkpoint.New(filepath.Join(d.State, checkpointDir), rt.clock)
-	toolset, broker, err := newTools(cfg, rt, d.Workspace, cps)
+	kit, err := newToolkit(cfg, rt)
+	if err != nil {
+		return nil, err
+	}
+	toolset, broker, err := kit.rooted(d.Workspace, cps)
 	if err != nil {
 		return nil, err
 	}
@@ -128,9 +133,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	cleanup = append(cleanup, func() { mainBox.Close() })
+	// Step agents share one permission gate per session, so "always"
+	// covers the whole swarm; /resume binds a fresh one with the session.
+	var swarmGate atomic.Pointer[permission.Gate]
 	bind := func(sess *session.Session) control.Binding {
 		gate := permission.NewGate(rules, prompts, rt.events, rt.clock, sess.ID())
 		perms.bind(gate)
+		swarmGate.Store(permission.NewGate(rules, heldAsker{prompts}, rt.events, rt.clock, sess.ID()))
 		cps.Bind(sess.ID())
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
@@ -181,12 +190,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	ctl.SetSystem(guide)
-	// Agentic prompts go to the swarm. Step agents share one permission
-	// gate, so "always" covers the whole swarm, and their own manual.
-	swarmGate := permission.NewGate(rules, heldAsker{prompts}, rt.events, rt.clock, ctl.ID())
-	sw, err := newSwarm(rt, d.State, d.Workspace, broker, stepAgents{
-		tools: func(s domain.SessionID, id domain.AgentID) chat.Tools {
-			return permission.Guard(toolset.In(s, id), swarmGate, id)
+	// Agentic prompts go to the swarm. Step agents get the session's
+	// swarm gate, their own manual, and, when they write, tools rooted
+	// in a worktree of their own.
+	sw, err := newSwarm(rt, d.State, d.Workspace, broker, trees, stepAgents{
+		tools: kit.at(toolset),
+		guard: func(t chat.Tools, id domain.AgentID) chat.Tools {
+			return permission.Guard(t, swarmGate.Load(), id)
 		},
 		manual: func(id domain.AgentID) (string, error) {
 			return runtimeManual(cfg, id, toolset.For(id).Specs(), cmds.Specs())
@@ -212,17 +222,26 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 // newTools builds the coding toolset over a broker rooted at workspace
 // that checkpoints every change into cps.
 func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.Store) (*tools.Set, *fsbroker.Broker, error) {
-	br, err := fsbroker.Open(fsbroker.Options{
-		Root: workspace, MaxReadSize: int64(cfg.Files.MaxReadSize), LockStripes: cfg.Files.WriteLockStripes,
-		Rationer: rt.gov, Events: fanout{rt.events, rt.changes}, Clock: rt.clock, Checkpoint: cps,
-	})
+	kit, err := newToolkit(cfg, rt)
 	if err != nil {
 		return nil, nil, err
 	}
+	return kit.rooted(workspace, cps)
+}
+
+// toolkit builds coding toolsets: the catalogue and the tools every
+// set shares, plus file and shell tools rooted where an agent works.
+type toolkit struct {
+	cfg    config.Config
+	rt     *stack
+	cat    tools.Catalogue
+	shared []tools.Tool
+}
+
+func newToolkit(cfg config.Config, rt *stack) (*toolkit, error) {
 	cat, err := tools.LoadCatalogue(assets.FS())
 	if err != nil {
-		_ = br.Close()
-		return nil, nil, err
+		return nil, err
 	}
 	self := tools.Self(tools.Runtime{
 		Slots: rt.gov, Agents: rt.live, Governor: rt.gov, Meter: rt.meter, Journal: rt.journal,
@@ -230,22 +249,50 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 	})
 	scripts, err := tools.LoadBrowserScripts(assets.FS())
 	if err != nil {
-		_ = br.Close()
-		return nil, nil, err
+		return nil, err
 	}
 	safety, err := tools.LoadBrowserSafety(assets.FS())
 	if err != nil {
-		_ = br.Close()
-		return nil, nil, err
+		return nil, err
 	}
 	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Safety: safety, Config: cfg.Browser, Pages: rt.pages})
-	all := append(append(append(tools.Files(br, cfg.Tools), tools.Shell(workspace, rt.gov, cfg.Tools)), self...), browser...)
-	set, err := tools.NewSet(cat, all...)
+	return &toolkit{cfg: cfg, rt: rt, cat: cat, shared: append(self, browser...)}, nil
+}
+
+// rooted returns a toolset whose file broker and shell work in dir; the
+// broker checkpoints changes into cps when it is not nil.
+func (k *toolkit) rooted(dir string, cps fsbroker.Checkpointer) (*tools.Set, *fsbroker.Broker, error) {
+	br, err := fsbroker.Open(fsbroker.Options{
+		Root: dir, MaxReadSize: int64(k.cfg.Files.MaxReadSize), LockStripes: k.cfg.Files.WriteLockStripes,
+		Rationer: k.rt.gov, Events: fanout{k.rt.events, k.rt.changes}, Clock: k.rt.clock, Checkpoint: cps,
+	})
+	if err != nil {
+		return nil, nil, err
+	}
+	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools)), k.shared...)
+	set, err := tools.NewSet(k.cat, all...)
 	if err != nil {
 		_ = br.Close()
 		return nil, nil, err
 	}
 	return set, br, nil
+}
+
+// at returns where step agents get their tools: shared, over the
+// workspace, when dir is empty; otherwise a set rooted at dir (a
+// worktree, whose branch is its history, so nothing is checkpointed),
+// released when the agent closes.
+func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), error) {
+	return func(dir string) (*tools.Set, func(), error) {
+		if dir == "" {
+			return shared, func() {}, nil
+		}
+		set, br, err := k.rooted(dir, nil)
+		if err != nil {
+			return nil, nil, err
+		}
+		return set, func() { _ = br.Close() }, nil
+	}
 }
 
 // newCommands registers the slash commands. Each command issue adds its

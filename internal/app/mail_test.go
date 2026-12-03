@@ -21,7 +21,7 @@ const mailTokenDelay = 2 * time.Millisecond
 func TestUserJoinsAStepAgent(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Mock.TokenDelay = config.Duration(mailTokenDelay)
-	r := newSwarmRig(t, cfg)
+	r := newSwarmRig(t, cfg, false)
 	sub, err := r.rt.events.Subscribe(eventBuffer, nil)
 	if err != nil {
 		t.Fatal(err)

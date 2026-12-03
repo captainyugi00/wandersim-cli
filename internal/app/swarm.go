@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"path/filepath"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
@@ -43,23 +44,29 @@ type swarm struct {
 	suite  *verify.Suite
 	text   executor.Text
 	agents stepAgents
+	// spaces gives runs and writing agents worktrees; nil shares the
+	// workspace. writers are the categories that get one.
+	spaces  executor.Workspaces
+	writers []plan.Category
 }
 
 // stepAgents spawns step agents: each a conversation in a session of
-// its own in the swarm store, with the tools tools returns (coding and
-// self tools, as the main agent has) and, when manual is set, its own
+// its own in the swarm store, with the tools tools returns for the
+// directory it works in (coding and self tools, as the main agent has),
+// passed through guard when set, and, when manual is set, its own
 // runtime manual as the system prompt.
 type stepAgents struct {
 	rt       *stack
 	store    *diskstore.Store
-	tools    func(domain.SessionID, domain.AgentID) chat.Tools
+	tools    func(dir string) (*tools.Set, func(), error)
+	guard    func(chat.Tools, domain.AgentID) chat.Tools
 	manual   func(domain.AgentID) (string, error)
 	settings func() chat.Settings
 	prompts  chat.Prompts
 }
 
 // Spawn implements executor.Spawner.
-func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step) (executor.Agent, error) {
+func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step, dir string) (executor.Agent, error) {
 	set := s.settings()
 	if s.manual != nil {
 		guide, err := s.manual(id)
@@ -68,10 +75,15 @@ func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step) (
 		}
 		set.System = guide
 	}
+	toolset, release, err := s.tools(dir)
+	if err != nil {
+		return nil, err
+	}
 	deps := s.rt.sessionDeps()
 	deps.Store = s.store
 	sess, err := session.Start(ctx, s.rt.cfg, deps, set.Model.ID)
 	if err != nil {
+		release()
 		return nil, err
 	}
 	// The agent's mailbox lives as long as it does: peers and the user
@@ -79,22 +91,37 @@ func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step) (
 	box, err := s.rt.mail.Open(id)
 	if err != nil {
 		sess.Close()
+		release()
 		return nil, err
+	}
+	agentTools := toolset.In(sess.ID(), id)
+	if s.guard != nil {
+		agentTools = s.guard(agentTools, id)
 	}
 	conv := &chat.Conversation{
 		Session: sess, Provider: s.rt.provider, Agent: id, Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids,
-		Prompts: s.prompts, Tools: s.tools(sess.ID(), id), Inbox: box,
+		Prompts: s.prompts, Tools: agentTools, Inbox: box,
 	}
 	done := func() {
 		box.Close()
 		sess.Close()
+		release()
 	}
 	return &executor.Conversation{Conv: conv, Settings: set, Done: done}, nil
 }
 
-// newSwarm wires the swarm over rt. Command verifiers run in workspace
-// through their own shell tool; file checks go through ws.
-func newSwarm(rt *stack, stateDir, workspace string, ws verify.Stater, agents stepAgents) (*swarm, error) {
+// newSwarm wires the swarm over rt. Command verifiers run in workspace,
+// or the agent's worktree, through their own shell tool; file checks go
+// through ws. With trees, runs and writing agents get worktrees.
+func newSwarm(rt *stack, stateDir, workspace string, ws verify.Stater, trees *agentTrees, agents stepAgents) (*swarm, error) {
+	writers := make([]plan.Category, 0, len(rt.cfg.Swarm.Worktrees))
+	for _, name := range rt.cfg.Swarm.Worktrees {
+		c, err := plan.ParseCategory(name)
+		if err != nil {
+			return nil, fmt.Errorf("swarm.worktrees: %w", err)
+		}
+		writers = append(writers, c)
+	}
 	store, err := diskstore.Open(diskstore.Options{
 		Dir: filepath.Join(stateDir, swarmDir), Clock: rt.clock, PreviewLength: rt.cfg.State.PreviewLength,
 	})
@@ -107,7 +134,10 @@ func newSwarm(rt *stack, stateDir, workspace string, ws verify.Stater, agents st
 		return nil, err
 	}
 	agents.rt, agents.store = rt, store
-	sw.agents = agents
+	sw.agents, sw.writers = agents, writers
+	if trees != nil {
+		sw.spaces = runSpaces{trees.Manager}
+	}
 	return sw, nil
 }
 
@@ -116,7 +146,12 @@ func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.
 	if err != nil {
 		return nil, err
 	}
-	runner := verify.ShellRunner(tools.Shell(workspace, rt.gov, rt.cfg.Tools))
+	runner := verify.ShellRunner(func(dir string) tools.Tool {
+		if dir == "" {
+			dir = workspace
+		}
+		return tools.Shell(dir, rt.gov, rt.cfg.Tools)
+	})
 	suite, err := verify.NewSuite(defaults, append(verify.Commands(rt.cfg.Swarm.Verify, runner),
 		verify.FileExists(ws), verify.DiffScope())...)
 	if err != nil {
@@ -138,6 +173,7 @@ func (s *swarm) executor(session domain.SessionID, progress router.Publisher) *e
 	}
 	return executor.New(executor.Options{
 		Spawner: s.agents, Verifier: s.suite, Pool: s.rt.gov, Slots: s.rt.gov, Changes: s.rt.changes, Leases: s.rt.live,
+		Workspaces: s.spaces, Writers: s.writers,
 		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session,
 		RetryBudget: s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
 	})

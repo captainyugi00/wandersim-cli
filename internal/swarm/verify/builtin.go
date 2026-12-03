@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"maps"
+	"os"
 	"slices"
 	"strings"
 
@@ -20,26 +21,27 @@ const (
 	DiffScopeName  plan.VerifierName = "diff-scope"
 )
 
-// Runner runs a shell command in the workspace for agent and returns its
-// output; an error means the command failed.
+// Runner runs a shell command for agent in dir (the shared workspace
+// when empty) and returns its output; an error means the command failed.
 type Runner interface {
-	Run(ctx context.Context, agent domain.AgentID, command string) (string, error)
+	Run(ctx context.Context, agent domain.AgentID, dir, command string) (string, error)
 }
 
-// ShellRunner runs commands through the shell tool, which holds a CPU
-// slot from the governor while a command runs.
-func ShellRunner(shell tools.Tool) Runner { return shellRunner{shell} }
+// ShellRunner runs commands through the shell tool shell returns for a
+// directory; the tool holds a CPU slot from the governor while a
+// command runs.
+func ShellRunner(shell func(dir string) tools.Tool) Runner { return shellRunner{shell} }
 
-type shellRunner struct{ shell tools.Tool }
+type shellRunner struct{ shell func(dir string) tools.Tool }
 
-func (s shellRunner) Run(ctx context.Context, agent domain.AgentID, command string) (string, error) {
+func (s shellRunner) Run(ctx context.Context, agent domain.AgentID, dir, command string) (string, error) {
 	args, err := json.Marshal(struct {
 		Command string `json:"command"`
 	}{command})
 	if err != nil {
 		return "", err
 	}
-	return s.shell.Run(ctx, tools.Call{Agent: agent, Args: args})
+	return s.shell(dir).Run(ctx, tools.Call{Agent: agent, Args: args})
 }
 
 // Commands returns a command verifier per entry of commands (verifier
@@ -68,7 +70,7 @@ func (c command) Verify(ctx context.Context, t Target, args []string) Verdict {
 	if len(args) > 0 {
 		cmd = strings.Join(args, " ")
 	}
-	out, err := c.run.Run(ctx, t.Agent, cmd)
+	out, err := c.run.Run(ctx, t.Agent, t.Dir, cmd)
 	if err != nil {
 		return Verdict{Detail: strings.TrimSpace(out + "\n" + err.Error())}
 	}
@@ -80,17 +82,24 @@ type Stater interface {
 	Stat(rel string) (fs.FileInfo, error)
 }
 
-// FileExists passes when every path in its arguments exists.
+// FileExists passes when every path in its arguments exists, in the
+// target's checkout or else in ws.
 func FileExists(ws Stater) Verifier { return fileExists{ws} }
 
 type fileExists struct{ ws Stater }
 
 func (fileExists) Name() plan.VerifierName { return FileExistsName }
 
-func (f fileExists) Verify(_ context.Context, _ Target, args []string) Verdict {
+func (f fileExists) Verify(_ context.Context, t Target, args []string) Verdict {
+	stat := f.ws.Stat
+	if t.Dir != "" {
+		// fs.Stat on a DirFS rejects paths that leave the checkout.
+		dir := os.DirFS(t.Dir)
+		stat = func(p string) (fs.FileInfo, error) { return fs.Stat(dir, p) }
+	}
 	var missing []string
 	for _, p := range args {
-		if _, err := f.ws.Stat(p); err != nil {
+		if _, err := stat(p); err != nil {
 			missing = append(missing, p)
 		}
 	}

@@ -37,9 +37,10 @@ type Agent interface {
 	Close()
 }
 
-// Spawner creates a step's agent under the given ID.
+// Spawner creates a step's agent under the given ID, working in dir:
+// its own checkout, the run's, or the shared workspace when empty.
 type Spawner interface {
-	Spawn(ctx context.Context, id domain.AgentID, step plan.Step) (Agent, error)
+	Spawn(ctx context.Context, id domain.AgentID, step plan.Step, dir string) (Agent, error)
 }
 
 // Verifier checks a step's work.
@@ -76,10 +77,14 @@ type Options struct {
 	Changes  ChangeLog
 	// Leases, when set, tracks every step agent's liveness.
 	Leases Leases
-	Events Publisher
-	Clock  ports.Clock
-	IDs    ports.IDSource
-	Text   Text
+	// Workspaces, when set, gives every run a checkout of its own and
+	// every step in Writers one off it (config swarm.worktrees).
+	Workspaces Workspaces
+	Writers    []plan.Category
+	Events     Publisher
+	Clock      ports.Clock
+	IDs        ports.IDSource
+	Text       Text
 	// Session is the session the swarm runs for; events carry it.
 	Session domain.SessionID
 	// RetryBudget is how many times a step retries after failing
@@ -105,10 +110,15 @@ type Text struct {
 	Verified string `json:"verified"`
 	// Halted notes a step stopped because its layer failed.
 	Halted string `json:"halted"`
+	// Commit is the message a step's work is merged back with: %s is the
+	// agent, then the step's brief.
+	Commit string `json:"commit"`
+	// Conflict is the verdict when merging back fails: %v is why.
+	Conflict string `json:"conflict"`
 }
 
 // ErrText is returned when the executor's copy is incomplete.
-var ErrText = fmt.Errorf("executor: %s needs step, retry, verified and halted", TextFile)
+var ErrText = fmt.Errorf("executor: %s needs step, retry, verified, halted, commit and conflict", TextFile)
 
 // LoadText reads the executor's copy.
 func LoadText(fsys fs.FS) (Text, error) {
@@ -116,7 +126,7 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := assets.Decode(fsys, TextFile, &t); err != nil {
 		return Text{}, fmt.Errorf("executor: %w", err)
 	}
-	if t.Step == "" || t.Retry == "" || t.Verified == "" || t.Halted == "" {
+	if t.Step == "" || t.Retry == "" || t.Verified == "" || t.Halted == "" || t.Commit == "" || t.Conflict == "" {
 		return Text{}, ErrText
 	}
 	return t, nil
@@ -206,12 +216,24 @@ func Progress(p plan.Plan, run string) []domain.LayerProgress {
 // Run executes p layer by layer and returns what ran. It stops at the
 // first layer that fails (ErrLayerFailed) or when ctx ends (ctx's
 // error); in both cases no step work is left running when it returns.
-func (e *Executor) Run(ctx context.Context, p plan.Plan) (Result, error) {
+// With Workspaces, each layer builds on the work earlier layers merged
+// into the run's checkout, which Run closes before it returns.
+func (e *Executor) Run(ctx context.Context, p plan.Plan) (res Result, err error) {
 	run := e.o.IDs.NewID()
+	rs, err := e.openSpace(ctx, run)
+	if err != nil {
+		return res, err
+	}
+	if rs != nil {
+		defer func() {
+			if cerr := rs.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
+				err = fmt.Errorf("executor: workspace: %w", cerr)
+			}
+		}()
+	}
 	e.publish(domain.PlanReady{Meta: e.meta(""), Task: p.Task, Layers: Progress(p, run)})
-	var res Result
 	for _, l := range p.Layers {
-		lr, err := e.layer(ctx, run, p.Task, l)
+		lr, err := e.layer(ctx, rs, run, p.Task, l)
 		res.Layers = append(res.Layers, lr)
 		if err != nil {
 			return res, err
@@ -226,6 +248,8 @@ type layerRun struct {
 	task  string
 	layer domain.LayerID
 	total int
+	// rs is the run's space; nil when the run shares the workspace.
+	rs RunSpace
 	// done counts finished steps, for the LayerChanged a joining agent
 	// publishes.
 	done atomic.Int64
@@ -236,11 +260,11 @@ type layerRun struct {
 }
 
 // layer runs l's steps in parallel and waits for them all.
-func (e *Executor) layer(parent context.Context, run, task string, l plan.Layer) (LayerResult, error) {
+func (e *Executor) layer(parent context.Context, rs RunSpace, run, task string, l plan.Layer) (LayerResult, error) {
 	ctx, halt := context.WithCancel(parent)
 	defer halt()
 	total := len(l.Steps)
-	lr := &layerRun{e: e, task: task, layer: l.ID, total: total}
+	lr := &layerRun{e: e, task: task, layer: l.ID, total: total, rs: rs}
 	out := LayerResult{Layer: l.ID, Steps: make([]StepResult, len(l.Steps))}
 	e.publishLayer(l.ID, domain.AgentWorking, 0, total)
 

@@ -399,6 +399,9 @@ type Swarm struct {
 	// MaxSteps caps model calls in one agent turn (each tool round trip
 	// is a step), so a looping model cannot run forever.
 	MaxSteps int `json:"max_steps"`
+	// Worktrees names the step categories whose agents write and so get
+	// a git worktree of their own; the others read the run's merged work.
+	Worktrees []string `json:"worktrees"`
 	// Verify is the shell command each command verifier (build, test,
 	// lint) runs in the workspace; it passes when the command exits 0.
 	Verify map[string]string `json:"verify"`

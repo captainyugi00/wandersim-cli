@@ -78,7 +78,13 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 		Meta: e.meta(id), Layer: lr.layer, Status: domain.AgentWorking, Done: int(lr.done.Load()), Total: lr.total,
 	})
 	e.status(id, domain.AgentIdle, s.Brief)
-	agent, err := e.o.Spawner.Spawn(ctx, id, s)
+	sp, err := lr.space(at, id, s) //nolint:contextcheck // at carries the step's context
+	if err != nil {
+		return fail(err)
+	}
+	// Runs after the agent closes, so nothing writes to its checkout.
+	defer sp.finish()
+	agent, err := e.o.Spawner.Spawn(ctx, id, s, sp.dir)
 	if err != nil {
 		return fail(err)
 	}
@@ -92,10 +98,14 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 			return fail(err)
 		}
 		e.status(id, domain.AgentVerifying, s.Brief)
-		if r.Report, err = e.verify(at, s, id); err != nil {
+		if r.Report, err = e.verify(at, s, id, sp.dir); err != nil {
 			return fail(err)
 		}
 		if r.Report.Passed() {
+			if err := e.merge(at, sp, id, s); err != nil {
+				r.Err = stopped(layer, at.ctx, err)
+				return r
+			}
 			e.publish(domain.AgentSaid{Meta: e.meta(id), Text: e.o.Text.Verified})
 			e.status(id, domain.AgentDone, s.Brief)
 			return r
@@ -122,9 +132,9 @@ func (e *Executor) turn(at attempt, a Agent, prompt string) (string, error) {
 }
 
 // verify runs the step's checks; slow commands do not count as silence.
-func (e *Executor) verify(at attempt, s plan.Step, id domain.AgentID) (verify.Report, error) {
+func (e *Executor) verify(at attempt, s plan.Step, id domain.AgentID, dir string) (verify.Report, error) {
 	defer at.hold()()
-	target := verify.Target{Step: s, Agent: id}
+	target := verify.Target{Step: s, Agent: id, Dir: dir}
 	if e.o.Changes != nil {
 		target.Changed = e.o.Changes.Changed(id)
 	}

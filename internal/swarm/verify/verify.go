@@ -26,6 +26,9 @@ type Target struct {
 	Step    plan.Step
 	Agent   domain.AgentID
 	Changed []string
+	// Dir is the checkout the agent worked in; empty for the shared
+	// workspace.
+	Dir string
 }
 
 // Verdict is one verifier's answer.

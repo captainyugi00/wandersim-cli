@@ -32,7 +32,7 @@ func (n agree) Consent(context.Context, intent.Question) (intent.Answer, error) 
 func TestRouterRunsTheSwarm(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
-	r := newSwarmRig(t, cfg)
+	r := newSwarmRig(t, cfg, false)
 	single := &chatOnly{}
 	route, err := newRouter(cfg.Swarm, r.sw, func() domain.SessionID { return "main-session" }, single, agree(6))
 	if err != nil {
