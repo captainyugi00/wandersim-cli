@@ -1,0 +1,167 @@
+// Package tools is the agents' coding toolset: reading, searching and
+// changing files in the workspace and running shell commands. Each tool
+// is a typed implementation; its description, JSON schema and effect
+// come from the catalogue in internal/assets/data/tools.json. Every file
+// access goes through mw/fsbroker, so it is confined to the workspace,
+// rationed and recorded.
+package tools
+
+import (
+	"bytes"
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"slices"
+
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/registry"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+)
+
+// CatalogueFile is the catalogue, relative to the asset root.
+const CatalogueFile = "tools.json"
+
+// Errors.
+var (
+	ErrNoEntry   = errors.New("tools: no catalogue entry")
+	ErrNoImpl    = errors.New("tools: catalogue entry without an implementation")
+	ErrBadArgs   = errors.New("invalid arguments")
+	ErrUnknown   = errors.New("unknown tool")
+	ErrOutside   = errors.New("path is outside the workspace")
+	ErrBinary    = errors.New("file is not text")
+	ErrNotFound  = errors.New("old text not found")
+	ErrAmbiguous = errors.New("old text is not unique")
+)
+
+// Entry is a tool's catalogue entry.
+type Entry struct {
+	Effect      domain.ToolEffect `json:"effect"`
+	Description string            `json:"description"`
+	Schema      json.RawMessage   `json:"schema"`
+}
+
+// Catalogue maps tool names to their entries.
+type Catalogue map[domain.ToolName]Entry
+
+// LoadCatalogue reads the catalogue from the assets.
+func LoadCatalogue(fsys fs.FS) (Catalogue, error) {
+	raw, err := fs.ReadFile(fsys, CatalogueFile)
+	if err != nil {
+		return nil, err
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	var c Catalogue
+	if err := dec.Decode(&c); err != nil {
+		return nil, fmt.Errorf("tools: %s: %w", CatalogueFile, err)
+	}
+	for name, e := range c {
+		if e.Description == "" || len(e.Schema) == 0 {
+			return nil, fmt.Errorf("tools: %s: %q needs a description and a schema", CatalogueFile, name)
+		}
+	}
+	return c, nil
+}
+
+// Call is one invocation of a tool.
+type Call struct {
+	Agent domain.AgentID
+	Args  json.RawMessage
+}
+
+// Tool is one implementation. Run returns the text the model sees; an
+// error is shown to the model as a failed call, with any text before it.
+type Tool interface {
+	Name() domain.ToolName
+	Run(ctx context.Context, c Call) (string, error)
+}
+
+// Set is the registered toolset.
+type Set struct {
+	reg   *registry.Registry[domain.ToolName, Tool]
+	specs []domain.ToolSpec
+}
+
+// NewSet pairs implementations with catalogue entries. Every tool needs
+// an entry and every entry a tool.
+func NewSet(cat Catalogue, impls ...Tool) (*Set, error) {
+	s := &Set{reg: registry.New[domain.ToolName, Tool]("tool")}
+	for _, t := range impls {
+		e, ok := cat[t.Name()]
+		if !ok {
+			return nil, fmt.Errorf("%w: %q", ErrNoEntry, t.Name())
+		}
+		if err := s.reg.Register(t.Name(), t); err != nil {
+			return nil, err
+		}
+		s.specs = append(s.specs, domain.ToolSpec{Name: t.Name(), Description: e.Description, Schema: e.Schema, Effect: e.Effect})
+	}
+	for name := range cat {
+		if !s.reg.Has(name) {
+			return nil, fmt.Errorf("%w: %q", ErrNoImpl, name)
+		}
+	}
+	slices.SortFunc(s.specs, func(a, b domain.ToolSpec) int { return cmp.Compare(a.Name, b.Name) })
+	return s, nil
+}
+
+// For returns the set as one agent's chat.Tools.
+func (s *Set) For(agent domain.AgentID) chat.Tools { return agentTools{set: s, agent: agent} }
+
+type agentTools struct {
+	set   *Set
+	agent domain.AgentID
+}
+
+func (a agentTools) Specs() []domain.ToolSpec { return a.set.specs }
+
+func (a agentTools) Run(ctx context.Context, call domain.ToolCall) domain.ToolResult {
+	res := domain.ToolResult{CallID: call.ID}
+	t, ok := a.set.reg.Get(call.Name)
+	if !ok {
+		res.Content, res.IsError = fmt.Sprintf("%v: %s", ErrUnknown, call.Name), true
+		return res
+	}
+	out, err := t.Run(ctx, Call{Agent: a.agent, Args: call.Args})
+	res.Content = out
+	if err != nil {
+		res.IsError = true
+		if out != "" {
+			res.Content += "\n"
+		}
+		res.Content += err.Error()
+	}
+	return res
+}
+
+// decode reads strict arguments into v.
+func decode(raw json.RawMessage, v any) error {
+	if len(raw) == 0 {
+		raw = json.RawMessage("{}")
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return fmt.Errorf("%w: %v", ErrBadArgs, err) //nolint:errorlint // the decode error is detail for the model
+	}
+	return nil
+}
+
+// tool adapts a typed function to Tool.
+type tool[A any] struct {
+	name domain.ToolName
+	run  func(ctx context.Context, agent domain.AgentID, args A) (string, error)
+}
+
+func (t tool[A]) Name() domain.ToolName { return t.name }
+
+func (t tool[A]) Run(ctx context.Context, c Call) (string, error) {
+	var args A
+	if err := decode(c.Args, &args); err != nil {
+		return "", err
+	}
+	return t.run(ctx, c.Agent, args)
+}

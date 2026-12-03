@@ -30,7 +30,34 @@ type Config struct {
 	Model     Model     `json:"model"`
 	// Permissions are the consent rules for tool calls.
 	Permissions Permissions `json:"permissions"`
+	Tools       Tools       `json:"tools"`
 }
+
+// Tools bounds what the coding tools return and run.
+type Tools struct {
+	ReadMaxLines    int      `json:"read_max_lines"`
+	ListMaxEntries  int      `json:"list_max_entries"`
+	GrepMaxMatches  int      `json:"grep_max_matches"`
+	GrepMaxFileSize ByteSize `json:"grep_max_file_size"`
+	// SkipDirs are directory names that listing and search never enter.
+	SkipDirs       []string `json:"skip_dirs"`
+	ShellTimeout   Duration `json:"shell_timeout"`
+	ShellMaxOutput ByteSize `json:"shell_max_output"`
+	// Shell is the command line that runs a shell command, by GOOS, with
+	// "default" for the rest; the command is appended as the last argument.
+	Shell map[string][]string `json:"shell"`
+}
+
+// ShellFor returns the shell command line for goos.
+func (t Tools) ShellFor(goos string) []string {
+	if s, ok := t.Shell[goos]; ok {
+		return s
+	}
+	return t.Shell[DefaultShell]
+}
+
+// DefaultShell is the Shell key used when the OS has no entry.
+const DefaultShell = "default"
 
 // Permissions decide which tool calls run without asking. Deny wins over
 // allow; anything neither names asks when its effect is in Ask.

@@ -1,0 +1,93 @@
+{
+  "read_file": {
+    "effect": "read",
+    "description": "Read a text file in the workspace. Lines come back numbered. Use offset and limit for large files.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "Path relative to the workspace root."},
+        "offset": {"type": "integer", "description": "First line to return, from 1."},
+        "limit": {"type": "integer", "description": "Most lines to return."}
+      },
+      "required": ["path"],
+      "additionalProperties": false
+    }
+  },
+  "list_dir": {
+    "effect": "read",
+    "description": "List a directory in the workspace. Directories end with a slash.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string", "description": "Directory relative to the workspace root; empty for the root."}
+      },
+      "additionalProperties": false
+    }
+  },
+  "glob": {
+    "effect": "read",
+    "description": "Find files whose path matches a pattern. * matches within a name, ** matches any number of directories.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "pattern": {"type": "string", "description": "For example internal/**/*.go"}
+      },
+      "required": ["pattern"],
+      "additionalProperties": false
+    }
+  },
+  "grep": {
+    "effect": "read",
+    "description": "Search file contents with a regular expression (RE2). Returns path:line: text for each match.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "pattern": {"type": "string", "description": "RE2 regular expression."},
+        "path": {"type": "string", "description": "Directory or file to search; empty for the whole workspace."},
+        "glob": {"type": "string", "description": "Only search files whose path matches this pattern."}
+      },
+      "required": ["pattern"],
+      "additionalProperties": false
+    }
+  },
+  "write_file": {
+    "effect": "write",
+    "description": "Create or replace a file in the workspace with the given content.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string"},
+        "content": {"type": "string"}
+      },
+      "required": ["path", "content"],
+      "additionalProperties": false
+    }
+  },
+  "edit_file": {
+    "effect": "write",
+    "description": "Replace one exact piece of text in a file. old must occur exactly once; include surrounding lines to make it unique.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "path": {"type": "string"},
+        "old": {"type": "string"},
+        "new": {"type": "string"}
+      },
+      "required": ["path", "old", "new"],
+      "additionalProperties": false
+    }
+  },
+  "shell": {
+    "effect": "exec",
+    "description": "Run a shell command in the workspace root. Returns its combined output and exit status.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "command": {"type": "string"},
+        "timeout_seconds": {"type": "integer", "description": "Lower than the configured limit, if set."}
+      },
+      "required": ["command"],
+      "additionalProperties": false
+    }
+  }
+}

@@ -2,6 +2,8 @@ package app
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -21,7 +23,7 @@ func TestShellEndToEnd(t *testing.T) {
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
 	ctx := context.Background()
-	sh, err := newShell(ctx, cfg, t.TempDir())
+	sh, err := newShell(ctx, cfg, testDirs(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -50,7 +52,60 @@ func TestShellEndToEnd(t *testing.T) {
 func TestShellRejectsUnknownModel(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.Model.Default = "no-such-model"
-	if _, err := newShell(context.Background(), cfg, t.TempDir()); err == nil {
+	if _, err := newShell(context.Background(), cfg, testDirs(t)); err == nil {
 		t.Fatal("want ErrUnknownModel")
+	}
+}
+
+// testDirs gives a shell fresh state and a workspace with a README.
+func testDirs(t *testing.T) dirs {
+	t.Helper()
+	ws := t.TempDir()
+	if err := os.WriteFile(filepath.Join(ws, "README.md"), []byte("# fixture project\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	return dirs{State: t.TempDir(), Workspace: ws}
+}
+
+// TestShellRunsTools sends a coding prompt: the mock calls read_file,
+// which runs through the gate (reads need no consent) and the broker,
+// and the model's follow-up streams after the result.
+func TestShellRunsTools(t *testing.T) {
+	cfg := config.Defaults()
+	cfg.UI.Animations = false
+	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
+	ctx := context.Background()
+	sh, err := newShell(ctx, cfg, testDirs(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.close()
+	m := sh.model
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	for _, r := range "refactor the session" {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+	}
+	teaexec.New(t, m, nil).Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
+
+	screen := ansi.Strip(m.View().Content)
+	if !strings.Contains(screen, "✓ read_file README.md") || !strings.Contains(screen, "Here is the plan") {
+		t.Fatalf("tool round trip not shown:\n%s", screen)
+	}
+	sessions, err := sh.rt.store.List(ctx)
+	if err != nil || len(sessions) != 1 {
+		t.Fatal(sessions, err)
+	}
+	_, msgs, err := sh.rt.store.Load(ctx, sessions[0].ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	found := false
+	for _, msg := range msgs {
+		if msg.ToolResult != nil && strings.Contains(msg.ToolResult.Content, "# fixture project") && !msg.ToolResult.IsError {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("the file's content must reach the model: %+v", msgs)
 	}
 }

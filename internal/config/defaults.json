@@ -58,6 +58,19 @@
   "mock": {
     "token_delay": "25ms"
   },
+  "tools": {
+    "read_max_lines": 2000,
+    "list_max_entries": 1000,
+    "grep_max_matches": 200,
+    "grep_max_file_size": "1MiB",
+    "skip_dirs": [".git", "node_modules", "vendor", "__pycache__", ".venv", "dist", "bin"],
+    "shell_timeout": "2m",
+    "shell_max_output": "64KiB",
+    "shell": {
+      "windows": ["powershell", "-NoProfile", "-NonInteractive", "-Command"],
+      "default": ["sh", "-c"]
+    }
+  },
   "permissions": {
     "ask": ["write", "exec", "net"],
     "allow": [],

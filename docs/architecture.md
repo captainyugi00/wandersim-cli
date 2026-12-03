@@ -85,6 +85,28 @@ returns an error result to the model and does not run. Grants last for
 the session only. Every decision is kept, with its source (rule, grant
 or user), and published as a `PermissionDecided` event.
 
+## Tools
+
+`swarm/tools` is the agents' toolset:
+
+| tool | effect | does |
+|---|---|---|
+| `read_file` | read | numbered lines, with an offset and limit |
+| `list_dir` | read | lists a directory |
+| `glob` | read | finds paths; `**` crosses directories |
+| `grep` | read | RE2 search, skipping binary and very large files |
+| `write_file` | write | creates or replaces a file |
+| `edit_file` | write | replaces one exact match |
+| `shell` | exec | runs a command, with a timeout and capped output, holding a CPU slot |
+
+Descriptions, JSON schemas and effects live in
+`internal/assets/data/tools.json`. `tools.NewSet` refuses an
+implementation without an entry, or an entry without an
+implementation. File tools go through `mw/fsbroker`: they cannot leave
+the workspace, reads are rationed, and writes are atomic and published
+as `FileWritten`. Their limits come from the `tools` config section, as
+does the shell command line for each OS.
+
 ## Swarm (`internal/swarm`)
 
 A task becomes a **plan**: ordered **layers** of **steps**, each with a
