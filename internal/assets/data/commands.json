@@ -127,5 +127,29 @@
         "description": "what the summary should keep"
       }
     ]
+  },
+  "config": {
+    "description": "edit settings",
+    "args": [
+      {
+        "name": "key",
+        "kind": "text",
+        "description": "a setting, like ui.fps"
+      },
+      {
+        "name": "value",
+        "kind": "text",
+        "description": "its new value; without one the form opens there"
+      }
+    ],
+    "messages": {
+      "title": "config",
+      "hint": "↑↓ move · enter edits · esc closes",
+      "saved": "saved %s = %s to %s · applies on next start",
+      "unknown": "%s is not one of the settings /config shows",
+      "on": "on",
+      "off": "off",
+      "unset": "unset"
+    }
   }
 }

@@ -95,3 +95,17 @@ summary leaves the context as it was. After any turn that leaves the
 context fuller than `context.auto_compact_at` (0.85 by default), the
 controller compacts automatically. The turn ends with a note of the
 token counts before and after.
+
+## Settings
+
+`/config` opens a form of the settings listed in
+`internal/assets/data/settings.json`, grouped by section. `enter` flips a
+toggle, cycles a choice (models and efforts come from the catalogue),
+or edits a value in place: type, then `enter` saves and `esc` cancels.
+`/config <key> <value>` sets any setting directly, and `/config <key>`
+opens the form at that setting.
+
+Every change goes through `config.File.Patch`. The whole configuration
+must load and validate, or nothing is written. The file is
+`~/.wandersim/config.json`, written atomically. Changes apply on the
+next start. `/model`, `/effort` and `/color` change the running session.

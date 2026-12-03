@@ -1,0 +1,15 @@
+[
+  {"key": "ui.animations", "kind": "toggle", "label": "animations", "description": "spinners, the rising last line and the splash"},
+  {"key": "ui.show_thinking", "kind": "toggle", "label": "show thinking", "description": "open the model's thinking by default; ctrl+t flips it in a session"},
+  {"key": "ui.mouse", "kind": "toggle", "label": "mouse", "description": "clicks and wheel scrolling in the shell"},
+  {"key": "ui.fps", "kind": "value", "label": "frames per second", "description": "how often the screen redraws while something moves"},
+  {"key": "model.default", "kind": "choice", "label": "default model", "description": "the model new sessions start with; /model changes the current one"},
+  {"key": "model.effort", "kind": "choice", "label": "default effort", "description": "reasoning effort new sessions start with; /effort changes the current one"},
+  {"key": "context.auto_compact_at", "kind": "value", "label": "auto-compact at", "description": "context fill, from 0 to 1, after which a turn compacts automatically"},
+  {"key": "swarm.ask_first", "kind": "toggle", "label": "ask before a swarm", "description": "ask before a prompt starts a multi-agent plan"},
+  {"key": "swarm.max_agents", "kind": "value", "label": "max agents", "description": "agents alive at once; 0 lets the governor decide"},
+  {"key": "swarm.max_steps", "kind": "value", "label": "max steps", "description": "model calls one turn may make before it stops"},
+  {"key": "runtime.memory_budget", "kind": "value", "label": "memory budget", "description": "memory the middleware keeps the process under, like 256MiB"},
+  {"key": "retry.attempts", "kind": "value", "label": "retry attempts", "description": "tries per model call before an upstream error is shown"},
+  {"key": "tools.shell_timeout", "kind": "value", "label": "shell timeout", "description": "longest a shell tool call may run, like 2m"}
+]

@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -48,6 +49,22 @@ func TestPatch(t *testing.T) {
 	for _, e := range entries {
 		if strings.Contains(e.Name(), ".json.") {
 			t.Fatalf("temp file left behind: %s", e.Name())
+		}
+	}
+}
+
+func TestLookup(t *testing.T) {
+	c := Defaults()
+	tests := map[string]string{"ui.fps": "30", "ui.animations": "true", "model.effort": `"medium"`, "runtime.memory_budget": `"256MiB"`}
+	for key, want := range tests {
+		got, err := Lookup(c, key)
+		if err != nil || string(got) != want {
+			t.Errorf("%s = %s, %v; want %s", key, got, err, want)
+		}
+	}
+	for _, key := range []string{"ui.nope", "ui.fps.deeper", ""} {
+		if _, err := Lookup(c, key); !errors.Is(err, ErrNoSetting) {
+			t.Errorf("%q: %v", key, err)
 		}
 	}
 }
