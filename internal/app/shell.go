@@ -13,6 +13,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/brand/glyph"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/theme"
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
@@ -119,7 +120,11 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 			Context: float64(lastInput.Load()) / float64(max(1, model.ContextTokens)),
 		}
 	}
-	m := tui.New(tui.Options{Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: runner, Info: info, Context: ctx, Prompts: prompts})
+	cmds, err := newCommands()
+	if err != nil {
+		return nil, err
+	}
+	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: runner, Info: info, Context: ctx, Prompts: prompts})
 	return &shell{model: m, rt: rt, close: closeAll}, nil
 }
 
@@ -143,6 +148,20 @@ func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(
 		return nil, nil, err
 	}
 	return set, func() { _ = br.Close() }, nil
+}
+
+// newCommands registers the slash commands. Each command issue adds its
+// implementation here and its entry in assets/data/commands.json.
+func newCommands() (*commands.Set, error) {
+	cat, err := commands.LoadCatalogue(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	var set *commands.Set
+	set, err = commands.NewSet(cat,
+		commands.Help(func() []commands.Spec { return set.Specs() }),
+	)
+	return set, err
 }
 
 // newKit builds the brand kit for the configured theme.

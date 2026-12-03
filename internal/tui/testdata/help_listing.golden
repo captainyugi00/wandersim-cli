@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+
+
+// ready. type a prompt, or / for commands.
+
+> /help
+
+/ask <text>      send a prompt
+/clear           start a fresh context
+/effort <level>  set reasoning effort
+/help [command]  list commands, or describe one
+/rename <name>   rename the session
+/resume          reopen a past session
+----------------------------------------------------------------
+>  ask anything · / for commands · shift+enter for a new line
+ WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 

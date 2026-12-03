@@ -83,5 +83,8 @@
   ],
   "retry": [
     "ctrl+r"
+  ],
+  "complete": [
+    "tab"
   ]
 }

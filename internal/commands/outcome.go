@@ -1,0 +1,38 @@
+package commands
+
+import "github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+
+// Outcome is what a command asks the shell to do. It is a sealed sum.
+type Outcome interface{ isOutcome() }
+
+// Notice shows a line in the transcript.
+type Notice struct {
+	Text string
+	Tone kit.Tone
+}
+
+// Listing shows rows of key and value, like /help.
+type Listing struct {
+	Rows []Row
+}
+
+// Row is one listing row.
+type Row struct {
+	Key   string
+	Value string
+}
+
+// Submit sends text to the agent as if the user typed it.
+type Submit struct{ Text string }
+
+// Quit leaves the shell.
+type Quit struct{}
+
+// None changes nothing visible.
+type None struct{}
+
+func (Notice) isOutcome()  {}
+func (Listing) isOutcome() {}
+func (Submit) isOutcome()  {}
+func (Quit) isOutcome()    {}
+func (None) isOutcome()    {}

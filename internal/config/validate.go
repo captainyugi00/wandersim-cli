@@ -79,6 +79,8 @@ func (c Config) Validate() error {
 		v.fail("tools.shell", "needs a %q entry", DefaultShell)
 	}
 
+	v.positive("ui.palette_rows", c.UI.PaletteRows)
+
 	v.positive("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
 	v.positiveDur("retry.max_delay", c.Retry.MaxDelay)
