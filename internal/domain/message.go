@@ -1,0 +1,88 @@
+package domain
+
+import (
+	"encoding/json"
+	"strings"
+	"time"
+)
+
+// ToolCall is a model's request to run a tool.
+type ToolCall struct {
+	ID   ToolCallID      `json:"id"`
+	Name ToolName        `json:"name"`
+	Args json.RawMessage `json:"args"`
+}
+
+// ToolResult is the outcome of a tool call fed back to the model.
+type ToolResult struct {
+	CallID  ToolCallID `json:"call_id"`
+	Content string     `json:"content"`
+	IsError bool       `json:"is_error,omitempty"`
+}
+
+// ToolSpec describes a tool offered to the model.
+type ToolSpec struct {
+	Name        ToolName        `json:"name"`
+	Description string          `json:"description"`
+	Schema      json.RawMessage `json:"schema"`
+}
+
+// Message is one transcript entry. Exactly the fields relevant to its role
+// are set: text and thinking for assistants, tool calls for assistants
+// that use tools, a tool result for tool messages.
+type Message struct {
+	ID         MessageID   `json:"id"`
+	Role       Role        `json:"role"`
+	At         time.Time   `json:"at"`
+	Text       string      `json:"text,omitempty"`
+	Thinking   string      `json:"thinking,omitempty"`
+	ToolCalls  []ToolCall  `json:"tool_calls,omitempty"`
+	ToolResult *ToolResult `json:"tool_result,omitempty"`
+	Usage      Usage       `json:"usage,omitzero"`
+}
+
+// Request is everything a provider needs for one model call.
+type Request struct {
+	Model    ModelID    `json:"model"`
+	System   string     `json:"system,omitempty"`
+	Messages []Message  `json:"messages"`
+	Tools    []ToolSpec `json:"tools,omitempty"`
+	Effort   Effort     `json:"effort"`
+}
+
+// Accumulator folds a chunk stream into a Message. It is the one place
+// stream deltas become transcript entries.
+type Accumulator struct {
+	text, thinking strings.Builder
+	calls          []ToolCall
+	usage          Usage
+	stop           StopReason
+}
+
+// Add folds one chunk in.
+func (a *Accumulator) Add(c Chunk) {
+	switch c := c.(type) {
+	case TextDelta:
+		a.text.WriteString(c.Text)
+	case ThinkingDelta:
+		a.thinking.WriteString(c.Text)
+	case ToolCallChunk:
+		a.calls = append(a.calls, c.Call)
+	case UsageChunk:
+		a.usage = a.usage.Add(c.Usage)
+	case DoneChunk:
+		a.stop = c.Reason
+	}
+}
+
+// Stop returns the stop reason seen, StopEnd by default.
+func (a *Accumulator) Stop() StopReason { return a.stop }
+
+// Message returns the assistant message built so far.
+func (a *Accumulator) Message(id MessageID, at time.Time) Message {
+	return Message{
+		ID: id, Role: RoleAssistant, At: at,
+		Text: a.text.String(), Thinking: a.thinking.String(),
+		ToolCalls: a.calls, Usage: a.usage,
+	}
+}

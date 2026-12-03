@@ -1,0 +1,77 @@
+package domain
+
+import "time"
+
+// Meta is carried by every event.
+type Meta struct {
+	At      time.Time
+	Session SessionID
+	Agent   AgentID
+}
+
+// Event is something that happened in the runtime, published on the bus
+// and rendered by the UI. Sealed sum type.
+type Event interface {
+	EventMeta() Meta
+	isEvent()
+}
+
+// AgentStatusChanged reports a lifecycle transition.
+type AgentStatusChanged struct {
+	Meta
+	Status AgentStatus
+	Note   string
+}
+
+// AgentStreamed carries one chunk an agent received.
+type AgentStreamed struct {
+	Meta
+	Chunk Chunk
+}
+
+// AgentSaid is a message one agent addressed to another (handoffs,
+// verification verdicts); the swarm world shows it as a speech bubble.
+type AgentSaid struct {
+	Meta
+	To   AgentID
+	Text string
+}
+
+// ToolStarted reports a tool call beginning.
+type ToolStarted struct {
+	Meta
+	Call ToolCall
+}
+
+// ToolFinished reports a tool call ending.
+type ToolFinished struct {
+	Meta
+	Result ToolResult
+	Took   time.Duration
+}
+
+// LayerChanged reports a swarm layer's progress.
+type LayerChanged struct {
+	Meta
+	Layer  LayerID
+	Status AgentStatus
+	Done   int
+	Total  int
+}
+
+// UsageRecorded reports tokens spent by an agent.
+type UsageRecorded struct {
+	Meta
+	Usage Usage
+	Cost  Micros
+}
+
+func (m Meta) EventMeta() Meta { return m }
+
+func (AgentStatusChanged) isEvent() {}
+func (AgentStreamed) isEvent()      {}
+func (AgentSaid) isEvent()          {}
+func (ToolStarted) isEvent()        {}
+func (ToolFinished) isEvent()       {}
+func (LayerChanged) isEvent()       {}
+func (UsageRecorded) isEvent()      {}
