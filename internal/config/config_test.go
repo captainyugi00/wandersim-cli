@@ -55,6 +55,18 @@ func TestValidationReportsEveryField(t *testing.T) {
 	}
 }
 
+func TestBrowserPortRange(t *testing.T) {
+	cases := map[string]string{
+		"browser.ports.last": `{"browser":{"ports":{"first":9400,"last":70000}}}`,
+		"browser.ports":      `{"browser":{"ports":{"first":9400,"last":9300}}}`,
+	}
+	for path, data := range cases {
+		if _, err := Load(Bytes{Label: "bad", Data: []byte(data)}); !containsPath(err, path) {
+			t.Errorf("missing error for %s in %v", path, err)
+		}
+	}
+}
+
 func containsPath(err error, path string) bool {
 	var joined interface{ Unwrap() []error }
 	if !errors.As(err, &joined) {

@@ -83,6 +83,15 @@
       "default": ["sh", "-c"]
     }
   },
+  "browser": {
+    "obscura": "",
+    "ports": {"first": 9300, "last": 9399},
+    "stealth": false,
+    "allow_private_network": false,
+    "start_timeout": "15s",
+    "ready_poll": "50ms",
+    "idle_timeout": "10m"
+  },
   "permissions": {
     "ask": ["write", "exec", "net"],
     "allow": [],
