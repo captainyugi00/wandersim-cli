@@ -1,0 +1,100 @@
+package config
+
+import (
+	"errors"
+	"fmt"
+)
+
+// Validation bounds. They describe what the code can handle, not
+// preferences, so they are constants rather than configuration.
+const (
+	minFPS   = 1
+	maxFPS   = 120
+	minRatio = 0
+	maxRatio = 1
+)
+
+// FieldError is a validation failure on one config path.
+type FieldError struct {
+	Path   string
+	Reason string
+}
+
+func (e FieldError) Error() string { return "config: " + e.Path + ": " + e.Reason }
+
+// Validate checks every field and returns all failures joined.
+func (c Config) Validate() error {
+	var v validator
+	v.between("ui.fps", float64(c.UI.FPS), minFPS, maxFPS)
+	v.nonEmpty("ui.theme", c.UI.Theme)
+	v.positiveDur("ui.caret_period", c.UI.CaretPeriod)
+	v.positiveDur("ui.rise_duration", c.UI.RiseDuration)
+	v.positiveDur("ui.splash_duration", c.UI.SplashDuration)
+
+	v.positive("runtime.workers", c.Runtime.Workers)
+	v.positive("runtime.slots.cpu", c.Runtime.Slots.CPU)
+	v.positive("runtime.slots.fs", c.Runtime.Slots.FS)
+	v.positive("runtime.slots.net", c.Runtime.Slots.Net)
+	v.positive("runtime.slots.model", c.Runtime.Slots.Model)
+	v.positiveSize("runtime.memory_budget", c.Runtime.MemoryBudget)
+
+	v.positiveSize("files.max_read_size", c.Files.MaxReadSize)
+	v.positive("files.write_lock_stripes", c.Files.WriteLockStripes)
+	v.positive("bus.subscriber_buffer", c.Bus.SubscriberBuffer)
+	v.nonEmpty("state.dir", c.State.Dir)
+
+	v.nonEmpty("transport.python", c.Transport.Python)
+	v.nonEmpty("transport.module", c.Transport.Module)
+	v.nonEmpty("transport.emulation", c.Transport.Emulation)
+	v.positiveDur("transport.start_timeout", c.Transport.StartTimeout)
+	v.positiveDur("transport.idle_timeout", c.Transport.IdleTimeout)
+	v.positiveDur("transport.request_timeout", c.Transport.RequestTimeout)
+
+	v.between("context.auto_compact_at", float64(c.Context.AutoCompactAt), minRatio, maxRatio)
+	v.between("swarm.intent_threshold", float64(c.Swarm.IntentThreshold), minRatio, maxRatio)
+	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
+	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
+	return errors.Join(v.errs...)
+}
+
+type validator struct{ errs []error }
+
+func (v *validator) fail(path, format string, args ...any) {
+	v.errs = append(v.errs, FieldError{Path: path, Reason: fmt.Sprintf(format, args...)})
+}
+
+func (v *validator) positive(path string, n int) {
+	if n <= 0 {
+		v.fail(path, "must be > 0")
+	}
+}
+
+func (v *validator) notNegative(path string, n int) {
+	if n < 0 {
+		v.fail(path, "must be >= 0")
+	}
+}
+
+func (v *validator) positiveDur(path string, d Duration) {
+	if d <= 0 {
+		v.fail(path, "must be a positive duration")
+	}
+}
+
+func (v *validator) positiveSize(path string, s ByteSize) {
+	if s <= 0 {
+		v.fail(path, "must be a positive size")
+	}
+}
+
+func (v *validator) nonEmpty(path, s string) {
+	if s == "" {
+		v.fail(path, "must not be empty")
+	}
+}
+
+func (v *validator) between(path string, x, lo, hi float64) {
+	if x < lo || x > hi {
+		v.fail(path, "must be between %g and %g", lo, hi)
+	}
+}

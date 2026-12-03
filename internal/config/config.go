@@ -1,0 +1,104 @@
+// Package config holds the typed configuration of the CLI. Defaults are
+// embedded from defaults.json; user, project and environment layers
+// override them field by field. See docs/adr/0003.
+package config
+
+import (
+	_ "embed"
+	"path/filepath"
+	"strings"
+)
+
+//go:embed defaults.json
+var defaultsJSON []byte
+
+// Config is the complete, validated configuration. Pass it by value: it
+// is immutable after [Load] returns.
+type Config struct {
+	UI        UI        `json:"ui"`
+	Runtime   Runtime   `json:"runtime"`
+	Files     Files     `json:"files"`
+	Bus       Bus       `json:"bus"`
+	State     State     `json:"state"`
+	Transport Transport `json:"transport"`
+	Context   Context   `json:"context"`
+	Swarm     Swarm     `json:"swarm"`
+}
+
+// UI configures rendering and motion.
+type UI struct {
+	Theme          string   `json:"theme"`
+	FPS            int      `json:"fps"`
+	Animations     bool     `json:"animations"`
+	ShowThinking   bool     `json:"show_thinking"`
+	CaretPeriod    Duration `json:"caret_period"`
+	RiseDuration   Duration `json:"rise_duration"`
+	SplashDuration Duration `json:"splash_duration"`
+}
+
+// Runtime configures the middleware governor.
+type Runtime struct {
+	Workers      int      `json:"workers"`
+	Slots        Slots    `json:"slots"`
+	MemoryBudget ByteSize `json:"memory_budget"`
+}
+
+// Slots is the concurrency allowance per resource class.
+type Slots struct {
+	CPU   int `json:"cpu"`
+	FS    int `json:"fs"`
+	Net   int `json:"net"`
+	Model int `json:"model"`
+}
+
+// Files configures the file broker.
+type Files struct {
+	MaxReadSize      ByteSize `json:"max_read_size"`
+	WriteLockStripes int      `json:"write_lock_stripes"`
+}
+
+// Bus configures the event bus.
+type Bus struct {
+	SubscriberBuffer int `json:"subscriber_buffer"`
+}
+
+// State configures where sessions and settings live.
+type State struct {
+	Dir string `json:"dir"`
+}
+
+// Transport configures the wreq-python sidecar.
+type Transport struct {
+	Python         string   `json:"python"`
+	Module         string   `json:"module"`
+	Emulation      string   `json:"emulation"`
+	StartTimeout   Duration `json:"start_timeout"`
+	IdleTimeout    Duration `json:"idle_timeout"`
+	RequestTimeout Duration `json:"request_timeout"`
+}
+
+// Context configures context-window management.
+type Context struct {
+	AutoCompactAt Ratio `json:"auto_compact_at"`
+}
+
+// Swarm configures agentic coding.
+type Swarm struct {
+	AskFirst        bool  `json:"ask_first"`
+	IntentThreshold Ratio `json:"intent_threshold"`
+	// MaxAgents caps agents per swarm; 0 means unlimited.
+	MaxAgents   int `json:"max_agents"`
+	RetryBudget int `json:"retry_budget"`
+}
+
+// homePrefix marks a path relative to the user's home directory.
+const homePrefix = "~"
+
+// ResolveDir expands a leading "~" in the state dir against home.
+func (s State) ResolveDir(home string) string {
+	rest, ok := strings.CutPrefix(s.Dir, homePrefix)
+	if !ok {
+		return filepath.Clean(s.Dir)
+	}
+	return filepath.Join(home, filepath.FromSlash(strings.TrimLeft(rest, `/\`)))
+}

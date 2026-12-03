@@ -1,0 +1,160 @@
+package config
+
+import (
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+)
+
+func TestDefaultsAreValid(t *testing.T) {
+	c := Defaults()
+	if err := c.Validate(); err != nil {
+		t.Fatalf("embedded defaults invalid: %v", err)
+	}
+	if c.UI.Theme != "mono" {
+		t.Fatalf("default theme = %q, want mono (the live site's theme)", c.UI.Theme)
+	}
+}
+
+func TestLayersOverrideOnlyPresentFields(t *testing.T) {
+	user := Bytes{Label: "user", Data: []byte(`{"ui":{"theme":"forest"}}`)}
+	project := Bytes{Label: "project", Data: []byte(`{"ui":{"fps":60}}`)}
+	c, err := Load(user, project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := Defaults()
+	if c.UI.Theme != "forest" || c.UI.FPS != 60 {
+		t.Fatalf("got theme=%q fps=%d", c.UI.Theme, c.UI.FPS)
+	}
+	if c.UI.CaretPeriod != d.UI.CaretPeriod || c.Runtime != d.Runtime {
+		t.Fatal("fields not set by any layer must keep their defaults")
+	}
+}
+
+func TestUnknownFieldRejected(t *testing.T) {
+	_, err := Load(Bytes{Label: "typo", Data: []byte(`{"ui":{"theem":"forest"}}`)})
+	if err == nil {
+		t.Fatal("expected unknown field error")
+	}
+}
+
+func TestValidationReportsEveryField(t *testing.T) {
+	_, err := Load(Bytes{Label: "bad", Data: []byte(`{"ui":{"fps":0},"runtime":{"workers":-1},"context":{"auto_compact_at":1.5}}`)})
+	var fe FieldError
+	if !errors.As(err, &fe) {
+		t.Fatalf("err = %v, want FieldError", err)
+	}
+	for _, path := range []string{"ui.fps", "runtime.workers", "context.auto_compact_at"} {
+		if !containsPath(err, path) {
+			t.Errorf("missing error for %s in %v", path, err)
+		}
+	}
+}
+
+func containsPath(err error, path string) bool {
+	var joined interface{ Unwrap() []error }
+	if !errors.As(err, &joined) {
+		return false
+	}
+	for _, e := range joined.Unwrap() {
+		var fe FieldError
+		if errors.As(e, &fe) && fe.Path == path {
+			return true
+		}
+	}
+	return false
+}
+
+func TestFileSource(t *testing.T) {
+	dir := t.TempDir()
+	missing := File{Path: filepath.Join(dir, "absent.json")}
+	if b, err := missing.Read(); err != nil || b != nil {
+		t.Fatalf("missing file: %v %v", b, err)
+	}
+	path := filepath.Join(dir, "settings.json")
+	if err := os.WriteFile(path, []byte(`{"bus":{"subscriber_buffer":7}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c, err := Load(missing, File{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Bus.SubscriberBuffer != 7 {
+		t.Fatalf("buffer = %d", c.Bus.SubscriberBuffer)
+	}
+}
+
+func TestEnvSource(t *testing.T) {
+	env := Env{Environ: func() []string {
+		return []string{
+			"WANDERSIM_UI__THEME=ember",
+			"WANDERSIM_UI__FPS=24",
+			"WANDERSIM_UI__SHOW_THINKING=true",
+			"WANDERSIM_RUNTIME__MEMORY_BUDGET=128MiB",
+			"OTHER=ignored",
+		}
+	}}
+	c, err := Load(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.UI.Theme != "ember" || c.UI.FPS != 24 || !c.UI.ShowThinking || c.Runtime.MemoryBudget != 128*MiB {
+		t.Fatalf("env not applied: %+v %v", c.UI, c.Runtime.MemoryBudget)
+	}
+}
+
+func TestEnvConflict(t *testing.T) {
+	env := Env{Environ: func() []string {
+		return []string{"WANDERSIM_UI=1", "WANDERSIM_UI__FPS=2"}
+	}}
+	if _, err := env.Read(); !errors.Is(err, ErrEnvConflict) {
+		t.Fatalf("err = %v, want ErrEnvConflict", err)
+	}
+}
+
+func TestByteSizeRoundTrip(t *testing.T) {
+	for _, s := range []ByteSize{512 * Byte, 3 * KiB, 64 * MiB, 2 * GiB} {
+		b, err := json.Marshal(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var got ByteSize
+		if err := json.Unmarshal(b, &got); err != nil || got != s {
+			t.Fatalf("%s: got %v, %v", b, got, err)
+		}
+	}
+	var bad ByteSize
+	if err := json.Unmarshal([]byte(`"12XB"`), &bad); !errors.Is(err, ErrBadSize) {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestDurationRoundTrip(t *testing.T) {
+	d := Duration(1100 * time.Millisecond)
+	b, _ := json.Marshal(d)
+	var got Duration
+	if err := json.Unmarshal(b, &got); err != nil || got != d || got.Std() != 1100*time.Millisecond {
+		t.Fatalf("got %v %v", got, err)
+	}
+	if err := json.Unmarshal([]byte(`5`), &got); err == nil {
+		t.Fatal("numeric duration must be rejected")
+	}
+}
+
+func TestResolveDir(t *testing.T) {
+	home := filepath.FromSlash("/home/u")
+	tests := map[string]string{
+		"~/.wandersim": filepath.Join(home, ".wandersim"),
+		"~":            home,
+		"/abs/dir":     filepath.Clean("/abs/dir"),
+	}
+	for in, want := range tests {
+		if got := (State{Dir: in}).ResolveDir(home); got != want {
+			t.Errorf("ResolveDir(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
