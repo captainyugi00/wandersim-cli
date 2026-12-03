@@ -276,3 +276,20 @@ func TestAsideIsMetered(t *testing.T) {
 		t.Fatalf("usage metered once (%d), nothing stored (%d)", ev.usage, len(store.msgs))
 	}
 }
+
+func TestGoalJoinsTheSystemPrompt(t *testing.T) {
+	c := &Conversation{Prompts: Prompts{Goal: "goal: %s"}}
+	tests := []struct {
+		system, goal, want string
+	}{
+		{"", "", ""},
+		{"be terse", "", "be terse"},
+		{"", "ship it", "goal: ship it"},
+		{"be terse", "ship it", "be terse\n\ngoal: ship it"},
+	}
+	for _, tt := range tests {
+		if got := c.system(Settings{System: tt.system, Goal: tt.goal}); got != tt.want {
+			t.Errorf("%q + %q = %q, want %q", tt.system, tt.goal, got, tt.want)
+		}
+	}
+}

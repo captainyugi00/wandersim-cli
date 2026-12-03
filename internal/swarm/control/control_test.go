@@ -226,7 +226,7 @@ func TestResume(t *testing.T) {
 		if id != "s2" {
 			return Binding{}, ports.SessionMeta{}, nil, errors.New("no such session")
 		}
-		meta := ports.SessionMeta{ID: id, Name: "auth refactor", Model: "b", Effort: &high}
+		meta := ports.SessionMeta{ID: id, Name: "auth refactor", Model: "b", Effort: &high, Goal: "ship auth"}
 		return Binding{ID: id, Conv: next, Store: &store{}, Close: func() { closed += 10 }}, meta, stored, nil
 	}
 	c := New(Binding{ID: "s1", Conv: &echo{}, Store: &store{}, Close: func() { closed++ }}, &slots{}, models,
@@ -240,7 +240,7 @@ func TestResume(t *testing.T) {
 		t.Fatalf("%v %v", msgs, err)
 	}
 	s := c.Settings()
-	if c.ID() != "s2" || c.Name() != "auth refactor" || s.Model.ID != "b" || s.Effort != domain.EffortHigh || closed != 1 {
+	if c.ID() != "s2" || c.Name() != "auth refactor" || c.Goal() != "ship auth" || s.Model.ID != "b" || s.Effort != domain.EffortHigh || closed != 1 {
 		t.Fatalf("id %s name %q settings %+v closed %d", c.ID(), c.Name(), s, closed)
 	}
 	if c.ContextUsed() != 900.0/500 {
@@ -278,5 +278,16 @@ func TestBtw(t *testing.T) {
 	}
 	if conv.instructions[0] != "aside\n\nwhy retries?" || len(conv.marks) != 0 {
 		t.Fatalf("framed %q, marks %v", conv.instructions[0], conv.marks)
+	}
+}
+
+func TestGoal(t *testing.T) {
+	st := &store{}
+	c := New(Binding{Conv: &echo{}, Store: st}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})
+	if err := c.SetGoal(context.Background(), "ship it"); err != nil {
+		t.Fatal(err)
+	}
+	if c.Goal() != "ship it" || c.Settings().Goal != "ship it" || *st.patches[0].Goal != "ship it" {
+		t.Fatalf("goal %q patches %+v", c.Goal(), st.patches)
 	}
 }

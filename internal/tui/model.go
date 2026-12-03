@@ -20,9 +20,12 @@ import (
 type Info struct {
 	Model   string
 	Session string
-	Effort  domain.Effort
-	Usage   domain.Usage
-	Cost    domain.Micros
+	// Goal is the session's goal; the header shows it in place of the
+	// session's name.
+	Goal   string
+	Effort domain.Effort
+	Usage  domain.Usage
+	Cost   domain.Micros
 	// Context is the fraction of the model's context window in use.
 	Context float64
 }
@@ -117,6 +120,9 @@ type Model struct {
 
 // Fixed rows around the transcript: header, rule, rule, status bar.
 const chromeRows = 4
+
+// headerGap is the least space kept around the header's center part.
+const headerGap = 4
 
 // New returns a shell model.
 func New(opts Options) *Model {
@@ -473,7 +479,15 @@ func (m *Model) header() string {
 		model = m.opts.Text.NoModel
 	}
 	left := k.Wordmark(m.opts.Text.Name, false)
-	return fitBar(left, k.Paint(kit.ToneMuted, session), k.Paint(kit.ToneStrong, model), m.width, k.Spread)
+	right := k.Paint(kit.ToneStrong, model)
+	center := k.Paint(kit.ToneMuted, session)
+	if m.info.Goal != "" {
+		// The goal takes what room the bar has; it is cut, not dropped.
+		// The center is centered, so the wider side bounds it on both.
+		room := m.width - 2*max(kit.Width(left), kit.Width(right)) - headerGap
+		center = k.Truncate(k.Paint(kit.ToneMuted, fmt.Sprintf(m.opts.Text.HeaderGoal, m.info.Goal)), max(0, room))
+	}
+	return fitBar(left, center, right, m.width, k.Spread)
 }
 
 func (m *Model) status() string {

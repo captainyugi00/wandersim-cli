@@ -2,6 +2,7 @@
   "brand": "WANDERSIM",
   "name": "wandersim",
   "placeholder": "ask anything · / for commands · shift+enter for a new line",
+  "header_goal": "goal: %s",
   "untitled": "new session",
   "no_model": "no model",
   "status_effort": "effort %s",

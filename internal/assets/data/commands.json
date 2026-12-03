@@ -199,5 +199,22 @@
     "messages": {
       "aside": "side question · not kept in the conversation"
     }
+  },
+  "goal": {
+    "description": "set a goal the agent keeps in view",
+    "args": [
+      {
+        "name": "goal",
+        "kind": "text",
+        "description": "the goal, or clear; none shows the current one"
+      }
+    ],
+    "messages": {
+      "set": "goal set · %s · the agent keeps it in view",
+      "current": "goal · %s",
+      "none": "no goal set; /goal <text> sets one",
+      "cleared": "goal cleared",
+      "clear_word": "clear"
+    }
   }
 }

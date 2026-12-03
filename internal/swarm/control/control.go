@@ -130,6 +130,7 @@ func (c *Controller) Resume(ctx context.Context, id domain.SessionID) ([]domain.
 	if meta.Effort != nil {
 		c.settings.Effort = *meta.Effort
 	}
+	c.settings.Goal = meta.Goal
 	c.mu.Unlock()
 	if old.Close != nil {
 		old.Close()
@@ -166,6 +167,21 @@ func (c *Controller) Rename(ctx context.Context, name string) error {
 	}
 	c.mu.Lock()
 	c.name = name
+	c.mu.Unlock()
+	return nil
+}
+
+// Goal returns the session's goal; empty means none.
+func (c *Controller) Goal() string { return c.Settings().Goal }
+
+// SetGoal sets the session's goal, kept in every request's system
+// prompt from the next one on, and stores it. Empty clears it.
+func (c *Controller) SetGoal(ctx context.Context, goal string) error {
+	if err := c.bound().Store.Update(ctx, ports.MetaPatch{Goal: &goal}); err != nil {
+		return err
+	}
+	c.mu.Lock()
+	c.settings.Goal = goal
 	c.mu.Unlock()
 	return nil
 }

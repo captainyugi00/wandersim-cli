@@ -101,11 +101,15 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	cleanup = append(cleanup, closeTools)
+	builtin, err := chat.LoadPrompts(assets.FS())
+	if err != nil {
+		return nil, err
+	}
 	bind := func(sess *session.Session) control.Binding {
 		gate := permission.NewGate(cfg.Permissions, prompts, rt.events, rt.clock, sess.ID())
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
-			Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
+			Prompts: builtin, Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
 		}
 		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
 	}
@@ -122,10 +126,6 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return bind(s), meta, msgs, nil
 	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
-	builtin, err := chat.LoadPrompts(assets.FS())
-	if err != nil {
-		return nil, err
-	}
 	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
 		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
 	})
@@ -133,7 +133,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		snap := rt.meter.Snapshot()
 		set := ctl.Settings()
 		return tui.Info{
-			Model: string(set.Model.ID), Session: ctl.Name(), Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
+			Model: string(set.Model.ID), Session: ctl.Name(), Goal: set.Goal, Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
 			Context: ctl.ContextUsed(),
 		}
 	}
@@ -189,6 +189,7 @@ func newCommands(cfg config.Config, rt *stack, ctl *control.Controller, th *them
 		commands.Clear(ctl),
 		commands.Compact(ctl),
 		commands.Btw(ctl),
+		commands.Goal(ctl),
 		commands.LoopCmd(commands.LoopLimits{
 			MinInterval: cfg.Loop.MinInterval.Std(), SelfPacedGap: cfg.Loop.SelfPacedGap.Std(), MaxRuns: cfg.Loop.MaxRuns,
 		}),

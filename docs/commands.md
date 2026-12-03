@@ -144,3 +144,12 @@ a turn, but neither the question nor the answer is stored, so later
 turns never see them. Its tokens are still metered (`Session.Spend`).
 `/compact` and `/btw` share `chat.Conversation.Aside`, the one-off
 request behind both. A side question runs once the current turn ends.
+
+## Goals
+
+`/goal <text>` sets a goal for the session. `/goal` alone shows it, and
+`/goal clear` removes it. The goal is stored with the session, so
+`/resume` brings it back. It rides in every request's system prompt,
+framed by the `goal` prompt in `prompts.json`, and it survives `/clear`
+and `/compact`. While a goal is set, the header shows it in place of
+the session name, cut to fit.
