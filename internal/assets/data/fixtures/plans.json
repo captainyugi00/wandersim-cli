@@ -1,0 +1,26 @@
+{
+  "part": "%s (%d/%d)",
+  "plans": [
+    {
+      "name": "code",
+      "match": ["refactor", "fix", "implement", "build", "write", "add", "rename", "test", "bug"],
+      "steps": [
+        {"id": "survey", "category": "explore", "brief": "map the packages the change touches"},
+        {"id": "outline", "category": "design", "brief": "outline the change and split it per file", "deps": ["survey"]},
+        {"id": "edit", "category": "implement", "brief": "make the change", "deps": ["outline"], "fan": true},
+        {"id": "cover", "category": "test", "brief": "add or update tests for the change", "deps": ["outline"], "fan": true},
+        {"id": "check", "category": "verify", "brief": "build, lint and run the tests", "deps": ["edit", "cover"]},
+        {"id": "notes", "category": "document", "brief": "update the docs the change affects", "deps": ["edit"]}
+      ]
+    },
+    {
+      "name": "default",
+      "match": [],
+      "steps": [
+        {"id": "survey", "category": "explore", "brief": "read the code the task is about"},
+        {"id": "work", "category": "implement", "brief": "carry out the task", "deps": ["survey"], "fan": true},
+        {"id": "check", "category": "verify", "brief": "check the result", "deps": ["work"]}
+      ]
+    }
+  ]
+}

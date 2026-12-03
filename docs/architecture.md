@@ -144,3 +144,26 @@ category (explore, design, implement, test, verify, document) and a set of
 **verifiers**. Steps in a layer run in parallel as short-lived agents
 through the governor. A layer must pass verification before the next one
 starts. The world view draws every agent as a pixel-art character.
+
+### Plans (`swarm/plan`)
+
+A `plan.Plan` is a task and its `Layers`; each `Layer` has an ID
+(`layer-1`, `layer-2`, ...) and `Steps`. A `Step` has an ID, a
+`Category`, a brief for its agent, the IDs it depends on, the paths it
+may change (`Scope`) and extra `Checks` (verifier name and arguments).
+
+`plan.Build` turns a flat list of steps into layers: each step lands in
+the layer after the deepest step it depends on, keeping input order
+within a layer. It rejects duplicate IDs, unknown dependencies and
+cycles (the error names the steps in the cycle). `Plan.Validate`
+checks a plan made elsewhere: no empty layers, and every dependency in
+an earlier layer.
+
+Planners implement `plan.Planner`: `Plan(ctx, Request{Task, Agents})`.
+Until the wandersim API lands, `plan.Scripted` plans from templates in
+`assets/data/fixtures/plans.json`, picked by whole words in the task
+like the mock's scenes. Template steps marked `fan` are copied so the
+plan has one step per agent the user asked for; dependencies on a
+fanned step cover every copy. `plan.View` draws a plan as a site-style
+tree with the brand kit, one open folder per layer and the category as
+a chip; its copy lives in `assets/data/plan.json`.
