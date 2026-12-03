@@ -11,6 +11,8 @@
     "prompt_max_rows": 8,
     "scroll_step": 3,
     "palette_rows": 8,
+    "picker_rows": 12,
+    "price_bar_width": 10,
     "history_size": 200
   },
   "runtime": {

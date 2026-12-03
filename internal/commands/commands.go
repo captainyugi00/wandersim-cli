@@ -73,6 +73,18 @@ type Arg struct {
 type Entry struct {
 	Description string `json:"description"`
 	Args        []Arg  `json:"args"`
+	// Messages are the command's own copy, by key, as format strings.
+	Messages map[string]string `json:"messages"`
+}
+
+// Msg formats the message key. A missing key renders as the key itself,
+// which the catalogue tests catch.
+func (e Entry) Msg(key string, args ...any) string {
+	f, ok := e.Messages[key]
+	if !ok {
+		return key
+	}
+	return fmt.Sprintf(f, args...)
 }
 
 // Catalogue maps names to entries.

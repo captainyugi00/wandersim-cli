@@ -121,9 +121,9 @@ func (s *Session) Transcript(ctx context.Context) (ports.SessionMeta, []domain.M
 	return s.deps.Store.Load(ctx, s.id)
 }
 
-// Rename sets the session's display name.
-func (s *Session) Rename(ctx context.Context, name string) error {
-	return s.deps.Store.Rename(ctx, s.id, name)
+// Update changes the session's stored settings: name, model, effort.
+func (s *Session) Update(ctx context.Context, patch ports.MetaPatch) error {
+	return s.deps.Store.Update(ctx, s.id, patch)
 }
 
 // Close cancels the session's context and waits for its goroutines.

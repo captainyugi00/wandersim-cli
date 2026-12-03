@@ -219,8 +219,8 @@ func (s *Store) List(_ context.Context) ([]ports.SessionMeta, error) {
 	return out, nil
 }
 
-// Rename changes a session's display name.
-func (s *Store) Rename(_ context.Context, id domain.SessionID, name string) error {
+// Update changes a session's settings.
+func (s *Store) Update(_ context.Context, id domain.SessionID, patch ports.MetaPatch) error {
 	d, err := dir(id)
 	if err != nil {
 		return err
@@ -231,7 +231,7 @@ func (s *Store) Rename(_ context.Context, id domain.SessionID, name string) erro
 	if err != nil {
 		return err
 	}
-	meta.Name = name
+	meta = patch.Apply(meta)
 	meta.Updated = s.opts.Clock.Now()
 	return s.writeMeta(d, meta)
 }

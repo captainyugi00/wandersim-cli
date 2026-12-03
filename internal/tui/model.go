@@ -89,6 +89,8 @@ type Model struct {
 	blink int
 
 	palette palette
+	// panel is the view a command opened, if any.
+	panel commands.View
 
 	showThinking bool
 	turn         *turn
@@ -188,6 +190,11 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	act, bound := m.opts.Keys.Resolve(msg.String())
 	if m.turn != nil && m.turn.asking != nil {
 		if cmd, used := m.askKey(msg, act, bound); used {
+			return cmd
+		}
+	}
+	if m.panel != nil {
+		if cmd, used := m.viewKey(msg, act, bound); used {
 			return cmd
 		}
 	}
@@ -327,7 +334,11 @@ type clickable interface{ Click(line int) bool }
 const transcriptTop = 2
 
 func (m *Model) click(ev tea.Mouse) tea.Cmd {
-	if cmd, ran := m.clickPalette(ev.Y); ran {
+	if m.panel != nil {
+		if cmd, used := m.clickView(ev.Y); used {
+			return cmd
+		}
+	} else if cmd, ran := m.clickPalette(ev.Y); ran {
 		return cmd
 	}
 	e, line, ok := m.transcript.Hit(m.opts.Kit, m.width, m.transcriptHeight(), ev.Y-transcriptTop)
@@ -382,7 +393,11 @@ func (m *Model) promptLines() []string {
 
 // footerLines are the palette, if open, and the prompt.
 func (m *Model) footerLines() []string {
-	return append(m.paletteLines(), m.promptLines()...)
+	above := m.viewLines()
+	if above == nil {
+		above = m.paletteLines()
+	}
+	return append(above, m.promptLines()...)
 }
 
 func (m *Model) transcriptHeight() int {

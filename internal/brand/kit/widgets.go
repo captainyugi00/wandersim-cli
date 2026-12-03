@@ -38,9 +38,22 @@ func (k *Kit) Bar(fraction float64, width int) string {
 	if width <= 0 {
 		return ""
 	}
-	full := int(math.Round(max(0, min(1, fraction)) * float64(width)))
+	full := barFill(fraction, width)
 	return k.s.barFull.Render(strings.Repeat(k.g.Bar.Full, full)) +
 		k.s.barEmpty.Render(strings.Repeat(k.g.Bar.Empty, width-full))
+}
+
+// PlainBar is Bar without colors, for text that sits on a selection bar.
+func (k *Kit) PlainBar(fraction float64, width int) string {
+	if width <= 0 {
+		return ""
+	}
+	full := barFill(fraction, width)
+	return strings.Repeat(k.g.Bar.Full, full) + strings.Repeat(k.g.Bar.Empty, width-full)
+}
+
+func barFill(fraction float64, width int) int {
+	return int(math.Round(max(0, min(1, fraction)) * float64(width)))
 }
 
 // Option is one choice in a Select.
@@ -66,21 +79,27 @@ func (k *Kit) Select(s Select) string {
 	if s.Hint != "" {
 		b.WriteString(" " + k.s.muted.Render("("+s.Hint+")"))
 	}
-	pad := strings.Repeat(" ", Width(k.g.Select))
 	for i, o := range s.Options {
 		b.WriteByte('\n')
 		label := o.Label
 		if o.Detail != "" {
 			label += " " + k.g.Separator + " " + o.Detail
 		}
-		if i == s.Cursor {
-			line := k.g.Select + " " + label
-			b.WriteString(k.s.selected.Width(max(s.Width, Width(line))).Render(line))
-			continue
-		}
-		b.WriteString(k.s.text.Render(pad + " " + label))
+		b.WriteString(k.Row(label, i == s.Cursor, s.Width))
 	}
 	return b.String()
+}
+
+// Row renders one selectable line. The selected one sits on an inverted
+// bar, width cells wide, behind the select glyph; the others are
+// indented to match. Pass plain text: the bar's colors replace any
+// styling.
+func (k *Kit) Row(text string, selected bool, width int) string {
+	if selected {
+		line := k.g.Select + " " + text
+		return k.s.selected.Width(max(width, Width(line))).Render(line)
+	}
+	return k.s.text.Render(strings.Repeat(" ", Width(k.g.Select)) + " " + text)
 }
 
 // Node is one entry in a Tree. A node with children is a folder.

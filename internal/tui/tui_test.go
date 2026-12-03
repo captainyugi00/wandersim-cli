@@ -11,12 +11,11 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
-	"github.com/captainyugi00/wandersim-cli/internal/brand/glyph"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
-	"github.com/captainyugi00/wandersim-cli/internal/brand/theme"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
+	"github.com/captainyugi00/wandersim-cli/internal/testutil/kittest"
 )
 
 const (
@@ -26,15 +25,7 @@ const (
 
 func testKit(tb testing.TB) *kit.Kit {
 	tb.Helper()
-	themes, err := theme.Load(assets.FS(), theme.Dir, "mono")
-	if err != nil {
-		tb.Fatal(err)
-	}
-	sets, err := glyph.Load(assets.FS())
-	if err != nil {
-		tb.Fatal(err)
-	}
-	return kit.New(themes[0], sets.Pick(true))
+	return kittest.New(tb, "mono")
 }
 
 func testModel(tb testing.TB, runner Runner) *Model {

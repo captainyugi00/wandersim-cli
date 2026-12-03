@@ -41,8 +41,9 @@ func (s *memStore) Append(_ context.Context, _ domain.SessionID, m ...domain.Mes
 func (s *memStore) Load(context.Context, domain.SessionID) (ports.SessionMeta, []domain.Message, error) {
 	return ports.SessionMeta{}, append([]domain.Message(nil), s.msgs...), nil
 }
-func (s *memStore) List(context.Context) ([]ports.SessionMeta, error)      { return nil, nil }
-func (s *memStore) Rename(context.Context, domain.SessionID, string) error { return nil }
+
+func (s *memStore) List(context.Context) ([]ports.SessionMeta, error)               { return nil, nil }
+func (s *memStore) Update(context.Context, domain.SessionID, ports.MetaPatch) error { return nil }
 
 type events struct{ n int }
 

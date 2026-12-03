@@ -31,8 +31,12 @@ type Quit struct{}
 // None changes nothing visible.
 type None struct{}
 
+// Open shows an interactive view above the prompt until it closes.
+type Open struct{ View View }
+
 func (Notice) isOutcome()  {}
 func (Listing) isOutcome() {}
 func (Submit) isOutcome()  {}
 func (Quit) isOutcome()    {}
 func (None) isOutcome()    {}
+func (Open) isOutcome()    {}

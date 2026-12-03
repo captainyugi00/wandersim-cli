@@ -4,8 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"iter"
-	"sync/atomic"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -17,8 +15,8 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
@@ -94,37 +92,20 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		Tools: permission.Guard(toolset.For(mainAgent), gate, mainAgent),
 	}
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
-	var lastInput atomic.Int64
-	runner := tui.RunnerFunc(func(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
-		return func(yield func(domain.Chunk, error) bool) {
-			release, err := rt.gov.Acquire(ctx, governor.ClassModel, 1)
-			if err != nil {
-				yield(nil, err)
-				return
-			}
-			defer release()
-			for c, err := range conv.Send(ctx, settings, text) {
-				if u, ok := c.(domain.UsageChunk); ok && u.Usage.InputTokens > 0 {
-					lastInput.Store(u.Usage.InputTokens)
-				}
-				if !yield(c, err) {
-					return
-				}
-			}
-		}
-	})
+	ctl := control.New(conv, rt.gov, sess, rt.models, settings)
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
+		set := ctl.Settings()
 		return tui.Info{
-			Model: string(model.ID), Effort: settings.Effort, Usage: snap.Usage, Cost: snap.Cost,
-			Context: float64(lastInput.Load()) / float64(max(1, model.ContextTokens)),
+			Model: string(set.Model.ID), Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
+			Context: ctl.ContextUsed(),
 		}
 	}
-	cmds, err := newCommands()
+	cmds, err := newCommands(cfg, ctl)
 	if err != nil {
 		return nil, err
 	}
-	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: runner, Info: info, Context: ctx, Prompts: prompts})
+	m := tui.New(tui.Options{Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: ctl, Info: info, Context: ctx, Prompts: prompts})
 	return &shell{model: m, rt: rt, close: closeAll}, nil
 }
 
@@ -152,7 +133,7 @@ func newTools(cfg config.Config, rt *stack, workspace string) (*tools.Set, func(
 
 // newCommands registers the slash commands. Each command issue adds its
 // implementation here and its entry in assets/data/commands.json.
-func newCommands() (*commands.Set, error) {
+func newCommands(cfg config.Config, ctl *control.Controller) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -160,6 +141,7 @@ func newCommands() (*commands.Set, error) {
 	var set *commands.Set
 	set, err = commands.NewSet(cat,
 		commands.Help(func() []commands.Spec { return set.Specs() }),
+		commands.Model(ctl, commands.Picker{Rows: cfg.UI.PickerRows, BarWidth: cfg.UI.PriceBarWidth}),
 	)
 	return set, err
 }

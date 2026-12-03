@@ -49,10 +49,8 @@ func (m *memStore) Load(_ context.Context, id domain.SessionID) (ports.SessionMe
 
 func (m *memStore) List(context.Context) ([]ports.SessionMeta, error) { return nil, nil }
 
-func (m *memStore) Rename(_ context.Context, id domain.SessionID, name string) error {
-	meta := m.meta[id]
-	meta.Name = name
-	m.meta[id] = meta
+func (m *memStore) Update(_ context.Context, id domain.SessionID, p ports.MetaPatch) error {
+	m.meta[id] = p.Apply(m.meta[id])
 	return nil
 }
 
@@ -124,7 +122,8 @@ func TestCloseStopsGoroutines(t *testing.T) {
 func TestResume(t *testing.T) {
 	d, _ := deps(t)
 	s, _ := Start(context.Background(), config.Defaults(), d, "m")
-	_ = s.Rename(context.Background(), "named")
+	name := "named"
+	_ = s.Update(context.Background(), ports.MetaPatch{Name: &name})
 	s.Close()
 	again, err := Resume(context.Background(), config.Defaults(), d, s.ID())
 	if err != nil {

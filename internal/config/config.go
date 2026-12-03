@@ -93,6 +93,10 @@ type UI struct {
 	ScrollStep int `json:"scroll_step"`
 	// PaletteRows caps how many commands the palette lists.
 	PaletteRows int `json:"palette_rows"`
+	// PickerRows caps how many items a picker view lists at once.
+	PickerRows int `json:"picker_rows"`
+	// PriceBarWidth is the width of price bars in model lists.
+	PriceBarWidth int `json:"price_bar_width"`
 	// HistorySize is how many submitted prompts up/down can recall.
 	HistorySize int `json:"history_size"`
 }

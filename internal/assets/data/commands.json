@@ -4,5 +4,19 @@
     "args": [
       {"name": "command", "kind": "text", "description": "the command to describe"}
     ]
+  },
+  "model": {
+    "description": "pick the model",
+    "args": [
+      {"name": "id", "kind": "text", "description": "model id; leave out to pick from the catalogue"}
+    ],
+    "messages": {
+      "title": "pick a model",
+      "hint": "type to filter · ↑↓ · enter · esc",
+      "set": "model · %s",
+      "empty": "no model matches %q",
+      "more": "%d more · type to filter",
+      "price": "%s/M out"
+    }
   }
 }

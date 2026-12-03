@@ -105,9 +105,7 @@ func (m *Model) endTurn(state turnState, failure string) {
 	t.stop()
 	t.entry.finish(state, failure)
 	m.turn = nil
-	if m.opts.Info != nil {
-		m.info = m.opts.Info()
-	}
+	m.refreshInfo()
 }
 
 // interrupt stops the running turn; its stream ends with the context's
