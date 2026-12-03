@@ -23,16 +23,22 @@ var _ Agent = (*Conversation)(nil)
 // Work runs one turn and returns the answer's text.
 func (c *Conversation) Work(ctx context.Context, prompt string) (string, error) {
 	var answer strings.Builder
+	// fresh is set once a model step is over: the next text starts a new
+	// answer (after tool results, or after mail continued the turn).
+	fresh := false
 	for ch, err := range c.Conv.Send(ctx, c.Settings, prompt) {
 		if err != nil {
 			return answer.String(), err
 		}
 		switch d := ch.(type) {
 		case domain.TextDelta:
+			if fresh {
+				answer.Reset()
+				fresh = false
+			}
 			answer.WriteString(d.Text)
-		case domain.ToolResultChunk:
-			// A new step's text follows the tool results.
-			answer.Reset()
+		case domain.ToolResultChunk, domain.DoneChunk:
+			fresh = true
 		}
 	}
 	return answer.String(), nil

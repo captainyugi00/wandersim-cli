@@ -128,6 +128,8 @@ func (c Config) Validate() error {
 	v.positive("introspection.event_history", c.Introspection.EventHistory)
 	v.positive("introspection.max_events", c.Introspection.MaxEvents)
 	v.positiveSize("introspection.max_event_size", c.Introspection.MaxEventSize)
+	v.positive("mailbox.capacity", c.Mailbox.Capacity)
+	v.positiveSize("mailbox.max_letter", c.Mailbox.MaxLetter)
 	v.positiveDur("browser.call_timeout", c.Browser.CallTimeout)
 	v.positiveSize("browser.max_result", c.Browser.MaxResult)
 	v.positive("browser.read_max_nodes", c.Browser.ReadMaxNodes)

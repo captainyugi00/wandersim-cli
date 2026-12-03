@@ -66,6 +66,7 @@ the pool.
 | `liveness.BenchmarkBeat`: one agent heartbeat | 9 ns, 0 allocs | #78 |
 | `liveness.BenchmarkSweep10k`: one stale/reap sweep over 10 000 tracked agents | 175 µs, 0 allocs | #78 |
 | `journal.BenchmarkRecord`: keep one event in the recent-events ring | 13 ns, 0 allocs | #77 |
+| `mailbox.BenchmarkThousandsOfAgents`: open 10 000 mailboxes, post one letter to each, take it, free every box | 3.4 ms (335 ns and 224 B per agent), 20 000 allocs; no goroutines | #75 |
 | `meter.BenchmarkSnapshot`: read goroutines, heap, usage | 478 ns, 1 alloc | #14 |
 | `executor.BenchmarkRun1000`: run a 1 000-step layer of instant agents through the pool, model slots and verification | 2.7 ms (2.7 µs and 2 KB per agent), 24 500 allocs | #43 |
 | `mock.BenchmarkStream`: one full greeting reply (thinking, text, usage), unpaced | 3.1 µs, 70 allocs | #16 |

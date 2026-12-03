@@ -49,6 +49,7 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
 | resilience | wraps the provider: retries with backoff and full jitter, honours `Retry-After`, cuts off stalled tries, resumes broken answers without repeated or missing text |
 | liveness | heartbeats per agent; marks silent agents stale, then reaps them: context cancelled, release hooks run |
 | journal | bounded ring of recent events, read by `read_events` |
+| mailbox | one bounded mailbox per running agent; peers and the user post letters, the agent's conversation takes them at turn boundaries |
 | worktree | one git worktree per agent on its own branch; tracks owner, branch, base and status; merge-back hooks; cleanup policy; finds orphans |
 
 ## Liveness
@@ -78,6 +79,35 @@ the mailbox is freed), and it is no longer tracked. Each step publishes
 agent views render. `Tracker.Agents()` lists every tracked agent's
 state. One sweeper goroutine checks silences every `liveness.sweep`, and
 only while something is tracked.
+
+## Mailboxes
+
+Any running agent can be written to: by another agent (`send_message`)
+or by the user, who joins its conversation. `mw/mailbox.Mailboxes`
+(one per stack) holds one box per agent:
+
+```go
+box, err := mail.Open(agent)       // when the agent spawns; ErrOpen if it has one
+defer box.Close()                  // with the agent: frees the box, drops what is left
+err = mail.Post(from, to, text)    // domain.You for the user; ErrNoMailbox, ErrFull,
+                                   // ErrTooLong, ErrEmpty
+letters := box.Take()              // empties the box, oldest first
+```
+
+A box holds at most `mailbox.capacity` letters of at most
+`mailbox.max_letter` each; a full box refuses new letters (the sender
+hears `ErrFull`) instead of growing or dropping old ones. Boxes start no
+goroutines and allocate nothing until a letter arrives.
+
+A `chat.Conversation` with an `Inbox` takes its letters at turn
+boundaries: before every model call, and after an answer. Each letter
+becomes a user message in the agent's transcript, framed by the
+`mail_user` or `mail_peer` prompt (`assets/data/prompts.json`), and is
+published as `MailDelivered{Meta.Agent: recipient, From, Text}`. A
+letter that arrives while the model answers continues the turn, so the
+agent replies to it before its turn ends. Step agents open their box
+when they spawn and close it when they end (also when reaped); the main
+agent has one for the shell's lifetime, read at its next turn.
 
 ## Worktrees
 
@@ -214,7 +244,7 @@ the UI renders.
 |---|---|
 | `report_status` | publishes `AgentStatusChanged` (terminal statuses are the runtime's to set) |
 | `report_progress` | publishes `AgentProgressed{Done, Total, Note}` |
-| `send_message` | publishes `AgentSaid{To, Text}`; mailboxes deliver it when they land |
+| `send_message` | posts into the recipient's mailbox (fails if it has ended or its box is full), then publishes `AgentSaid{To, Text}` |
 | `list_agents` | liveness of every tracked agent, marking the caller |
 | `read_events` | recent events of the caller's session from `mw/journal`, with a cursor |
 | `runtime_status` | governor slots in use and waiting, pool, memory, goroutines, heap, handles, tokens, cost |
@@ -460,6 +490,7 @@ view follow:
 | `AgentSaid{Text}` | the verdict: the configured "verified", or the failed checks |
 | `AgentStatusChanged{Status: done}` | the step passed |
 | `AgentStatusChanged{Status: failed, Note}` | the step failed or was halted |
+| `MailDelivered{From, Text}` | a letter from a peer or the user joined the agent's turn (see Mailboxes) |
 
 Every event carries the swarm's session in `Meta.Session`; agent events
 carry the step agent's ID in `Meta.Agent`. Between `working` and

@@ -138,6 +138,10 @@
     "max_events": 50,
     "max_event_size": "2KiB"
   },
+  "mailbox": {
+    "capacity": 16,
+    "max_letter": "4KiB"
+  },
   "model": {
     "default": "",
     "effort": "medium"

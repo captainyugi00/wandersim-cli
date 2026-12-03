@@ -53,6 +53,16 @@ type Conversation struct {
 	IDs      ports.IDSource
 	// Prompts frame what the CLI adds to requests, such as the goal.
 	Prompts Prompts
+	// Inbox, when set, is the agent's mailbox. Its letters join the
+	// conversation at turn boundaries: before each model call, and after
+	// an answer, which then continues the turn.
+	Inbox Inbox
+}
+
+// Inbox hands over the letters waiting for an agent.
+type Inbox interface {
+	// Take empties the mailbox and returns its letters, oldest first.
+	Take() []domain.Letter
 }
 
 // Mark appends a context boundary. A compact mark carries the summary
@@ -140,23 +150,57 @@ func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.S
 			return
 		}
 		msgs := append(slices.Clip(domain.Context(history)), user)
+		mail := c.take()
 		for range s.MaxSteps {
+			if msgs, err = c.deliver(ctx, s, msgs, mail); err != nil {
+				yield(nil, err)
+				return
+			}
 			reply, stop, ok := c.step(ctx, s, msgs, yield)
 			if !ok {
 				return
 			}
 			msgs = append(msgs, reply)
 			if stop != domain.StopToolUse || len(reply.ToolCalls) == 0 {
-				return
+				// Letters that arrived during the answer get one of their
+				// own: the turn goes on.
+				if mail = c.take(); len(mail) == 0 {
+					return
+				}
+				continue
 			}
 			results, ok := c.runTools(ctx, s, reply.ToolCalls, yield)
 			if !ok {
 				return
 			}
 			msgs = append(msgs, results...)
+			mail = c.take()
 		}
 		yield(nil, ErrStepLimit)
 	}
+}
+
+// take empties the agent's mailbox, if it has one.
+func (c *Conversation) take() []domain.Letter {
+	if c.Inbox == nil {
+		return nil
+	}
+	return c.Inbox.Take()
+}
+
+// deliver records each letter as a user message in the transcript,
+// publishes MailDelivered for it, and adds it to msgs.
+func (c *Conversation) deliver(ctx context.Context, s Settings, msgs []domain.Message, mail []domain.Letter) ([]domain.Message, error) {
+	for _, l := range mail {
+		m := c.message(domain.RoleUser)
+		m.Text = c.Prompts.letter(l)
+		if err := c.Session.Append(context.WithoutCancel(ctx), c.Agent, s.Model, m); err != nil {
+			return msgs, err
+		}
+		msgs = append(msgs, m)
+		c.emit(domain.MailDelivered{Meta: c.meta(), From: l.From, Text: l.Text})
+	}
+	return msgs, nil
 }
 
 // step streams one model call, forwarding every chunk, and persists the

@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"io/fs"
+
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
 // PromptsFile is the embedded file of built-in prompts.
@@ -18,6 +20,20 @@ type Prompts struct {
 	Btw string `json:"btw"`
 	// Goal states the session's goal in the system prompt; %s is the goal.
 	Goal string `json:"goal"`
+	// MailUser frames a letter the user sent while joining the agent's
+	// conversation; %s is the text.
+	MailUser string `json:"mail_user"`
+	// MailPeer frames a letter from another agent; %s is the sender,
+	// then the text.
+	MailPeer string `json:"mail_peer"`
+}
+
+// letter frames l as the text the model reads.
+func (p Prompts) letter(l domain.Letter) string {
+	if l.From == domain.You {
+		return fmt.Sprintf(p.MailUser, l.Text)
+	}
+	return fmt.Sprintf(p.MailPeer, l.From, l.Text)
 }
 
 // LoadPrompts reads the built-in prompts. Every prompt is required.
@@ -32,8 +48,8 @@ func LoadPrompts(fsys fs.FS) (Prompts, error) {
 	if err := dec.Decode(&p); err != nil {
 		return Prompts{}, fmt.Errorf("chat: %s: %w", PromptsFile, err)
 	}
-	if p.Compact == "" || p.Btw == "" || p.Goal == "" {
-		return Prompts{}, fmt.Errorf("chat: %s: compact, btw and goal are required", PromptsFile)
+	if p.Compact == "" || p.Btw == "" || p.Goal == "" || p.MailUser == "" || p.MailPeer == "" {
+		return Prompts{}, fmt.Errorf("chat: %s: compact, btw, goal, mail_user and mail_peer are required", PromptsFile)
 	}
 	return p, nil
 }

@@ -3,6 +3,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"strings"
 	"sync"
 	"testing"
@@ -164,6 +165,38 @@ func TestReportTools(t *testing.T) {
 	}
 	if slots.taken[governor.ClassCPU] != len(tests) || slots.returned != len(tests) {
 		t.Fatalf("every call must hold a CPU slot: %+v", slots)
+	}
+}
+
+// post records letters and refuses those for "gone".
+type post struct{ letters []string }
+
+var errGone = errors.New("no such agent")
+
+func (p *post) Post(from, to domain.AgentID, text string) error {
+	if to == "gone" {
+		return errGone
+	}
+	p.letters = append(p.letters, string(from)+">"+string(to)+":"+text)
+	return nil
+}
+
+func TestSendMessageDeliversIntoTheMailbox(t *testing.T) {
+	rt, _, rec, _ := selfRuntime(t)
+	mail := &post{}
+	rt.Mail = mail
+	tools := Self(rt)
+	if _, err := selfCall(t, tools, "send_message", obj{"to": "w1", "text": "hi"}); err != nil {
+		t.Fatal(err)
+	}
+	if len(mail.letters) != 1 || mail.letters[0] != "main>w1:hi" || len(rec.events) != 1 {
+		t.Fatalf("letters %v, events %v", mail.letters, rec.events)
+	}
+	if _, err := selfCall(t, tools, "send_message", obj{"to": "gone", "text": "hi"}); !errors.Is(err, errGone) {
+		t.Fatalf("refused letter: %v", err)
+	}
+	if len(rec.events) != 1 {
+		t.Fatalf("a refused letter published %v", rec.events)
 	}
 }
 

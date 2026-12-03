@@ -120,6 +120,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	rules := permission.NewRuleSet(cfg.Permissions)
 	perms := newPermissions(rules, config.File{Path: d.Settings}, toolset.For(mainAgent).Specs())
+	// Step agents can write to the main agent too; their letters join
+	// its next turn.
+	mainBox, err := rt.mail.Open(mainAgent)
+	if err != nil {
+		return nil, err
+	}
+	cleanup = append(cleanup, func() { mainBox.Close() })
 	bind := func(sess *session.Session) control.Binding {
 		gate := permission.NewGate(rules, prompts, rt.events, rt.clock, sess.ID())
 		perms.bind(gate)
@@ -127,6 +134,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
 			Prompts: builtin, Tools: permission.Guard(toolset.Consenting(sess.ID(), mainAgent, gate), gate, mainAgent),
+			Inbox: mainBox,
 		}
 		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
 	}
@@ -210,7 +218,7 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 	}
 	self := tools.Self(tools.Runtime{
 		Slots: rt.gov, Agents: rt.live, Governor: rt.gov, Meter: rt.meter, Journal: rt.journal,
-		Events: rt.events, Clock: rt.clock, Limits: cfg.Introspection,
+		Events: rt.events, Clock: rt.clock, Limits: cfg.Introspection, Mail: rt.mail,
 	})
 	scripts, err := tools.LoadBrowserScripts(assets.FS())
 	if err != nil {
