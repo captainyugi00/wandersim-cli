@@ -183,6 +183,7 @@ func TestCatalogueMessages(t *testing.T) {
 		ColorName:  {"title", "hint", "set"},
 		RenameName: {"set", "empty"},
 		ClearName:  {"done"},
+		UsageName:  {"title", "hint", "input", "cached", "output", "thinking", "total", "cost", "heap", "memory", "budget", "goroutines", "handles"},
 	}
 	for name, keys := range want {
 		for _, k := range keys {

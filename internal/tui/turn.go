@@ -9,6 +9,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
@@ -130,6 +131,11 @@ type animTick struct{ gen int }
 // animate registers e for ticks, starting them if they were idle.
 func (m *Model) animate(e *LiveEntry) tea.Cmd {
 	m.animated = append(m.animated, e)
+	return m.startTicks()
+}
+
+// startTicks starts the animation ticks if they are idle.
+func (m *Model) startTicks() tea.Cmd {
 	if m.ticking || !m.opts.UI.Animations {
 		return nil
 	}
@@ -157,7 +163,11 @@ func (m *Model) onAnim(msg animTick) tea.Cmd {
 		}
 	}
 	m.animated = live
-	if len(live) == 0 {
+	ticker, livePanel := m.panel.(commands.Ticker)
+	if livePanel {
+		ticker.Tick(now)
+	}
+	if len(live) == 0 && !livePanel {
 		m.ticking = false
 		m.animGen++
 		return nil

@@ -87,5 +87,23 @@
     "messages": {
       "done": "fresh context · the model no longer sees earlier turns · /resume still has them"
     }
+  },
+  "usage": {
+    "description": "tokens, cost and live resource meters",
+    "messages": {
+      "title": "usage",
+      "hint": "live · esc closes",
+      "input": "input tokens",
+      "cached": "%s cached",
+      "output": "output tokens",
+      "thinking": "thinking tokens",
+      "total": "total",
+      "cost": "cost",
+      "heap": "heap",
+      "memory": "go memory",
+      "budget": "of %s",
+      "goroutines": "goroutines",
+      "handles": "open handles"
+    }
   }
 }

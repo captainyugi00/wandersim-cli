@@ -13,6 +13,9 @@
     "palette_rows": 8,
     "picker_rows": 12,
     "price_bar_width": 10,
+    "panel_width": 64,
+    "meter_bar_width": 12,
+    "meter_refresh": "500ms",
     "history_size": 200
   },
   "runtime": {
