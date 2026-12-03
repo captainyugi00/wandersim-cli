@@ -43,6 +43,30 @@ jobs:
         with:
           version: v2.15.0
 
+  release-config:
+    name: release config
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: goreleaser/goreleaser-action@v6
+        with:
+          distribution: goreleaser
+          version: "~> v2"
+          args: release --snapshot --clean
+      - name: version is stamped
+        shell: bash
+        run: |
+          bin="$(find dist -path '*linux_amd64*' -name wandersim -type f | head -n1)"
+          out="$("$bin" --version)"
+          echo "$out"
+          [[ "$out" == wandersim\ v* ]]
+
   sidecar:
     strategy:
       fail-fast: false

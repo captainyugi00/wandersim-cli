@@ -1,10 +1,11 @@
 # Changelog
 
-All notable changes are documented here. The format follows
-[Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions
-follow [Semantic Versioning](https://semver.org/).
+All notable changes are documented here. Versions follow
+[Semantic Versioning](https://semver.org/). Entries are generated from
+Conventional Commits by release-please when a release PR is merged; do
+not edit released sections by hand. See CONTRIBUTING.md, "Releases".
 
-## [Unreleased]
+## 0.0.0 (scaffold)
 
 ### Added
 - Go module scaffold, composition root and build tooling (#2)

@@ -7,6 +7,13 @@ set -euo pipefail
 TYPES='feat|fix|chore|docs|test|ci|perf|refactor|build|style|revert'
 fail=0
 
+# The release PR comes from release-please (see CONTRIBUTING.md,
+# "Releases"): its branch and body are generated and close no issue.
+if [[ "${BRANCH}" == release-please--* ]]; then
+  echo "release PR from release-please: flow check skipped"
+  exit 0
+fi
+
 if [[ ! "${TITLE}" =~ ^(${TYPES})(\([a-z0-9/-]+\))?!?:\ [a-z].+ ]]; then
   echo "::error::PR title must follow Conventional Commits: '<type>(<scope>): <lowercase subject>' (got: ${TITLE})"
   fail=1
