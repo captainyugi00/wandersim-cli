@@ -13,8 +13,8 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
-// Provider is a model backend: the mock provider today, the wandersim
-// OpenAI-compatible API later.
+// Provider is a model backend: the wandersim OpenAI-compatible API, or
+// the scripted mock when no API key is set.
 type Provider interface {
 	// Models lists the catalogue.
 	Models(ctx context.Context) ([]domain.Model, error)

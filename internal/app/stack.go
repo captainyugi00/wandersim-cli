@@ -20,9 +20,9 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/mailbox"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
@@ -41,10 +41,14 @@ type stack struct {
 	cfg      config.Config
 	models   []domain.Model
 	provider ports.Provider
-	store    *diskstore.Store
-	events   *bus.Bus[domain.Event]
-	meter    *meter.Meter
-	gov      *governor.Governor
+	// transport is the one wreq sidecar transport every API call shares.
+	transport ports.Transport
+	// keys supplies the wandersim API key, read on every call.
+	keys   ports.KeySource
+	store  *diskstore.Store
+	events *bus.Bus[domain.Event]
+	meter  *meter.Meter
+	gov    *governor.Governor
 	// live tracks agent heartbeats and reaps hung agents.
 	live *liveness.Tracker
 	// obscura is the one browser process every agent shares; it starts
@@ -67,8 +71,8 @@ type stack struct {
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
-// provider is the mock until the wandersim API lands; swapping it is a
-// change to this function only.
+// provider switches per call between the wandersim API, when a key is
+// set, and the mock (api.provider; see providers).
 func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, error) {
 	models, scenes, err := mock.Load(assets.FS())
 	if err != nil {
@@ -79,7 +83,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		return nil, err
 	}
 	clock, ids := ports.SystemClock{}, ports.RandomIDs{}
-	inner, err := mock.New(mock.Options{Models: models, Scenes: scenes, Notes: notes, TokenDelay: cfg.Mock.TokenDelay.Std(), IDs: ids})
+	scripted, err := mock.New(mock.Options{Models: models, Scenes: scenes, Notes: notes, TokenDelay: cfg.Mock.TokenDelay.Std(), IDs: ids})
 	if err != nil {
 		return nil, err
 	}
@@ -124,14 +128,18 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	}
 	agents := roster.New(roster.OptionsFrom(cfg.Roster))
 	agents.Follow(everything.C())
+	tr := &lazyTransport{cfg: cfg.Transport, stateDir: stateDir}
+	keys := systemKeys(cfg.API)
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
-		provider: resilience.Wrap(inner, cfg.Retry, resilience.SystemDeps()),
-		events:   events,
-		meter:    m,
-		gov:      governor.New(ctx, cfg.Runtime, nil),
-		live:     live,
-		obscura:  browserProc,
+		provider:  providers(cfg, models, scripted, tr, keys, upstream.NewGate(cfg.API.MaxConcurrent)),
+		transport: tr,
+		keys:      keys,
+		events:    events,
+		meter:     m,
+		gov:       governor.New(ctx, cfg.Runtime, nil),
+		live:      live,
+		obscura:   browserProc,
 		browser: cdp.New(obscuraSource{browserProc}, cdp.Options{
 			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,
 			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
@@ -152,6 +160,7 @@ func (r *stack) close() {
 	r.journal.Close()
 	r.roster.Close()
 	r.gov.Close()
+	_ = r.transport.Close()
 	r.events.Close()
 	_ = r.store.Close()
 }

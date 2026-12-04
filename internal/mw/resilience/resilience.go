@@ -57,6 +57,19 @@ type Deps struct {
 	Sleep func(ctx context.Context, d time.Duration) error
 	// Jitter returns a uniformly random duration in [0, ceiling].
 	Jitter func(ceiling time.Duration) time.Duration
+	// Gate, if set, admits each try: it waits for a slot and returns its
+	// release. The wait comes before the first-byte watchdog starts, so
+	// queueing behind other agents never counts as a stalled upstream,
+	// and no slot is held while backing off between tries.
+	Gate func(ctx context.Context) (release func(), err error)
+}
+
+// admit waits for the gate, if there is one.
+func (d Deps) admit(ctx context.Context) (release func(), err error) {
+	if d.Gate == nil {
+		return func() {}, nil
+	}
+	return d.Gate(ctx)
 }
 
 // SystemDeps uses the wall clock, real timers and math/rand.
@@ -101,7 +114,7 @@ func Wrap(inner ports.Provider, cfg config.Retry, deps Deps) *Provider {
 func (p *Provider) Models(ctx context.Context) ([]domain.Model, error) {
 	start := p.deps.Clock.Now()
 	for attempt := 1; ; attempt++ {
-		models, err := p.inner.Models(ctx)
+		models, err := p.listModels(ctx)
 		if err == nil {
 			return models, nil
 		}
@@ -113,6 +126,16 @@ func (p *Provider) Models(ctx context.Context) ([]domain.Model, error) {
 			return nil, err
 		}
 	}
+}
+
+// listModels runs one Models try through the gate.
+func (p *Provider) listModels(ctx context.Context) ([]domain.Model, error) {
+	release, err := p.deps.admit(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer release()
+	return p.inner.Models(ctx)
 }
 
 // Stream runs req, retrying and resuming until the answer completes,
@@ -160,6 +183,11 @@ func (p *Provider) Stream(ctx context.Context, req domain.Request) iter.Seq2[dom
 // try runs one attempt. done means the stream completed or the consumer
 // stopped; otherwise err says why the attempt failed.
 func (p *Provider) try(ctx context.Context, req domain.Request, t *turn) (done bool, err error) {
+	release, err := p.deps.admit(ctx)
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	actx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	wd := newWatchdog(cancel, p.cfg.FirstByteTimeout.Std())

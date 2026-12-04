@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
 func TestDefaultsAreValid(t *testing.T) {
@@ -148,6 +150,45 @@ func TestEnvSource(t *testing.T) {
 	}
 	if c.UI.Theme != "ember" || c.UI.FPS != 24 || !c.UI.ShowThinking || c.Runtime.MemoryBudget != 128*MiB {
 		t.Fatalf("env not applied: %+v %v", c.UI, c.Runtime.MemoryBudget)
+	}
+}
+
+func TestEnvSkipsTheAPIKey(t *testing.T) {
+	env := Env{Environ: func() []string {
+		return []string{
+			"WANDERSIM_API_KEY=ws_secret", LiveTestEnv + "=1",
+			"WANDERSIM_API__PROVIDER=mock", "WANDERSIM_API__MAX_CONCURRENT=3",
+		}
+	}}
+	raw, err := env.Read()
+	if err != nil || strings.Contains(string(raw), "ws_secret") {
+		t.Fatalf("key reached the config: %s %v", raw, err)
+	}
+	c, err := Load(env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.API.Provider != domain.ProviderMock || c.API.MaxConcurrent != 3 {
+		t.Fatalf("api = %+v", c.API)
+	}
+}
+
+func TestAPIValidation(t *testing.T) {
+	tests := map[string]string{
+		"api.base_url":       `{"api":{"base_url":"https://wandersim.lol/v1/"}}`,
+		"api.max_concurrent": `{"api":{"max_concurrent":0}}`,
+		"api.max_tokens":     `{"api":{"max_tokens":-1}}`,
+		"api.key_env":        `{"api":{"key_env":""}}`,
+	}
+	for path, patch := range tests {
+		_, err := Load(Bytes{Label: path, Data: []byte(patch)})
+		if err == nil || !strings.Contains(err.Error(), path) {
+			t.Errorf("%s: err = %v", path, err)
+		}
+	}
+	c, err := Load(Bytes{Label: "effort", Data: []byte(`{"api":{"effort":{"field":"reasoning_effort","values":{"high":"high"}}}}`)})
+	if err != nil || string(c.API.Effort.Values[domain.EffortHigh]) != `"high"` {
+		t.Fatalf("effort: %+v %v", c.API.Effort, err)
 	}
 }
 

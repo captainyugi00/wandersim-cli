@@ -101,9 +101,15 @@ const EnvPrefix = "WANDERSIM_"
 // WANDERSIM_UI__THEME=forest sets ui.theme.
 const envPathSep = "__"
 
+// LiveTestEnv opts in to the tests that call the real wandersim API. It
+// shares the prefix but is not configuration, so Env skips it.
+const LiveTestEnv = "WANDERSIM_API_IT"
+
 // Env maps prefixed environment variables onto config paths. Values that
 // parse as JSON (numbers, booleans, quoted strings) are used as-is;
-// anything else is treated as a string.
+// anything else is treated as a string. The API key variable
+// (api.key_env) and [LiveTestEnv] are skipped: the key is a secret read
+// only by the key source, never part of the config.
 type Env struct {
 	Environ func() []string
 }
@@ -118,9 +124,10 @@ func (e Env) Read() ([]byte, error) {
 		environ = os.Environ
 	}
 	root := map[string]any{}
+	secret := Defaults().API.KeyEnv
 	for _, kv := range environ() {
 		key, val, ok := strings.Cut(kv, "=")
-		if !ok {
+		if !ok || key == secret || key == LiveTestEnv {
 			continue
 		}
 		path, ok := strings.CutPrefix(key, EnvPrefix)
