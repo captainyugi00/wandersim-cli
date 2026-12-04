@@ -41,7 +41,7 @@ func TestLiveExploreSwarmSurvivesUpstream(t *testing.T) {
 	t.Setenv(cfg.API.KeyEnv, liveKey)
 	cfg.UI.Animations = false
 	files := map[string]string{}
-	var steps []plan.Step
+	steps := make([]plan.Step, 0, len(exploredPackages))
 	for _, pkg := range exploredPackages {
 		dir := filepath.Join("..", "mw", pkg)
 		entries, err := os.ReadDir(dir)

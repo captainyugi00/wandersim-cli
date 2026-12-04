@@ -196,8 +196,12 @@ func (m *Manager) create(ctx context.Context, owner domain.AgentID, base string,
 		return Worktree{}, fmt.Errorf("worktree: %w", err)
 	}
 	branch := m.branch(m.opts.Session, owner)
+	// Once started, the add runs to the end even if ctx ends: git killed
+	// halfway leaves a checkout and a branch no one tracks, which nothing
+	// would ever remove. A caller cancelled meanwhile still gets the
+	// worktree, and finishes it like any other.
 	m.admin.Lock()
-	_, err = m.git.run(ctx, top, "worktree", "add", "--quiet", "-b", branch, path, sha)
+	_, err = m.git.run(context.WithoutCancel(ctx), top, "worktree", "add", "--quiet", "-b", branch, path, sha)
 	m.admin.Unlock()
 	if err != nil {
 		return Worktree{}, err

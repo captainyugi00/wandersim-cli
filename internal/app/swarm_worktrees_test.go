@@ -22,7 +22,12 @@ func TestSwarmGivesWritersWorktrees(t *testing.T) {
 	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	r := newSwarmRig(t, cfg, true)
-	sub, err := r.rt.events.Subscribe(eventBuffer, nil)
+	// Only worktree events: a burst of streamed tokens must not crowd
+	// one out of the buffer and fake a leak.
+	sub, err := r.rt.events.Subscribe(eventBuffer, func(e domain.Event) bool {
+		_, ok := e.(domain.WorktreeChanged)
+		return ok
+	})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -60,6 +65,9 @@ func TestSwarmGivesWritersWorktrees(t *testing.T) {
 			case domain.WorktreeFinished, domain.WorktreeOrphaned, domain.WorktreeFailed:
 			}
 		}
+	}
+	if n := sub.Missed(); n > 0 {
+		t.Fatalf("%d worktree events dropped", n)
 	}
 	// One per writer, plus the run's own.
 	if len(writers) == 0 || len(active) != len(writers)+1 || removed != len(active) {
