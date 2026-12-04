@@ -5,14 +5,14 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 25/25
-  /prompts [action] [name] · write system prompts and pick one p
+? commands (↑↓ · tab completes · enter runs · esc closes) 26/26
   /rename <name> · rename the session
   /resume [query] · reopen a past session
   /rewind · roll back the conversation and file edits to before 
   /status · every setting in effect, with where it came from
   /update · install the newest release from GitHub
   /usage · tokens, cost and live resource meters
+  /workflows [mode] [agents] [runs] · every swarm on one screen:
 › /world [mode] [agents] · watch the swarm work as a pixel-art w
 > / 
  WANDERSIM       mock · no key · effort medium          ctx 12% 

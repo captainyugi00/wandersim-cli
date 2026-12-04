@@ -1,11 +1,14 @@
 package tui
 
 import (
+	"bytes"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
 	"strings"
 
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/enum"
 )
 
@@ -71,11 +74,17 @@ var actions = enum.New[Action]("action",
 func (a Action) String() string                { return actions.Name(a) }
 func (a *Action) UnmarshalText(b []byte) error { return actions.Unmarshal(a, b) }
 
-// Keymap resolves key strings ("ctrl+c", "shift+enter") to actions.
+// Keymap resolves key strings ("ctrl+c", "shift+enter") to actions, and
+// to the actions open views bind for themselves (the file's "views").
 type Keymap struct {
-	byKey map[string]Action
-	keys  map[Action][]string
+	byKey  map[string]Action
+	keys   map[Action][]string
+	byView map[string]commands.ViewAction
+	views  map[commands.ViewAction][]string
 }
+
+// viewsKey is the keymap section of keys views bind for themselves.
+const viewsKey = "views"
 
 // ErrKeyConflict is returned when one key is bound to two actions.
 var ErrKeyConflict = errors.New("tui: key bound twice")
@@ -83,11 +92,65 @@ var ErrKeyConflict = errors.New("tui: key bound twice")
 // LoadKeymap decodes the bindings. Every action must have a key, and no
 // key may serve two actions.
 func LoadKeymap(fsys fs.FS) (Keymap, error) {
-	var raw map[Action][]string
+	var raw map[string]json.RawMessage
 	if err := decodeStrict(fsys, KeymapFile, &raw); err != nil {
 		return Keymap{}, err
 	}
-	return NewKeymap(raw)
+	var views map[commands.ViewAction][]string
+	if v, ok := raw[viewsKey]; ok {
+		if err := strictJSON(v, &views); err != nil {
+			return Keymap{}, fmt.Errorf("tui: %s: %s: %w", KeymapFile, viewsKey, err)
+		}
+		delete(raw, viewsKey)
+	}
+	rest, err := json.Marshal(raw)
+	if err != nil {
+		return Keymap{}, err
+	}
+	var bindings map[Action][]string
+	if err := strictJSON(rest, &bindings); err != nil {
+		return Keymap{}, fmt.Errorf("tui: %s: %w", KeymapFile, err)
+	}
+	km, err := NewKeymap(bindings)
+	if err != nil {
+		return Keymap{}, err
+	}
+	return km, km.bindViews(views)
+}
+
+// bindViews adds the keys views bind. Every view action needs a key,
+// and no key serves two view actions; a view key may shadow a shell
+// key, since it applies only while a view that uses it is open.
+func (km *Keymap) bindViews(views map[commands.ViewAction][]string) error {
+	km.byView, km.views = map[string]commands.ViewAction{}, views
+	for _, a := range commands.ViewActions() {
+		if len(views[a]) == 0 {
+			return fmt.Errorf("tui: %s: view action %q has no key", KeymapFile, a)
+		}
+		for _, k := range views[a] {
+			k = strings.ToLower(k)
+			if prev, dup := km.byView[k]; dup {
+				return fmt.Errorf("%w: %q for %s and %s", ErrKeyConflict, k, prev, a)
+			}
+			km.byView[k] = a
+		}
+	}
+	return nil
+}
+
+// ResolveView returns the view action bound to key.
+func (km Keymap) ResolveView(key string) (commands.ViewAction, bool) {
+	a, ok := km.byView[key]
+	return a, ok
+}
+
+// ViewKeys returns the keys bound to view action a, for hints.
+func (km Keymap) ViewKeys(a commands.ViewAction) []string { return km.views[a] }
+
+func strictJSON(raw []byte, v any) error {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	return dec.Decode(v)
 }
 
 // NewKeymap builds a keymap from bindings.

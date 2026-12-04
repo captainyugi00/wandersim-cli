@@ -343,6 +343,23 @@ type UI struct {
 	// StatusBar is what the status bar under the prompt shows, in order,
 	// and which items a narrow terminal drops first.
 	StatusBar []StatusSlot `json:"status_bar"`
+	// Workflows lays out the /workflows screen.
+	Workflows Workflows `json:"workflows"`
+}
+
+// Workflows lays out /workflows: the selected swarm's world and the
+// list of its agents, beside it on wide terminals and under it on
+// narrow ones.
+type Workflows struct {
+	// SideMinWidth is the narrowest terminal that puts the list beside
+	// the world; narrower ones put it below.
+	SideMinWidth int `json:"side_min_width"`
+	// ListRatio is the list's share of the width beside the world.
+	ListRatio float64 `json:"list_ratio"`
+	// ListMinRows is the least rows the list keeps under the world.
+	ListMinRows int `json:"list_min_rows"`
+	// SelectorWidth caps the swarm selector's width.
+	SelectorWidth int `json:"selector_width"`
 }
 
 // Queue configures the prompts queued while a turn runs. The queue is

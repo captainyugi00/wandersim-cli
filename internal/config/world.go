@@ -47,6 +47,10 @@ type WorldDemo struct {
 	MaxAgents int `json:"max_agents"`
 	// Layers is how many layers the demo plan has.
 	Layers int `json:"layers"`
+	// Runs is how many swarms /workflows demo plays by default, and
+	// MaxRuns caps what /workflows demo <n> <runs> accepts.
+	Runs    int `json:"runs"`
+	MaxRuns int `json:"max_runs"`
 	// Interval is the pause between one agent's synthetic events.
 	Interval Duration `json:"interval"`
 	Seed     uint64   `json:"seed"`
@@ -91,5 +95,9 @@ func (w World) validate(v *validator) {
 		v.fail("world.demo.max_agents", "must be at least world.demo.agents")
 	}
 	v.positive("world.demo.layers", w.Demo.Layers)
+	v.positive("world.demo.runs", w.Demo.Runs)
+	if w.Demo.MaxRuns < w.Demo.Runs {
+		v.fail("world.demo.max_runs", "must be at least world.demo.runs")
+	}
 	v.positiveDur("world.demo.interval", w.Demo.Interval)
 }

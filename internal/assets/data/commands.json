@@ -343,6 +343,54 @@
     },
     "mid_turn": true
   },
+  "workflows": {
+    "description": "every swarm on one screen: its world, each agent's status, and a step into any of them",
+    "args": [
+      {
+        "name": "mode",
+        "kind": "choice",
+        "choices": [
+          "live",
+          "demo"
+        ],
+        "description": "follow the live swarms, or play synthetic ones"
+      },
+      {
+        "name": "agents",
+        "kind": "number",
+        "description": "how many agents each demo swarm runs"
+      },
+      {
+        "name": "runs",
+        "kind": "number",
+        "description": "how many demo swarms play at once"
+      }
+    ],
+    "messages": {
+      "title": "workflows",
+      "hint": "↑↓ pgup pgdn home end agents · enter steps in · esc back to the conversation",
+      "hint_runs": "↑↓ pgup pgdn home end agents · enter steps in · %s swarms · esc back to the conversation",
+      "selector_hint": "↑↓ swarm · enter shows it · esc closes",
+      "selector_title": "swarms (%d)",
+      "run_of": "swarm %d of %d",
+      "counts": "%d agents · %d active · %d done · %d failed",
+      "selector_counts": "%d agents · %d active · %d failed",
+      "col_agent": "agent",
+      "col_layer": "layer",
+      "col_status": "status",
+      "col_live": "live",
+      "col_time": "time",
+      "col_tokens": "tokens",
+      "col_cost": "cost",
+      "col_doing": "doing",
+      "no_agents": "no agents in this swarm yet",
+      "empty": "no swarm is running.",
+      "empty_hint": "give a multi-step task (agentic prompts become swarms), or try /workflows demo",
+      "limit": "each demo swarm runs 1 to %d agents",
+      "runs_limit": "the demo plays 1 to %d swarms",
+      "failed": "the swarms could not open: %v"
+    }
+  },
   "agents": {
     "description": "every agent, live: watch one work and talk to it",
     "args": [

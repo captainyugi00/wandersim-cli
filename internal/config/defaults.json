@@ -20,6 +20,12 @@
     "diff_rows": 18,
     "tab_width": 4,
     "swarm_rows": 6,
+    "workflows": {
+      "side_min_width": 150,
+      "list_ratio": 0.5,
+      "list_min_rows": 8,
+      "selector_width": 76
+    },
     "page": {
       "ratio": 0.45,
       "min_width": 100,
@@ -257,6 +263,8 @@
       "agents": 12,
       "max_agents": 5000,
       "layers": 3,
+      "runs": 3,
+      "max_runs": 12,
       "interval": "900ms",
       "seed": 45
     }

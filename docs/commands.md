@@ -29,6 +29,7 @@
 | `/login` | sign in with your wandersim API key | #156 |
 | `/logout` | forget the saved API key | #156 |
 | `/status` | every setting in effect, with where it came from | #174 |
+| `/workflows` | every swarm on one screen: its world, each agent, a step into any | #172 |
 
 ## Subcommands
 
@@ -281,6 +282,45 @@ closely and talk to it. Messages between agents appear as speech
 bubbles over the speaker. `/world demo [n]` plays a seeded synthetic
 swarm of `n` agents (bounded by `world.demo` in the config), to see the
 view without a real task. `esc` closes it.
+
+`/world` stays the bus-wide picture: every agent of every swarm in one
+world. `/workflows` is the per-swarm screen below, with the same world
+for one run beside the list of its agents.
+
+## Workflows
+
+`/workflows` opens a full screen of the swarms this session has run.
+It follows the newest running swarm (its *run*, see
+[architecture](architecture.md#concurrent-runs-swarmruns)):
+
+- the title names the run's label, status, agent counts, elapsed time
+  and cost.
+- the run's pixel world, as in `/world`, takes the left side; on
+  terminals narrower than `ui.workflows.side_min_width` it sits above
+  the list and the list keeps at least `ui.workflows.list_min_rows`.
+- the list has one row per agent of the run: status glyph, step, layer,
+  status, liveness (`live`, `stale`, `reaped`), elapsed time, tokens,
+  cost and what it is doing now. It reads only the rows on screen from
+  the roster, so a run of hundreds of agents scrolls as fast as one of
+  five.
+- `↑` `↓` move through the agents (wrapping), `pgup` `pgdn` page,
+  `home` `end` jump to the ends; the wheel scrolls. The selected agent
+  is highlighted in the world too.
+- `enter` (or a click on the selected row) steps into the agent's live
+  focus view, as `/agents <agent>`: watch it, talk to it. `esc` there
+  comes back to `/workflows` on the same agent.
+- with more than one run, `s` (the `views.swarms` key in `keymap.json`)
+  opens the swarm selector over the screen: every run with its label,
+  status, agent counts and elapsed time. It takes the keys while open:
+  `↑` `↓` pick a run, `enter` shows it, `esc` or `s` closes it. It is
+  hidden by default, and with one run the key does nothing.
+- `esc` returns to the conversation with nothing lost; the swarms keep
+  running, and `/workflows` picks them up again.
+
+With no swarm yet it says how to start one. `/workflows demo [agents]
+[runs]` plays several seeded synthetic swarms at once (bounded by
+`world.demo` in the config) on a roster of their own, to try the screen
+without a real task.
 
 ## Agents
 

@@ -395,6 +395,32 @@ type cell struct{ plain, styled string }
 // table lays rows out in aligned columns, showing the list's window
 // with its selected row on the selection bar.
 func table(k *kit.Kit, rows [][]cell, l *list, width int) []string {
+	widths := widthsOf(rows)
+	first, last := l.window()
+	return grid(k, rows[first:last], widths, l.Sel-first, width)
+}
+
+// grid lays rows out in columns of the given widths, row sel on the
+// selection bar (none when sel is out of range).
+func grid(k *kit.Kit, rows [][]cell, widths []int, sel, width int) []string {
+	out := make([]string, 0, len(rows))
+	indent := strings.Repeat(" ", kit.Width(k.Glyphs().Select)+1)
+	for i, r := range rows {
+		plain, styled := make([]string, len(r)), make([]string, len(r))
+		for c, x := range r {
+			plain[c], styled[c] = pad(x.plain, widths[c]), pad(x.styled, widths[c])
+		}
+		if i == sel {
+			out = append(out, k.Truncate(k.Row(strings.TrimRight(strings.Join(plain, colGap), " "), true, width), width))
+			continue
+		}
+		out = append(out, k.Truncate(indent+strings.Join(styled, colGap), width))
+	}
+	return out
+}
+
+// widthsOf is each column's widest plain cell over rows.
+func widthsOf(rows [][]cell) []int {
 	var widths []int
 	for _, r := range rows {
 		for c, x := range r {
@@ -404,21 +430,7 @@ func table(k *kit.Kit, rows [][]cell, l *list, width int) []string {
 			widths[c] = max(widths[c], kit.Width(x.plain))
 		}
 	}
-	first, last := l.window()
-	out := make([]string, 0, last-first)
-	indent := strings.Repeat(" ", kit.Width(k.Glyphs().Select)+1)
-	for i := first; i < last; i++ {
-		plain, styled := make([]string, len(rows[i])), make([]string, len(rows[i]))
-		for c, x := range rows[i] {
-			plain[c], styled[c] = pad(x.plain, widths[c]), pad(x.styled, widths[c])
-		}
-		if i == l.Sel {
-			out = append(out, k.Truncate(k.Row(strings.TrimRight(strings.Join(plain, colGap), " "), true, width), width))
-			continue
-		}
-		out = append(out, k.Truncate(indent+strings.Join(styled, colGap), width))
-	}
-	return out
+	return widths
 }
 
 // colGap separates table columns.

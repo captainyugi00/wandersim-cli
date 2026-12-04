@@ -1,0 +1,16 @@
+// workflows swarm 1  running  40 agents · 27 active · 13 done · 0 failed · 1m · $0.041
+world run-1 · run-1/step-27                                        │  agent      layer    status       live  time  tokens  cost      doing           
+~                                                                  │  ✓ step-15  layer-1   done        live  0s    1.5k    $0.00075  patch the parser
+~                                                                  │  + step-17  layer-1   verifying   live  1m    1.7k    $0.00085  patch the parser
+~                                                                  │  + step-19  layer-1   working     live  1m    1.9k    $0.00095  patch the parser
+~                                                                  │  ✓ step-21  layer-1   done        live  0s    2.1k    $0.00105  patch the parser
+~                                                                  │  + step-23  layer-1   verifying   live  1m    2.3k    $0.00115  patch the parser
+~                                                                  │  + step-25  layer-1   working     live  1m    2.5k    $0.00125  patch the parser
+~                                                                  │› ✓ step-27  layer-1   done        live  0s    2.7k    $0.00135  patch the parser 
+~                                                                  │  + step-29  layer-1   verifying   live  1m    2.9k    $0.00145  patch the parser
+~                                                                  │  + step-31  layer-1   working     live  1m    3.1k    $0.00155  patch the parser
+~                                                                  │  ✓ step-33  layer-1   done        live  0s    3.3k    $0.00165  patch the parser
+~                                                                  │  + step-35  layer-1   verifying   live  1m    3.5k    $0.00175  patch the parser
+~                                                                  │  + step-37  layer-1   working     live  1m    3.7k    $0.00185  patch the parser
+~                                                                  │  14/40
+  ↑↓ pgup pgdn home end agents · enter steps in · esc back to the conversation

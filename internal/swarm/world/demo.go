@@ -2,6 +2,7 @@ package world
 
 import (
 	"fmt"
+	"hash/fnv"
 	"math/rand/v2"
 	"strconv"
 	"time"
@@ -42,7 +43,11 @@ type demoAgent struct {
 // think, work, hand off to each other and finish, on a seeded schedule.
 // It shows the world before a real executor exists.
 type Demo struct {
-	text   DemoText
+	text DemoText
+	// run, when set, names the run the demo plays: its events carry it
+	// and its agents' IDs start with it, so several demos can share a
+	// roster.
+	run    domain.RunID
 	cfg    config.WorldDemo
 	plan   Plan
 	agents []demoAgent
@@ -57,8 +62,12 @@ type Demo struct {
 }
 
 // NewDemo returns a demo of n agents.
-func NewDemo(c *Content, cfg config.WorldDemo, n int) *Demo {
-	d := &Demo{text: c.Demo(), cfg: cfg, rng: rand.New(rand.NewPCG(cfg.Seed, uint64(n)))} //nolint:gosec // a seeded, replayable show, not a secret
+func NewDemo(c *Content, cfg config.WorldDemo, n int) *Demo { return NewRunDemo(c, cfg, n, "", 0) }
+
+// NewRunDemo returns a demo of n agents playing run; salt varies the
+// seeded script between runs.
+func NewRunDemo(c *Content, cfg config.WorldDemo, n int, run domain.RunID, salt uint64) *Demo {
+	d := &Demo{text: c.Demo(), cfg: cfg, run: run, rng: rand.New(rand.NewPCG(cfg.Seed+salt, uint64(n)))} //nolint:gosec // a seeded, replayable show, not a secret
 	layers := max(1, cfg.Layers)
 	d.done, d.total = make([]int, layers), make([]int, layers)
 	cats := d.text.Categories
@@ -72,6 +81,9 @@ func NewDemo(c *Content, cfg config.WorldDemo, n int) *Demo {
 	for i := range n {
 		l := i % layers
 		id := domain.AgentID(fmt.Sprintf(d.text.Agent, i))
+		if run != "" {
+			id = domain.AgentID(string(run) + runSeparator + string(id))
+		}
 		cat := cats[(l*categoriesPerLayer+(i/layers)%categoriesPerLayer)%len(cats)]
 		layer := &d.plan.Layers[l]
 		layer.Steps = append(layer.Steps, Step{ID: domain.StepID(id), Category: cat, Agent: id})
@@ -89,6 +101,25 @@ func NewDemo(c *Content, cfg config.WorldDemo, n int) *Demo {
 	}
 	return d
 }
+
+// spend meters a made-up model call for a: up to the demo's tokens, at
+// its price. The amount is a hash of the agent and its stage, not a
+// draw from the script's generator, so the script plays the same.
+func (d *Demo) spend(m domain.Meta, a *demoAgent) {
+	if d.text.Tokens <= 0 {
+		return
+	}
+	h := fnv.New64a()
+	_, _ = h.Write([]byte(a.id))
+	_, _ = h.Write([]byte{byte(a.stage)})
+	n := 1 + int64(h.Sum64()>>1)%d.text.Tokens
+	d.buf = append(d.buf, domain.UsageRecorded{
+		Meta: m, Usage: domain.Usage{OutputTokens: n}, Cost: domain.Micros(n * d.text.MicrosPerMTok / tokensPerM),
+	})
+}
+
+// tokensPerM scales a per-million price to one token.
+const tokensPerM = 1_000_000
 
 func (d *Demo) jitter(span time.Duration) time.Duration {
 	if span <= 0 {
@@ -129,7 +160,25 @@ func (d *Demo) Due(now time.Time) []domain.Event {
 }
 
 func (d *Demo) meta(now time.Time, id domain.AgentID) domain.Meta {
-	return domain.Meta{At: now, Session: domain.SessionID(d.text.Session), Agent: id}
+	return domain.Meta{At: now, Session: domain.SessionID(d.text.Session), Agent: id, Run: d.run}
+}
+
+// runSeparator joins a demo run's ID and an agent's, as the executor
+// names step agents.
+const runSeparator = "/"
+
+// Started is the plan as PlanReady announces it, every step idle, for
+// consumers that read plans from events (the roster).
+func (d *Demo) Started(now time.Time) domain.PlanReady {
+	layers := make([]domain.LayerProgress, len(d.plan.Layers))
+	for i, l := range d.plan.Layers {
+		lp := domain.LayerProgress{Layer: l.ID, Total: len(l.Steps), Steps: make([]domain.StepProgress, len(l.Steps))}
+		for j, s := range l.Steps {
+			lp.Steps[j] = domain.StepProgress{Step: s.ID, Agent: s.Agent, Category: string(s.Category)}
+		}
+		layers[i] = lp
+	}
+	return domain.PlanReady{Meta: d.meta(now, ""), Layers: layers}
 }
 
 // act emits a's events for its current stage.
@@ -151,11 +200,13 @@ func (d *Demo) act(now time.Time, a *demoAgent) {
 	case stageWork:
 		status(domain.AgentWorking, "")
 		tool()
+		d.spend(m, a)
 	case stageReport:
 		stream(domain.TextDelta{Text: d.pick(t.Lines) + " "})
 	case stageTest:
 		status(domain.AgentVerifying, "")
 		tool()
+		d.spend(m, a)
 	case stageHandoff:
 		status(domain.AgentTalking, "")
 		d.buf = append(d.buf, domain.AgentSaid{Meta: m, To: a.peer, Text: d.pick(t.Handoffs)})

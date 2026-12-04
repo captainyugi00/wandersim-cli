@@ -55,6 +55,10 @@
   },
   "demo": {
     "session": "demo",
+    "tokens": 2400,
+    "micros_per_mtok": 1600000,
+    "run": "demo swarm %d",
+    "task": "refactor the parser and ship it with docs",
     "agent": "a%03d",
     "layers": ["survey", "build", "verify", "ship", "polish", "audit"],
     "categories": ["explore", "design", "implement", "test", "verify", "document"],

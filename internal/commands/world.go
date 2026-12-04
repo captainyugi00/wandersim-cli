@@ -58,11 +58,8 @@ func World(host WorldHost, limits DemoLimits) Command {
 		)
 		demo := inv.Arg(spec, "mode") == worldDemo
 		if demo {
-			n := limits.Default
-			if inv.Arg(spec, "agents") != "" {
-				n = inv.Number(spec, "agents")
-			}
-			if n < 1 || n > limits.Max {
+			n, ok := demoSize(spec, inv, "agents", limits)
+			if !ok {
 				return Notice{Text: spec.Msg("limit", limits.Max), Tone: kit.ToneDanger}
 			}
 			scene, err = host.Demo(n)

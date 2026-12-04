@@ -71,7 +71,7 @@
   "swarm_layer": "%d/%d",
   "swarm_more": "+%d more",
   "swarm_background": "%s runs it in the background",
-  "backgrounded": "running in the background · /agents follows its agents",
+  "backgrounded": "running in the background · /workflows follows it",
   "palette_title": "commands",
   "palette_hint": "↑↓ · tab completes · enter runs · esc closes",
   "palette_empty": "no matching command",

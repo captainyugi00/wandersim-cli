@@ -112,5 +112,10 @@
   ],
   "background": [
     "ctrl+g"
-  ]
+  ],
+  "views": {
+    "swarms": [
+      "s"
+    ]
+  }
 }
