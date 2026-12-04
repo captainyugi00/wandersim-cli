@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
@@ -217,5 +218,55 @@ func TestFocusRunsAgents(t *testing.T) {
 	}
 	if _, ok := Focus(context.Background(), s, "nobody").(Notice); !ok {
 		t.Fatal("focus on an unknown agent is a notice")
+	}
+}
+
+// testWorking is working-line copy in the shape of text.json's.
+var testWorking = WorkingLine{
+	Text: kit.WorkingText{
+		Verbs: []string{"Scouting"}, Detail: "(%s)", In: "%s %s in", Cached: "(%s cached)", Out: "%s %s out",
+		Thinking: "%s %s thinking", StateThinking: "thinking with %s effort", StateWriting: "writing",
+		StateRunning: "running %s", StateRunningMany: "running %d tools",
+	},
+	Motion: kit.WorkingMotion{Glyph: 120 * time.Millisecond, Shimmer: 110 * time.Millisecond, Band: 3, Animate: true},
+	Effort: func() domain.Effort { return domain.EffortHigh },
+}
+
+func TestAgentsFocusShowsTheWorkingLine(t *testing.T) {
+	h := newCrew(t)
+	h.Apply(domain.UsageRecorded{
+		Meta:  domain.Meta{At: time.Unix(11, 0), Agent: "run/impl"},
+		Usage: domain.Usage{InputTokens: 18_400, CachedInputTokens: 12_100, OutputTokens: 1_234, ThinkingTokens: 340},
+	})
+	cat, err := LoadCatalogue(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := NewSet(subset(cat, AgentsName), Agents(h, AgentsLayout{Rows: 12, FocusRows: 12, Working: testWorking}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	v := mustRun(t, s, "/agents").(Open).View
+	if v.(Animator).Animating() {
+		t.Fatal("the list has no working line to animate")
+	}
+	v.Nav(context.Background(), NavSelect)
+	v.(Ticker).Tick(time.Unix(22, 0))
+	if !v.(Animator).Animating() {
+		t.Fatal("a working agent's line animates")
+	}
+	golden.Assert(t, "agents_focus_working", render(t, v))
+
+	// The agent runs a tool, then finishes: the line follows, then goes.
+	meta := domain.Meta{At: time.Unix(23, 0), Agent: "run/impl"}
+	h.Apply(domain.AgentStreamed{Meta: meta, Chunk: domain.ToolCallChunk{Call: domain.ToolCall{Name: "shell"}}})
+	v.(Ticker).Tick(time.Unix(24, 0))
+	if out := render(t, v); !strings.Contains(out, "running shell") {
+		t.Fatalf("no running state:\n%s", out)
+	}
+	h.Apply(domain.AgentStatusChanged{Meta: meta, Status: domain.AgentDone})
+	v.(Ticker).Tick(time.Unix(25, 0))
+	if out := render(t, v); strings.Contains(out, "Scouting") || v.(Animator).Animating() {
+		t.Fatalf("a finished agent keeps its working line:\n%s", out)
 	}
 }

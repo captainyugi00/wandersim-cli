@@ -187,9 +187,8 @@ func TestApprovalIsANote(t *testing.T) {
 
 func TestStatusToolLines(t *testing.T) {
 	k := testKit(t)
-	text, shown := testModel(t, nil).opts.Text, false
-	e := newLiveEntry(&text, &shown)
-	now := time.Unix(0, 0)
+	e := testModel(t, nil).newEntry()
+	now := testClock
 	e.apply(domain.ToolCallChunk{Call: statusCall("c1", "Gathering repo\nmetrics", "working")}, now)
 	e.apply(domain.ToolResultChunk{Result: domain.ToolResult{CallID: "c1"}}, now)
 	e.apply(domain.ToolCallChunk{Call: domain.ToolCall{ID: "c2", Name: "report_progress", Args: json.RawMessage(`{"done":3,"total":5,"note":"running the tests"}`)}}, now)
@@ -202,7 +201,7 @@ func TestStatusToolLines(t *testing.T) {
 		b.WriteString(ansi.Strip(l) + "\n")
 	}
 	golden.Assert(t, "tool_status_lines", b.String())
-	tag := k.Paint(kit.ToneDim, fmt.Sprintf(text.ToolTag, "working"))
+	tag := k.Paint(kit.ToneDim, fmt.Sprintf(e.text.ToolTag, "working"))
 	if !strings.HasSuffix(lines[0], tag) {
 		t.Fatalf("the state is a dim tag, not part of the message: %q", lines[0])
 	}

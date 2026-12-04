@@ -14,7 +14,7 @@ import (
 
 const testWidth = 48
 
-func newKit(t *testing.T, themeName theme.Name, unicode bool) *Kit {
+func newKit(t testing.TB, themeName theme.Name, unicode bool) *Kit {
 	t.Helper()
 	themes, err := theme.Load(assets.FS(), theme.Dir, themeName)
 	if err != nil {

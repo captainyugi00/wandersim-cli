@@ -1,10 +1,10 @@
 > wandersim▮                    refactor session             glm-5.3-abliterated
 --------------------------------------------------------------------------------
-
-✓ report_status Gathering repo metrics to estimate effort · working
 ↳ shell always allowed this session
 ✓ shell find src -type f | wc -l
-@ shell go test ./... running
+✽ shell go test ./... running
+
+✽ Wandering… (0s · ↓ 40 out · ∴ 12 thinking · running shell)
 --------------------------------------------------------------------------------
 >   enter queues · ctrl+enter sends now · esc stops the answer
 --------------------------------------------------------------------------------

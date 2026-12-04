@@ -15,6 +15,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/wordmark"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
@@ -238,7 +239,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	if err != nil {
 		return nil, err
 	}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, unverified, land)
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, text.Working, unverified, land)
 	if err != nil {
 		return nil, err
 	}
@@ -404,7 +405,7 @@ func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), er
 // implementation here and its entry in assets/data/commands.json.
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
-	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost, keys tui.Keymap,
+	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost, keys tui.Keymap, working kit.WorkingText,
 	unverified func() bool, merge commands.MergeHost,
 ) (*commands.Set, error) {
 	swarmsKey := strings.Join(keys.ViewKeys(commands.ViewSwarms), "/")
@@ -426,7 +427,9 @@ func newCommands(
 	}
 	agents := agentsHost{Roster: rt.roster, mail: rt.mail, trees: trees}
 	flows := &workflowsHost{worlds: worlds, live: rt.roster, events: rt.events, clock: rt.clock, agents: agents}
-	agentsLayout := commands.AgentsLayout{Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows}
+	agentsLayout := commands.AgentsLayout{Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows, Working: commands.WorkingLine{
+		Text: working, Motion: tui.WorkingMotion(cfg.UI), Effort: ctl.Effort,
+	}}
 	panel := commands.Panel{Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std()}
 	var set *commands.Set
 	set, err = commands.NewSet(cat,

@@ -80,7 +80,7 @@ func TestCachedLiveEntryRendersLikeAFreshOne(t *testing.T) {
 		for _, c := range liveChunks() {
 			fresh.apply(c, now)
 		}
-		fresh.frame = streamed.frame
+		fresh.work = streamed.work
 		fresh.rising = streamed.rising
 		if got, want := streamed.Lines(k, width), fresh.Lines(k, width); !slices.Equal(got, want) {
 			t.Fatalf("open=%v: streamed entry renders differently\n got %q\nwant %q", open, got, want)

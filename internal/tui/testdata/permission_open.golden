@@ -1,13 +1,13 @@
 > wandersim▮            refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-> go
-
-@ write_file main.go running
+✽ write_file main.go running
 ? Allow write_file? main.go
   › 1 allow once
     2 always allow write_file this session
     3 deny
   ↑↓ enter · 1-3 · esc denies
+
+✽ Wandering… (0s · ↓ 7 out · waiting for permission)
 
 ----------------------------------------------------------------
 >   ask anything · / for commands · shift+enter for a new line

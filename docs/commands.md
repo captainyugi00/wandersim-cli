@@ -478,6 +478,10 @@ and latest note. Type to filter by ID. `enter` focuses one:
   and the reply streams into the log (see
   [architecture](architecture.md#mailboxes)).
 - `↑` `↓` scroll the log; `esc` goes back to the list, then closes.
+- while the agent works, the working line of a live turn sits over the
+  input: spinner, a verb picked by the agent's name, elapsed time, its
+  tokens by kind (`↑` in, `↓` out, `∴` thinking) and what it is doing
+  (see [brand](brand.md#motion)).
 
 `/agents <agent>` opens focused on one agent, and `/agents <agent>
 <message>` only sends the message. From `/world`, `enter` on the
@@ -485,7 +489,8 @@ selected agent opens it here.
 
 Everything comes from `mw/roster`, which follows the bus from the
 start, so switching agents is instant and nothing is refetched. The
-panel redraws only when an event arrives.
+panel redraws only when an event arrives, or each frame while a focused
+agent's working line moves.
 
 ## Status
 

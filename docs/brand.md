@@ -107,6 +107,28 @@ terminal cell is one cell of the site's grid.
 - `rise`: elements enter from 10 px below with fade. In the terminal: new
   lines enter one row low and dim, then settle.
 - Hero: see above.
+- Working line (#217): while a turn runs, its last line, just above
+  the prompt, reads
+  `✶ Wandering… (12s · ↑ 18.4k in (12.1k cached) · ↓ 1.2k out · ∴ 340 thinking · writing)`,
+  all in the primary tone. The spinner `· ✢ ✳ ✶ ✻ ✽` plays forwards
+  and back on wall time (`ui.working.glyph_interval`, 120 ms), never
+  per frame; running tool cards and swarm marks share its glyph. The
+  verb is picked per turn from `text.json` `working.verbs`, wandersim's
+  own (wandering, drifting, scouting, mapping…), and a bright band of
+  three letters (the strong tone) sweeps across it on
+  `ui.working.shimmer_interval`. The parenthetical holds elapsed time,
+  then the turn's tokens by kind, in fixed order and compact numbers:
+  `↑` input with its cached part, `↓` output, `∴` thinking; a kind at 0
+  is left out except output. Live counts are estimated from the stream
+  and settled to the provider's usage, easing over
+  `ui.working.count_frames` frames. Last comes the state: `thinking with
+  <effort> effort`, `writing`, `running <tool>` or `running N tools`,
+  `retrying in Ns, attempt k`, `waiting for permission`. A narrow
+  terminal drops the cached part, then thinking, then input; elapsed and
+  output stay. The ASCII set draws `. + x *` and `^ v ~`. With
+  animations off the glyph stands on `✽` and nothing shimmers. The
+  `/agents` focus view draws the same line over its input while the
+  agent works, from the agent's metered usage.
 - Default transition: 150 ms, cubic-bezier(.4, 0, .2, 1).
 
 ## Voice

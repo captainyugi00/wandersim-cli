@@ -24,6 +24,8 @@ type Kit struct {
 	s  styles
 	// marks holds every combination of inline marks, built once.
 	marks [markCombos]lipgloss.Style
+	// sgr holds the working line's raw style sequences.
+	sgr sgr
 }
 
 // styles are the precomputed text styles, one per role.
@@ -68,6 +70,7 @@ func New(th theme.Theme, g glyph.Set) *Kit {
 		comment:     base.Foreground(c(theme.SyntaxComment)).Italic(true),
 	}}
 	k.buildMarks()
+	k.buildSGR()
 	return k
 }
 

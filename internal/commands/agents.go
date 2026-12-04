@@ -36,6 +36,17 @@ type AgentsHost interface {
 type AgentsLayout struct {
 	Rows      int
 	FocusRows int
+	// Working is the working line the focus view shows over the input
+	// while the agent works.
+	Working WorkingLine
+}
+
+// WorkingLine is what a view needs to draw the working line: its copy
+// (text.json "working"), its motion and the session's effort.
+type WorkingLine struct {
+	Text   kit.WorkingText
+	Motion kit.WorkingMotion
+	Effort func() domain.Effort
 }
 
 // Agents lists every agent with its status, liveness and layer. Enter
@@ -88,6 +99,8 @@ type agentsView struct {
 	status string
 	tone   kit.Tone
 	height int
+	// now is the clock reading of the last tick, for the working line.
+	now time.Time
 
 	stop     chan struct{}
 	stopOnce sync.Once
@@ -129,10 +142,27 @@ func (v *agentsView) focus(id domain.AgentID) {
 }
 
 // Tick implements Ticker.
-func (v *agentsView) Tick(time.Time) { v.reload() }
+func (v *agentsView) Tick(now time.Time) {
+	v.now = now
+	v.reload()
+}
 
-// Animating implements Animator: the panel is still until news.
-func (v *agentsView) Animating() bool { return false }
+// Animating implements Animator: the panel is still until news, except
+// while the focused agent works and its working line moves.
+func (v *agentsView) Animating() bool { return v.lay.Working.Motion.Animate && v.working() }
+
+// working reports whether the focused agent is at work.
+func (v *agentsView) working() bool {
+	if v.mode != modeFocus {
+		return false
+	}
+	switch v.agent.Status {
+	case domain.AgentThinking, domain.AgentWorking, domain.AgentTalking, domain.AgentVerifying:
+		return true
+	case domain.AgentIdle, domain.AgentDone, domain.AgentFailed:
+	}
+	return false
+}
 
 // Wait implements Waker: it wakes on any change to the agents.
 func (v *agentsView) Wait(ctx context.Context) bool {
@@ -293,6 +323,9 @@ func (v *agentsView) focusLines(k *kit.Kit, width int) []string {
 	rows := v.bodyRows()
 	end := max(min(rows, len(body)), len(body)-v.scroll)
 	out = append(out, body[max(0, end-rows):end]...)
+	if line, ok := v.workingLine(k, width); ok {
+		out = append(out, line)
+	}
 	prompt := k.Paint(kit.TonePrimary, g.Cursor) + " "
 	if len(v.input) == 0 {
 		return append(out, prompt+k.Paint(kit.ToneDim, v.spec.Msg("placeholder", a.Agent)))
@@ -323,12 +356,72 @@ func (v *agentsView) logLines() int {
 // log.
 const focusChrome = 4
 
-// bodyRows is how many log lines fit.
+// bodyRows is how many log lines fit, with the working line while the
+// agent works.
 func (v *agentsView) bodyRows() int {
-	if v.height > focusChrome {
-		return v.height - focusChrome
+	chrome := focusChrome
+	if v.working() {
+		chrome++
+	}
+	if v.height > chrome {
+		return v.height - chrome
 	}
 	return max(1, v.lay.FocusRows)
+}
+
+// verbHash mixes an agent's name into the index of its verb.
+const verbHash = 31
+
+// workingLine is the focused agent's working line, the same as a live
+// turn's: its verb is picked by the agent's name, so it stays put, and
+// its counts are the agent's metered usage.
+func (v *agentsView) workingLine(k *kit.Kit, width int) (string, bool) {
+	w := v.lay.Working
+	a := v.agent
+	if !v.working() || len(w.Text.Verbs) == 0 {
+		return "", false
+	}
+	verb := 0
+	for _, r := range a.Agent {
+		verb = (verb*verbHash + int(r)) % len(w.Text.Verbs)
+	}
+	u := a.Usage
+	return k.WorkingLine(kit.Working{
+		Verb: w.Text.Verbs[verb], Elapsed: max(0, v.now.Sub(a.Started)),
+		In: u.InputTokens, Cached: u.CachedInputTokens, Out: u.OutputTokens, Thinking: u.ThinkingTokens,
+		State: v.agentState(),
+	}, w.Motion, w.Text, width), true
+}
+
+// agentState is the phrase for what the focused agent does now, read
+// from its log: tool calls without results run; text last is writing.
+func (v *agentsView) agentState() string {
+	t := v.lay.Working.Text
+	running, name := 0, domain.ToolName("")
+	last := roster.KindStatus
+	for _, e := range v.agent.Entries {
+		switch e.Kind {
+		case roster.KindTool:
+			running, name = running+1, e.Tool
+		case roster.KindResult:
+			running = max(0, running-1)
+		case roster.KindText, roster.KindThinking, roster.KindStatus, roster.KindSaid, roster.KindMail:
+		}
+		last = e.Kind
+	}
+	switch {
+	case running == 1:
+		return fmt.Sprintf(t.StateRunning, name)
+	case running > 1:
+		return fmt.Sprintf(t.StateRunningMany, running)
+	case last == roster.KindText:
+		return t.StateWriting
+	}
+	var effort domain.Effort
+	if v.lay.Working.Effort != nil {
+		effort = v.lay.Working.Effort()
+	}
+	return fmt.Sprintf(t.StateThinking, effort)
 }
 
 // entryLines renders the focused agent's log.

@@ -117,8 +117,9 @@ type LiveEntry struct {
 	// until the rise duration has passed, the terminal's "rise" motion.
 	lastDelta time.Time
 	rising    bool
-	frame     int
 	version   uint64
+	// work is the working line shown while the turn runs (working.go).
+	work workLine
 	// headers are the rendered line numbers of thinking headers, from the
 	// latest render, so a click can find them.
 	headers []int
@@ -202,6 +203,7 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 			e.state = stateStreaming
 		}
 	}
+	e.work.count(c, now)
 	switch c := c.(type) {
 	case domain.TextDelta:
 		b := e.run(blockText)
@@ -253,6 +255,7 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 // finish ends the turn; tools still running then count as failed.
 func (e *LiveEntry) finish(state turnState, failure string) {
 	e.state, e.failure, e.rising = state, failure, false
+	e.work.settle()
 	for _, b := range e.blocks {
 		if b.kind == blockTool && b.card.status == toolRunning && state != stateDone {
 			b.card.status = toolFailed
@@ -287,8 +290,7 @@ func (e *LiveEntry) tick(now time.Time, rise time.Duration) {
 	if e.rising && now.Sub(e.lastDelta) >= rise {
 		e.rising, moved = false, true
 	}
-	if e.state == stateStreaming || e.state == stateReconnecting || e.runningTools() {
-		e.frame++
+	if (e.working() || e.runningTools()) && e.work.advance(now, e.retryLeft()) {
 		moved = true
 	}
 	if moved {
@@ -358,11 +360,12 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 				out[len(out)-1] = k.Paint(kit.ToneDim, ansi.Strip(lines[len(lines)-1]))
 			}
 		case blockTool:
-			// A running card's spinner moves with the frame; otherwise a
-			// card changes only with its status or label (rev).
+			// A running card's spinner moves with the working line's
+			// glyph; otherwise a card changes only with its status or
+			// label (rev).
 			key := blockKey{rev: b.rev}
 			if b.card.status == toolRunning {
-				key.frame = e.frame
+				key.frame = e.work.glyphStep()
 			}
 			out = append(out, b.cache.get(k, width, key, func() []string { return []string{e.card(k, b.card, width)} })...)
 		case blockAsk:
@@ -381,7 +384,13 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, k.Truncate(k.Paint(kit.TonePrimary, k.Glyphs().Section)+" "+k.Paint(kit.ToneMuted, b.text.String()), width))
 		}
 	}
-	if status := e.statusLine(k); status != "" {
+	if e.working() {
+		// The working line stands apart from the turn's last block.
+		if len(out) > 0 {
+			out = append(out, blanks(e.blockGap)...)
+		}
+		out = append(out, e.workingLine(k, width))
+	} else if status := e.statusLine(k); status != "" {
 		out = append(out, status)
 	}
 	if len(out) == 0 {
@@ -404,24 +413,20 @@ func (e *LiveEntry) thinkingLines(k *kit.Kit, b *block, width int, open bool) []
 	return append([]string{k.Paint(kit.ToneMuted, g.Tree.Open+e.text.Thinking)}, body...)
 }
 
+// spinner is the working line's glyph, which running tool cards and
+// swarm marks show too, so everything that spins keeps one calm beat.
 func (e *LiveEntry) spinner(k *kit.Kit) string {
-	ramp := []rune(k.Glyphs().RampDense)
-	if len(ramp) == 0 {
+	s := k.Glyphs().Working.Spinner
+	if len(s) == 0 {
 		return ""
 	}
-	return string(ramp[e.frame%len(ramp)])
+	return s[e.work.glyph(len(s))]
 }
 
-// statusLine is the quiet line under the answer.
+// statusLine is the quiet line under an ended turn.
 func (e *LiveEntry) statusLine(k *kit.Kit) string {
 	switch e.state {
-	case stateStreaming:
-		if len(e.blocks) == 0 || e.blocks[len(e.blocks)-1].kind == blockThinking {
-			return k.Paint(kit.TonePrimary, e.spinner(k)) + " " + k.Paint(kit.ToneMuted, e.text.Working)
-		}
-	case stateReconnecting:
-		r := e.reconnect
-		return k.Paint(kit.ToneDim, e.spinner(k)+" "+fmt.Sprintf(e.text.Reconnecting, r.Attempt, r.Max))
+	case stateStreaming, stateReconnecting:
 	case stateFailed:
 		return k.Paint(kit.ToneMuted, e.failure)
 	case stateInterrupted:

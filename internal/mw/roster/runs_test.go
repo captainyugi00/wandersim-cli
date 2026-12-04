@@ -55,7 +55,7 @@ func TestRunsGroupAgents(t *testing.T) {
 	}
 	rows, _ = r.RunAgents("r1", 0, 1)
 	a := rows[0]
-	if a.Activity != "grep x" || a.Tokens != 15 || a.Started.Unix() != 3 {
+	if a.Activity != "grep x" || a.Tokens != 15 || a.Usage.OutputTokens != 5 || a.Started.Unix() != 3 {
 		t.Fatalf("agent %+v", a)
 	}
 	if rows, total := r.RunAgents("nope", 0, 5); rows != nil || total != 0 {

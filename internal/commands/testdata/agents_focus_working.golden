@@ -1,0 +1,10 @@
+// run/impl  working  live · layer-1 · implement +12 -3
+type to talk · enter sends · empty enter shows thinking · ↑↓ · esc back
+// working fix the parser
++ read_file lexer.go
+  ✓ 1 package lexer
+Found it: the loop stops one short.
+→ from you: keep the API as it is
+→ to run/test: parser fixed, over to you
+· Scouting… (12s · ↑ 18.4k in · ↓ 1.2k out · thinking with high effort)
+> talk to run/impl: it reads your message at its next turn

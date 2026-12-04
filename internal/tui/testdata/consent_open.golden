@@ -1,13 +1,13 @@
 > wandersim▮            refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-> go
-
-@ swarm refactor the session package running
+✽ swarm refactor the session package running
 
 ? The agent wants to start agents on this. Let it?
   › 1 start 4 agents
     2 decline: the agent carries on alone
   ↑↓ choose · ←→ or digits set the agents · enter · esc declines
+
+✽ Wandering… (0s · ↓ 11 out · waiting for permission)
 
 ----------------------------------------------------------------
 >   ask anything · / for commands · shift+enter for a new line

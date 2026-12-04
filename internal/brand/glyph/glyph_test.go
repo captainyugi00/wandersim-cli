@@ -30,6 +30,15 @@ func checkFilled(t *testing.T, path string, v reflect.Value) {
 			if f.String() == "" {
 				t.Errorf("%s is empty", name)
 			}
+		case reflect.Slice:
+			if f.Len() == 0 {
+				t.Errorf("%s is empty", name)
+			}
+			for j := range f.Len() {
+				if f.Index(j).String() == "" {
+					t.Errorf("%s[%d] is empty", name, j)
+				}
+			}
 		default:
 			t.Errorf("%s: unexpected kind %s", name, f.Kind())
 		}
