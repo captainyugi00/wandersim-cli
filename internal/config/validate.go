@@ -114,6 +114,10 @@ func (c Config) Validate() error {
 	v.positive("swarm.max_steps", c.Swarm.MaxSteps)
 	v.positive("swarm.planner.attempts", c.Swarm.Planner.Attempts)
 	v.positive("swarm.planner.proposed", c.Swarm.Planner.Proposed)
+	v.positive("swarm.commit_subject", c.Swarm.CommitSubject)
+	if !c.Swarm.Apply.Valid() {
+		v.fail("swarm.apply", "unknown apply mode")
+	}
 	for _, cat := range c.Swarm.Worktrees {
 		v.nonEmpty("swarm.worktrees", cat)
 	}

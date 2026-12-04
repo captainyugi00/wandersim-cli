@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+✓ swarm refactor the session package
+
+✗ not merged: “fix bug calc.go” conflicts with your checkout in
+  calc.go. The merge was aborted and your files are as they
+  were: review the run in /diff, or merge
+  wandersim/01J9Z/01J9ZRUN in git and resolve them.
+
+next=0 ok=false
+
+----------------------------------------------------------------
+>   ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

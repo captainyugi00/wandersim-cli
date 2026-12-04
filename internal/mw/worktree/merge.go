@@ -62,14 +62,10 @@ func (m *Manager) Merge(ctx context.Context, into, from domain.WorktreeID, messa
 	}
 	m.merging.Lock()
 	defer m.merging.Unlock()
-	args := append(m.identity(), "merge", "--no-ff", "--no-verify", "--quiet", "--message", message, src.Branch)
-	if _, err := m.git.run(ctx, dst.Path, args...); err != nil {
-		// A merge stopped on conflicts leaves unmerged paths; anything
-		// else (a timeout, a dirty target) is returned as it is.
-		out, _ := m.git.run(context.WithoutCancel(ctx), dst.Path, "diff", "--name-only", "--diff-filter=U")
-		_, _ = m.git.run(context.WithoutCancel(ctx), dst.Path, "merge", "--abort")
-		if paths := lines(out); len(paths) > 0 {
-			return fmt.Errorf("%w: %s into %s: %s", ErrConflict, src.Branch, dst.Branch, strings.Join(paths, ", "))
+	// Hooks are skipped: both branches are the manager's own.
+	if err := m.merge(ctx, dst.Path, src.Branch, message, "--no-verify"); err != nil {
+		if pe := (*PathsError)(nil); errors.As(err, &pe) {
+			return fmt.Errorf("%w: %s into %s: %s", ErrConflict, src.Branch, dst.Branch, strings.Join(pe.Paths, ", "))
 		}
 		return err
 	}

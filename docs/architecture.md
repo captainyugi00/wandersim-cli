@@ -246,6 +246,9 @@ owns one manager for the repository around the workspace.
 | `CreateQueued(ctx, agent, base)` | `Create`, but at `worktree.max_active` it waits for a worktree to be removed instead of failing with `ErrLimit` |
 | `Commit(ctx, id, message)` | commits everything in the checkout, when anything changed |
 | `Merge(ctx, into, from, message)` | merges `from`'s branch into `into`'s checkout; a conflict aborts the merge and returns `ErrConflict` naming the paths |
+| `Pending(ctx, branch)`, `Dirty(ctx)` | what merging one of the manager's branches into the user's checkout would bring (its commits and files), and the checkout's uncommitted changes |
+| `Apply(ctx, branch, message)` | merges one of the manager's branches into the user's current branch; refuses a dirty tree (`ErrDirty`) and nothing new (`ErrNothing`); a conflict aborts (`ErrConflict`); never forces |
+| `Discard(ctx, branch)` | removes a merged branch and the worktree that has it checked out, tracked or orphaned; nothing unmerged is lost |
 | `List()`, `Get(id)` | tracked worktrees: owner, branch, base commit, path, status |
 | `Finish(ctx, id)` | marks the agent done, runs the `OnFinish` hooks (merge-back), then applies `worktree.cleanup` |
 | `Remove(ctx, id, force)` | removes the checkout; the branch is deleted only if nothing on it is unmerged |
@@ -745,10 +748,52 @@ implemented in `internal/app` over `mw/worktree`):
    `RunSpace.Close` returns that branch and whether agents changed
    anything on it, and the run's summary names it (or says no files
    changed).
+7. **Land.** A run whose agents changed files is handed to the
+   `router.Lander` (`landing` in `internal/app`), which remembers its
+   branch for `/merge`. A run the caller followed is then settled by
+   `swarm.apply` before the tool returns: `ask` puts the offer card up
+   (`consent.Offerer`, served by the shell's prompt bridge: apply now,
+   review in `/diff`, keep), `auto` applies at once when every step
+   passed and `Manager.Dirty` finds nothing, else asks, and `never`
+   keeps it. The report's `next` field tells the model which, and that
+   the user decides; the model has no tool to merge. A background run
+   is remembered but never offered.
+8. **Apply.** `Manager.Apply` merges the branch into the user's current
+   branch (`/merge`, or apply now on the card): it refuses a dirty tree
+   (`ErrDirty`, with the files) and a branch with nothing new
+   (`ErrNothing`); a conflict aborts the merge, which leaves the tree as
+   it was since it was clean, and returns `ErrConflict` with the files.
+   It never forces or resets, and the user's hooks run. With
+   `swarm.delete_merged_branch`, `Manager.Discard` then removes the
+   run's worktree and branch (`git branch -d`: only merged work goes).
+
+The run branch's history reads like this (the live end-to-end test's,
+abridged):
+
+```
+*   merge swarm run fix bug calc.go
+|\
+| * merge step fix into fix bug calc.go
+|/|
+| * swarm(fix): fix Add in calc.go so TestAdd passes
+|/
+* init
+```
+
+Each step's commit has a subject `swarm(<step>): <brief>`, the brief cut
+to `swarm.commit_subject` runes on a word boundary; its body holds the
+whole brief, the step's role, the run's label and the checks, with the
+agent's ID as an `Agent:` trailer. The step's merge into the run branch
+is `merge step <step> into <label>`, and the apply is `merge swarm run
+<label>`, its body listing the run's commits. The formats are
+`executor.json`'s `commit`. The type is `swarm` rather than a guessed
+`feat` or `fix`: a step's category says what an agent did (implement,
+test, document), not whether the change is a feature or a fix.
 
 Agent commits and merges are authored as `worktree.author_name` and
 `worktree.author_email`, unsigned and without hooks; they only ever land
-on the manager's own branches. Writes in a worktree are not
+on the manager's own branches. The apply merge into the user's branch
+is authored the same way and unsigned, but runs the user's hooks. Writes in a worktree are not
 checkpointed for `/rewind`: the agent's branch is their history, and the
 user's checkout is never written. Agents start from committed work, so
 uncommitted changes in the user's checkout are not visible to them.

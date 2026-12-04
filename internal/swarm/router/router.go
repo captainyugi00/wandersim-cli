@@ -17,6 +17,7 @@ import (
 	"sync"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
@@ -31,7 +32,8 @@ import (
 const TextFile = "router.json"
 
 // ErrText is returned when the router's copy is incomplete.
-var ErrText = errors.New("router: text needs finished, failed, branch, unchanged, declined, background and letter")
+var ErrText = errors.New("router: text needs finished, failed, branch, unchanged, declined, background, letter, " +
+	"applied, not_applied, reviewing and kept")
 
 // ErrNesting refuses a spawn from an agent swarm.nesting keeps from
 // starting agents.
@@ -58,6 +60,16 @@ type Text struct {
 	// Letter frames a background run's report in the caller's mailbox:
 	// it takes the run's label, then the report.
 	Letter string `json:"letter"`
+	// Applied tells the model the user applied a followed run's branch:
+	// it takes what the apply said.
+	Applied string `json:"applied"`
+	// NotApplied tells it the apply failed: it takes why, then the
+	// run's label.
+	NotApplied string `json:"not_applied"`
+	// Reviewing and Kept tell it the user kept the branch, to review it
+	// in /diff or for later: they take the run's label.
+	Reviewing string `json:"reviewing"`
+	Kept      string `json:"kept"`
 }
 
 // LoadText reads the router's copy from fsys.
@@ -67,7 +79,8 @@ func LoadText(fsys fs.FS) (Text, error) {
 		return Text{}, fmt.Errorf("router: %w", err)
 	}
 	if t.Finished == "" || t.Failed == "" || t.Branch == "" || t.Unchanged == "" ||
-		t.Declined == "" || t.Background == "" || t.Letter == "" {
+		t.Declined == "" || t.Background == "" || t.Letter == "" ||
+		t.Applied == "" || t.NotApplied == "" || t.Reviewing == "" || t.Kept == "" {
 		return Text{}, ErrText
 	}
 	return t, nil
@@ -114,6 +127,12 @@ type Router struct {
 	// AnswerRunes caps each step's answer in a report
 	// (swarm.answer_runes).
 	AnswerRunes int
+	// Land, when set, takes runs' branches: it remembers every run that
+	// changed files for /merge, and a run the caller followed is settled
+	// by Apply (swarm.apply), asking through Offerer.
+	Land    Lander
+	Apply   config.ApplyMode
+	Offerer consent.Offerer
 	// Deliver, when set, posts a background run's report to the agent
 	// that started it, as a letter from the run. MaxLetter bounds the
 	// letter's bytes (mailbox.max_letter); 0 is no bound.
@@ -275,6 +294,7 @@ func (r *Router) start(ctx context.Context, req tools.SpawnRequest, p plan.Plan,
 		r.enter(id, depth)
 		defer r.leave(id)
 		res, err := r.Run(ctx, p, id, events)
+		r.land(id, r.label(id), res, err)
 		summary := r.summary(res, err)
 		if label, detached := j.finish(res); detached {
 			r.deliver(req.Caller, id, label, summary, res, err)
@@ -296,7 +316,7 @@ func (r *Router) start(ctx context.Context, req tools.SpawnRequest, p plan.Plan,
 			}
 		case <-run.Done():
 			show(tr.snapshot(req.Call, run.Label))
-			return r.finished(run, j)
+			return r.finished(ctx, run, j)
 		case <-ctx.Done():
 			return r.stop(ctx, run, j)
 		}
@@ -310,7 +330,7 @@ func (r *Router) stop(ctx context.Context, run *runs.Run, j *job) (string, error
 		if j.detach(run.Label) {
 			return r.backgrounded(run), nil
 		}
-		return r.finished(run, j)
+		return r.finished(ctx, run, j)
 	}
 	run.Cancel()
 	<-run.Done()
@@ -321,13 +341,25 @@ func (r *Router) stop(ctx context.Context, run *runs.Run, j *job) (string, error
 }
 
 // finished is the report of a run that ended; a failed run's report
-// comes with its error, so the call shows as failed.
-func (r *Router) finished(run *runs.Run, j *job) (string, error) {
+// comes with its error, so the call shows as failed. A run whose agents
+// changed files is settled first: its branch is applied, offered to the
+// user or kept, by swarm.apply, and the report says which.
+func (r *Router) finished(ctx context.Context, run *runs.Run, j *job) (string, error) {
 	summary, err := run.Result()
 	if run.Status() == domain.RunCancelled {
 		return "", err
 	}
-	return r.report(run.ID, run.Label, run.Status(), summary, j.result(), r.AnswerRunes), err
+	res := j.result()
+	next := r.next(ctx, run.ID, run.Label, res, err)
+	return r.report(run.ID, run.Label, run.Status(), summary, res, r.AnswerRunes, next), err
+}
+
+// label is the live run id's label.
+func (r *Router) label(id domain.RunID) string {
+	if run, ok := r.Runs.Get(id); ok {
+		return run.Label
+	}
+	return string(id)
 }
 
 // backgrounded is the first report of a run that goes on without the
@@ -348,7 +380,7 @@ func (r *Router) deliver(to domain.AgentID, run domain.RunID, label, summary str
 	}
 	runes := r.AnswerRunes
 	for {
-		text := fmt.Sprintf(r.Text.Letter, label, r.report(run, label, status, summary, res, runes))
+		text := fmt.Sprintf(r.Text.Letter, label, r.report(run, label, status, summary, res, runes, ""))
 		if r.MaxLetter <= 0 || len(text) <= r.MaxLetter || runes == 0 {
 			// A letter that cannot be posted (the caller ended, its box
 			// is full) is lost; the run's summary is still on the bus.

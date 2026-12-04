@@ -178,12 +178,12 @@ func (a agentTree) Dir() string { return a.wt.Path }
 
 // Merge implements executor.Checkout: commit the agent's changes, if
 // any, and merge them into the run's worktree.
-func (a agentTree) Merge(ctx context.Context, message string) error {
-	committed, err := a.run.m.Commit(ctx, a.wt.ID, message)
+func (a agentTree) Merge(ctx context.Context, commit, merge string) error {
+	committed, err := a.run.m.Commit(ctx, a.wt.ID, commit)
 	if err != nil || !committed {
 		return err
 	}
-	return a.run.m.Merge(ctx, a.run.wt.ID, a.wt.ID, message)
+	return a.run.m.Merge(ctx, a.run.wt.ID, a.wt.ID, merge)
 }
 
 // Finish implements executor.Checkout.

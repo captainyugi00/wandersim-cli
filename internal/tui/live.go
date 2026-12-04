@@ -60,6 +60,8 @@ const (
 	blockConsent
 	// blockSwarm is a running swarm's progress, replaced as it moves.
 	blockSwarm
+	// blockOffer offers a finished run's branch.
+	blockOffer
 )
 
 // group is the run of blocks a kind belongs to: a turn spaces its
@@ -69,7 +71,7 @@ func (k blockKind) group() blockKind {
 	switch k {
 	case blockTool, blockNote, blockAsk:
 		return blockTool
-	case blockThinking, blockText, blockConsent, blockSwarm:
+	case blockThinking, blockText, blockConsent, blockSwarm, blockOffer:
 		return k
 	}
 	return k
@@ -85,6 +87,7 @@ type block struct {
 	md      *markdown.Doc
 	ask     *askCard
 	consent *consentCard
+	offer   *offerCard
 	swarm   domain.SwarmProgress
 	// call is the tool call a swarm block's run belongs to.
 	call domain.ToolCallID
@@ -261,6 +264,9 @@ func (e *LiveEntry) finish(state turnState, failure string) {
 		if b.kind == blockConsent && b.consent.open() {
 			b.consent.unanswered = true
 		}
+		if b.kind == blockOffer && b.offer.open() {
+			b.offer.unanswered = true
+		}
 		if b.kind == blockText {
 			b.md.Finish()
 			b.rev++
@@ -363,6 +369,8 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, e.askLines(k, b.ask, width, len(out))...)
 		case blockConsent:
 			out = append(out, e.consentLines(k, b.consent, width, len(out))...)
+		case blockOffer:
+			out = append(out, e.offerLines(k, b.offer, width, len(out))...)
 		case blockSwarm:
 			out = append(out, e.swarmLines(k, b.swarm, width, e.swarmRows)...)
 			if e.state == stateStreaming && e.backgroundKey != "" && e.following(b.call) {

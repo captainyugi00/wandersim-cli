@@ -278,7 +278,9 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	case chunkMsg:
 		return m, m.onChunk(msg)
 	case askMsg:
-		m.onAsk(msg)
+		return m, m.onAsk(msg)
+	case offerDone:
+		return m, m.onOfferDone(msg)
 	case animTick:
 		return m, m.onAnim(msg)
 	case loopMsg:
@@ -417,6 +419,7 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.view(act)
 		return nil
 	case ActComplete:
+		m.completeArg()
 		return nil
 	default:
 		m.edit(act)

@@ -3,7 +3,7 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 27/27
+? commands (↑↓ · tab completes · enter runs · esc closes) 28/28
   /rename <name> · rename the session
   /resume [query] · reopen a past session
   /rewind · roll back the conversation and file edits to before 

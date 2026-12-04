@@ -13,16 +13,18 @@ import (
 // the plan's shape, each step's answer and checks, the branch holding
 // the merged work, and what the steps spent.
 type report struct {
-	Run     domain.RunID  `json:"run"`
-	Label   string        `json:"label"`
-	Status  string        `json:"status"`
-	Summary string        `json:"summary,omitempty"`
-	Note    string        `json:"note,omitempty"`
-	Branch  string        `json:"branch,omitempty"`
-	Changed bool          `json:"changed,omitempty"`
-	Layers  []layerReport `json:"layers,omitempty"`
-	Usage   *domain.Usage `json:"usage,omitempty"`
-	Cost    string        `json:"cost,omitempty"`
+	Run     domain.RunID `json:"run"`
+	Label   string       `json:"label"`
+	Status  string       `json:"status"`
+	Summary string       `json:"summary,omitempty"`
+	Note    string       `json:"note,omitempty"`
+	Branch  string       `json:"branch,omitempty"`
+	Changed bool         `json:"changed,omitempty"`
+	// Next is what became of the branch: applied, kept or in review.
+	Next   string        `json:"next,omitempty"`
+	Layers []layerReport `json:"layers,omitempty"`
+	Usage  *domain.Usage `json:"usage,omitempty"`
+	Cost   string        `json:"cost,omitempty"`
 }
 
 type layerReport struct {
@@ -47,11 +49,12 @@ type checkReport struct {
 	Detail   string            `json:"detail,omitempty"`
 }
 
-// report renders a finished run's report, each answer cut to runes.
-func (r *Router) report(run domain.RunID, label string, status domain.RunStatus, summary string, res executor.Result, runes int) string {
+// report renders a finished run's report, each answer cut to runes;
+// next says what became of its branch.
+func (r *Router) report(run domain.RunID, label string, status domain.RunStatus, summary string, res executor.Result, runes int, next string) string {
 	out := report{
 		Run: run, Label: label, Status: status.String(), Summary: summary,
-		Branch: res.Work.Branch, Changed: res.Work.Changed,
+		Branch: res.Work.Branch, Changed: res.Work.Changed, Next: next,
 	}
 	var usage domain.Usage
 	var cost domain.Micros

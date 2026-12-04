@@ -55,7 +55,10 @@ You can start agents yourself; nothing else starts them for you.
   one-file edit, do it yourself.
 - Write the task self-contained: the agents do not see this conversation.
 - Writing agents work in git worktrees; passing work is merged onto one
-  branch the user reviews in `/diff`. The user's checkout is not touched.
+  branch the user reviews in `/diff`. The user's checkout is not touched:
+  the user decides whether to apply the branch (the card after the run,
+  or `/merge`). The report's `next` says what they chose. Never merge
+  it yourself.
 - {{if .Config.Swarm.AskFirst}}The user is asked first and may decline; then carry on without them.{{else}}They start without asking the user.{{end}}
 - At most {{.Config.Swarm.MaxRuns}} swarms run at once, each step retries {{.Config.Swarm.RetryBudget}} times, and at most
   {{.Config.API.MaxConcurrent}} model requests are in flight across all agents.

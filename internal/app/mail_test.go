@@ -31,7 +31,7 @@ func TestUserJoinsAStepAgent(t *testing.T) {
 	type outcome struct{ err error }
 	done := make(chan outcome, 1)
 	go func() {
-		_, err := r.sw.executor("main-session", "", nil).Run(context.Background(), r.plan(t, "fix the parser", 1))
+		_, err := r.sw.labelled("main-session", "", "", nil).Run(context.Background(), r.plan(t, "fix the parser", 1))
 		done <- outcome{err}
 	}()
 

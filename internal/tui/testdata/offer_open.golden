@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+@ swarm refactor the session package running
+
+? The swarm “fix bug calc.go” left its changes on
+  wandersim/01J9Z/01J9ZRUN. Apply them to your checkout?
+  › 1 apply now: merge them into your current branch
+    2 review it in /diff first
+    3 keep the branch: /merge applies it later
+  ↑↓ choose · enter · esc keeps the branch
+
+----------------------------------------------------------------
+>   ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

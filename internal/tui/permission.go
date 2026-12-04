@@ -21,39 +21,41 @@ type Prompts struct{ asks chan *ask }
 // NewPrompts returns an empty bridge.
 func NewPrompts() *Prompts { return &Prompts{asks: make(chan *ask)} }
 
-// ask is one question from a turn: a tool permission, or, when
-// question is set, whether to run the prompt as a swarm.
+// ask is one question from a turn: a tool permission; when question is
+// set, whether to run the prompt as a swarm; when offer is set, what to
+// do with a finished run's branch.
 type ask struct {
 	req   permission.Request
 	reply chan domain.Decision
 
 	question *consent.Question
 	agreed   chan consent.Answer
+
+	offer   *consent.Offer
+	replied chan consent.Reply
 }
 
-// decline answers a question nobody will see: deny, or single agent.
+// decline answers a question nobody will see: deny, single agent, or
+// keep the branch.
 func (a *ask) decline() {
-	if a.question != nil {
+	switch {
+	case a.question != nil:
 		a.agreed <- consent.Answer{}
-		return
+	case a.offer != nil:
+		a.replied <- consent.Reply{Next: consent.NextKeep}
+	default:
+		a.reply <- domain.Deny
 	}
-	a.reply <- domain.Deny
 }
 
 // Ask implements permission.Asker.
 func (p *Prompts) Ask(ctx context.Context, r permission.Request) (domain.Decision, error) {
 	a := &ask{req: r, reply: make(chan domain.Decision, 1)}
-	select {
-	case p.asks <- a:
-	case <-ctx.Done():
-		return domain.Deny, ctx.Err()
+	d, err := pose(ctx, p, a, a.reply)
+	if err != nil {
+		return domain.Deny, err
 	}
-	select {
-	case d := <-a.reply:
-		return d, nil
-	case <-ctx.Done():
-		return domain.Deny, ctx.Err()
-	}
+	return d, nil
 }
 
 // askMsg delivers a question for turn id.
@@ -93,29 +95,34 @@ type askCard struct {
 func (c *askCard) open() bool { return c.answer == nil && !c.unanswered }
 
 // onAsk shows a question in the running turn.
-func (m *Model) onAsk(msg askMsg) {
+func (m *Model) onAsk(msg askMsg) tea.Cmd {
 	t := m.turn
 	if t == nil || msg.id != t.id {
 		msg.ask.decline()
-		return
+		return nil
 	}
 	if msg.ask.question != nil {
 		m.onConsent(msg.ask)
-		return
+		return nil
+	}
+	if msg.ask.offer != nil {
+		return m.onOffer(msg.ask)
 	}
 	card := &askCard{req: msg.ask.req}
 	t.entry.blocks = append(t.entry.blocks, &block{kind: blockAsk, ask: card})
 	t.entry.touch()
 	t.asking = &pendingAsk{ask: msg.ask, card: card}
 	m.transcript.Bottom()
+	return nil
 }
 
 // pendingAsk is the open question: card for a permission, consent for
-// the swarm question.
+// the swarm question, offer for a finished run's branch.
 type pendingAsk struct {
 	ask     *ask
 	card    *askCard
 	consent *consentCard
+	offer   *offerCard
 }
 
 // answer resolves the open question and listens for the next one.
@@ -134,6 +141,9 @@ func (m *Model) answer(d domain.Decision) tea.Cmd {
 func (m *Model) askKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, bool) {
 	if m.turn.asking.consent != nil {
 		return m.consentKey(msg, act, bound)
+	}
+	if m.turn.asking.offer != nil {
+		return m.offerKey(msg, act, bound)
 	}
 	card := m.turn.asking.card
 	options := card.req.Choices()
@@ -167,6 +177,9 @@ func (m *Model) clickAsk(e Entry, line int) (tea.Cmd, bool) {
 	}
 	if t.asking.consent != nil {
 		return m.clickConsent(t.asking.consent, line)
+	}
+	if t.asking.offer != nil {
+		return m.clickOffer(t.asking.offer, line)
 	}
 	i := line - t.asking.card.first
 	if options := t.asking.card.req.Choices(); i >= 0 && i < len(options) {
@@ -209,15 +222,11 @@ func (e *LiveEntry) askLines(k *kit.Kit, c *askCard, width, at int) []string {
 		k.Paint(kit.ToneStrong, question)+" "+
 		k.Paint(kit.ToneMuted, compactArgs(c.req.Call.Args)), width)}
 	c.first = at + len(out)
-	for i, d := range c.req.Choices() {
-		label := e.decisionLabel(d, subject)
-		prefix, tone := "  ", kit.ToneMuted
-		if i == c.choice {
-			prefix, tone = g.Select+" ", kit.ToneText
-		}
-		row := k.Paint(kit.TonePrimary, prefix) + k.Paint(kit.ToneDim, strconv.Itoa(i+1)+" ") + k.Paint(tone, label)
-		out = append(out, k.Truncate("  "+row, width))
+	labels := make([]string, 0, len(c.req.Choices()))
+	for _, d := range c.req.Choices() {
+		labels = append(labels, e.decisionLabel(d, subject))
 	}
+	out = append(out, choiceRows(k, labels, c.choice, width)...)
 	return append(out, k.Truncate("  "+k.Paint(kit.ToneDim, e.text.PermissionHint), width))
 }
 

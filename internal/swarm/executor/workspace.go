@@ -1,6 +1,7 @@
 package executor
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/verify"
 )
 
 // Workspaces isolates a run's agents from the user's checkout and from
@@ -47,10 +49,10 @@ type Work struct {
 // Checkout is one writing agent's checkout.
 type Checkout interface {
 	Dir() string
-	// Merge commits the agent's work with message and merges it into
-	// the run's checkout. A conflict is an error, and the run's checkout
-	// is left as it was.
-	Merge(ctx context.Context, message string) error
+	// Merge commits the agent's work with commit and merges it into the
+	// run's checkout with a merge commit carrying merge. A conflict is an
+	// error, and the run's checkout is left as it was.
+	Merge(ctx context.Context, commit, merge string) error
 	// Finish ends the agent's use of the checkout and applies the
 	// cleanup policy.
 	Finish(ctx context.Context) error
@@ -107,14 +109,16 @@ func (lr *layerRun) space(at attempt, id domain.AgentID, s plan.Step) (space, er
 	return sp, nil
 }
 
-// merge brings a passed step's work into the run's checkout. On failure
-// the agent says why, as its verdict.
-func (e *Executor) merge(at attempt, sp space, id domain.AgentID, s plan.Step) error {
+// merge brings a passed step's work, checked by report, into the run's
+// checkout. On failure the agent says why, as its verdict.
+func (e *Executor) merge(at attempt, sp space, id domain.AgentID, s plan.Step, report verify.Report) error {
 	if sp.co == nil {
 		return nil
 	}
 	defer at.hold()()
-	if err := sp.co.Merge(at.ctx, fmt.Sprintf(e.o.Text.Commit, id, s.Brief)); err != nil {
+	label := cmp.Or(e.o.Label, string(e.o.Run))
+	c := e.o.Text.Commit
+	if err := sp.co.Merge(at.ctx, c.Step(s, id, label, report, e.o.SubjectRunes), c.MergeStep(s.ID, label)); err != nil {
 		e.publish(domain.AgentSaid{Meta: e.meta(id), Text: fmt.Sprintf(e.o.Text.Conflict, err)})
 		return fmt.Errorf("%w: %w", ErrMerge, err)
 	}

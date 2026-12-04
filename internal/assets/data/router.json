@@ -1,9 +1,13 @@
 {
   "finished": "Swarm finished: %d agents verified across %d layers.",
   "failed": "Swarm stopped in %s: %v",
-  "branch": "\n\nThe merged work is on branch `%s`: review it in /diff, then merge it.",
+  "branch": "\n\nThe merged work is on branch `%s`. The user decides whether to apply it to their checkout (/merge); do not merge it yourself.",
   "unchanged": "\n\nNo files changed.",
   "declined": "The user declined to start these agents. Carry on without them: do the work yourself, or ask the user how to proceed.",
   "background": "Runs in the background. Its report arrives as a message when it ends; carry on meanwhile.",
-  "letter": "The background swarm run %q has ended. Its report:\n%s"
+  "letter": "The background swarm run %q has ended. Its report:\n%s",
+  "applied": "The user applied the run's work to their checkout: %s",
+  "not_applied": "The run's work was not applied: %s It stays on its branch; the user can apply it with /merge %s. Do not merge it yourself.",
+  "reviewing": "The user is reviewing the run's branch in /diff and will apply it with /merge %s if they want it. Do not merge it yourself.",
+  "kept": "The user kept the run's branch; they can apply it with /merge %s. Do not merge it yourself."
 }

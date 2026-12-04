@@ -114,6 +114,18 @@ func needsArgs(s commands.Spec) bool {
 	return false
 }
 
+// completeArg completes the argument of the command typed in the prompt
+// (tab), for commands that offer values, such as /merge's run labels.
+func (m *Model) completeArg() {
+	if m.opts.Commands == nil {
+		return
+	}
+	if line, ok := m.opts.Commands.Complete(m.editor.Value()); ok {
+		m.editor.SetValue(line)
+		m.syncPalette()
+	}
+}
+
 // complete fills the prompt with the command and a space for its args.
 func (m *Model) complete(s commands.Spec) {
 	m.editor.SetValue(commands.Prefix + string(s.Name) + " ")

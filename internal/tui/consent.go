@@ -17,16 +17,23 @@ import (
 // running turn and blocks until the user answers or the turn ends.
 func (p *Prompts) Consent(ctx context.Context, q consent.Question) (consent.Answer, error) {
 	a := &ask{question: &q, agreed: make(chan consent.Answer, 1)}
+	return pose(ctx, p, a, a.agreed)
+}
+
+// pose hands a to the shell and waits for its answer on reply, or for
+// ctx to end.
+func pose[T any](ctx context.Context, p *Prompts, a *ask, reply <-chan T) (T, error) {
+	var zero T
 	select {
 	case p.asks <- a:
 	case <-ctx.Done():
-		return consent.Answer{}, ctx.Err()
+		return zero, ctx.Err()
 	}
 	select {
-	case ans := <-a.agreed:
+	case ans := <-reply:
 		return ans, nil
 	case <-ctx.Done():
-		return consent.Answer{}, ctx.Err()
+		return zero, ctx.Err()
 	}
 }
 
@@ -155,19 +162,28 @@ func (e *LiveEntry) consentLines(k *kit.Kit, c *consentCard, width, at int) []st
 	}
 	out := []string{k.Truncate(k.Paint(kit.TonePrimary, g.Question)+" "+k.Paint(kit.ToneStrong, e.text.ConsentQuestion), width)}
 	c.first = at + len(out)
-	labels := [consentChoices]string{
+	labels := []string{
 		fmt.Sprintf(e.text.ConsentSwarm, kit.Count(int64(c.agents))),
 		e.text.ConsentSingle,
 	}
+	out = append(out, choiceRows(k, labels, c.choice, width)...)
+	return append(out, k.Truncate("  "+k.Paint(kit.ToneDim, e.text.ConsentHint), width))
+}
+
+// choiceRows renders a card's numbered options, the chosen one marked:
+// the rows the permission, consent and offer cards share.
+func choiceRows(k *kit.Kit, labels []string, choice, width int) []string {
+	g := k.Glyphs()
+	out := make([]string, 0, len(labels))
 	for i, label := range labels {
 		prefix, tone := "  ", kit.ToneMuted
-		if i == c.choice {
+		if i == choice {
 			prefix, tone = g.Select+" ", kit.ToneText
 		}
 		row := k.Paint(kit.TonePrimary, prefix) + k.Paint(kit.ToneDim, strconv.Itoa(i+1)+" ") + k.Paint(tone, label)
 		out = append(out, k.Truncate("  "+row, width))
 	}
-	return append(out, k.Truncate("  "+k.Paint(kit.ToneDim, e.text.ConsentHint), width))
+	return out
 }
 
 // swarmLines renders a swarm's progress: a line per layer, then its

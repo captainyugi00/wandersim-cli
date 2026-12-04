@@ -105,7 +105,7 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 			return fail(err)
 		}
 		if r.Report.Passed() {
-			if err := e.merge(at, sp, id, s); err != nil {
+			if err := e.merge(at, sp, id, s, r.Report); err != nil {
 				r.Err = stopped(layer, at.ctx, err)
 				return r
 			}

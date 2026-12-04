@@ -90,6 +90,11 @@ type Options struct {
 	// Run names the run; events carry it in Meta.Run and agent IDs
 	// start with it. Empty mints one from IDs.
 	Run domain.RunID
+	// Label is the run's label, for its commits; empty uses Run.
+	Label string
+	// SubjectRunes caps the brief in a step commit's subject (config
+	// swarm.commit_subject); 0 keeps it whole.
+	SubjectRunes int
 	// RetryBudget is how many times a step retries after failing
 	// verification (config swarm.retry_budget).
 	RetryBudget int
@@ -113,15 +118,14 @@ type Text struct {
 	Verified string `json:"verified"`
 	// Halted notes a step stopped because its layer failed.
 	Halted string `json:"halted"`
-	// Commit is the message a step's work is merged back with: %s is the
-	// agent, then the step's brief.
-	Commit string `json:"commit"`
+	// Commit formats the commits a step's work is merged back with.
+	Commit CommitText `json:"commit"`
 	// Conflict is the verdict when merging back fails: %v is why.
 	Conflict string `json:"conflict"`
 }
 
 // ErrText is returned when the executor's copy is incomplete.
-var ErrText = fmt.Errorf("executor: %s needs step, retry, verified, halted, commit and conflict", TextFile)
+var ErrText = fmt.Errorf("executor: %s needs step, retry, verified, halted, every commit format and conflict", TextFile)
 
 // LoadText reads the executor's copy.
 func LoadText(fsys fs.FS) (Text, error) {
@@ -129,7 +133,7 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := assets.Decode(fsys, TextFile, &t); err != nil {
 		return Text{}, fmt.Errorf("executor: %w", err)
 	}
-	if t.Step == "" || t.Retry == "" || t.Verified == "" || t.Halted == "" || t.Commit == "" || t.Conflict == "" {
+	if t.Step == "" || t.Retry == "" || t.Verified == "" || t.Halted == "" || !t.Commit.complete() || t.Conflict == "" {
 		return Text{}, ErrText
 	}
 	return t, nil

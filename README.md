@@ -232,9 +232,13 @@ single sub-agent for a side task. With `swarm.ask_first` (the default)
 a card asks you first: `enter` starts the proposed number of agents,
 digits or `left`/`right` change it, `esc` declines and the agent carries
 on alone. Writing agents work in git worktrees; their verified work is
-merged onto one branch you review in `/diff`, and your checkout is never
-touched. The agent gets the run's report back (each step's answer, the
-checks, the branch) and can sum it up or follow up. `swarm.max_runs`,
+merged onto one branch, and your checkout is not touched until you say
+so. When the run ends a card offers the next step: apply it now, review
+it in `/diff`, or keep the branch for `/merge` (`swarm.apply`: `ask`,
+`auto` or `never`). `/merge [run]` merges a run's branch into your
+current branch, refusing a dirty tree or a conflict rather than forcing
+anything. The agent gets the run's report back (each step's answer, the
+checks, the branch, what you chose) and can sum it up or follow up. `swarm.max_runs`,
 `swarm.max_agents` and `api.max_concurrent` bound the work;
 `swarm.nesting` (default 0) lets sub-agents start agents of their own.
 Watch them with the dock, `/workflows`, `/agents` and `/world`.
