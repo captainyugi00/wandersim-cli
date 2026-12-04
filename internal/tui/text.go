@@ -136,8 +136,6 @@ type Text struct {
 	QueueFull  string `json:"queue_full"`
 	// NoEditor says no editor is set for a command that opens one.
 	NoEditor string `json:"no_editor"`
-	// NoPrompt is the banner shown while the model has no system prompt.
-	NoPrompt string `json:"no_prompt"`
 	// NoKey is the banner shown while no API key is set and so nothing
 	// runs (the key variable); WelcomeLogin follows the welcome then
 	// (the key variable, the sign-up page).

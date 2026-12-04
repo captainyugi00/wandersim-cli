@@ -1,3 +1,4 @@
 {
-  "ui.splash_duration": "the splash screen no longer waits"
+  "ui.splash_duration": "the splash screen no longer waits",
+  "prompts.dismissed": "there is no missing-prompt warning to dismiss: every model runs the built-in prompt"
 }

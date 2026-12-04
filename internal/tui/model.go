@@ -29,9 +29,6 @@ type Info struct {
 	Cost   domain.Micros
 	// Context is the fraction of the model's context window in use.
 	Context float64
-	// NoPrompt is set while the model runs without a system prompt and
-	// the user has not dismissed the warning; a banner says so.
-	NoPrompt bool
 	// NoKey is set while the wandersim API should answer but no API key
 	// is set, so no turn runs; a banner points at /login.
 	NoKey bool
@@ -565,7 +562,7 @@ func (m *Model) footerLines() []string {
 	if above == nil {
 		above = m.paletteLines()
 	}
-	for _, line := range []string{m.loopLine(), m.noPromptLine(), m.noKeyLine()} {
+	for _, line := range []string{m.loopLine(), m.noKeyLine()} {
 		if line != "" {
 			above = append(above, line)
 		}
@@ -678,15 +675,6 @@ func (m *Model) header() string {
 	// right one). It is centered, so the wider side bounds it on both.
 	room := m.width - 2*max(kit.Width(left), kit.Width(right)) - headerGap
 	return fitBar(left, k.Truncate(k.Paint(kit.ToneMuted, center), max(0, room)), right, m.width, k.Spread)
-}
-
-// noPromptLine is the banner above the prompt while the model runs
-// without a system prompt.
-func (m *Model) noPromptLine() string {
-	if !m.info.NoPrompt {
-		return ""
-	}
-	return m.banner(fmt.Sprintf(m.opts.Text.NoPrompt, m.info.Model))
 }
 
 // noKeyLine is the banner above the prompt while no API key is set and

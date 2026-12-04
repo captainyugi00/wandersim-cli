@@ -15,17 +15,11 @@ import (
 
 // library is an in-memory PromptHost.
 type library struct {
-	prompts   []domain.Prompt
-	assign    map[domain.ModelID]domain.PromptName
-	def       domain.PromptName
-	model     domain.ModelID
-	reloads   int
-	dismissed []domain.ModelID
-}
-
-func (l *library) Dismiss(m domain.ModelID) error {
-	l.dismissed = append(l.dismissed, m)
-	return nil
+	prompts []domain.Prompt
+	assign  map[domain.ModelID]domain.PromptName
+	def     domain.PromptName
+	model   domain.ModelID
+	reloads int
 }
 
 func (l *library) Reload(context.Context) error                { l.reloads++; return nil }
@@ -117,7 +111,7 @@ func TestPromptsView(t *testing.T) {
 		t.Fatalf("enter assigns:\n%s", render(t, v))
 	}
 	nav(v, NavSelect)
-	if _, ok := l.assign["glm-5.4"]; ok || !strings.Contains(render(t, v), "glm-5.4 runs base, the default") {
+	if _, ok := l.assign["glm-5.4"]; ok || !strings.Contains(render(t, v), "glm-5.4 runs the built-in prompt and base, the default") {
 		t.Fatalf("enter again clears, and the default shows:\n%s", render(t, v))
 	}
 	v.Type("zzz")
@@ -128,7 +122,7 @@ func TestPromptsView(t *testing.T) {
 		t.Fatal("selecting nothing keeps the view open")
 	}
 	l.def = ""
-	if !strings.Contains(render(t, v), "glm-5.4 has no system prompt") {
+	if !strings.Contains(render(t, v), "glm-5.4 runs the built-in prompt alone") {
 		t.Fatal(render(t, v))
 	}
 	if out, done := v.Nav(context.Background(), NavCancel); !done || out != (None{}) {
@@ -157,7 +151,6 @@ func TestPromptsActions(t *testing.T) {
 		{"/prompts edit", kit.ToneDanger, "/prompts edit needs a prompt name"},
 		{"/prompts edit nope", kit.ToneDanger, "no prompt is called nope"},
 		{"/prompts delete base", kit.ToneMuted, "base deleted"},
-		{"/prompts dismiss", kit.ToneMuted, "no more warnings that glm-5.4 has no system prompt"},
 	}
 	for _, tt := range tests {
 		n, ok := mustRun(t, s, tt.in).(Notice)
@@ -168,15 +161,12 @@ func TestPromptsActions(t *testing.T) {
 	if _, ok := l.Find("base"); ok {
 		t.Fatal("delete removes the prompt")
 	}
-	if !slices.Equal(l.dismissed, []domain.ModelID{"glm-5.4"}) {
-		t.Fatalf("dismiss is for the current model: %v", l.dismissed)
-	}
 
 	e, ok := mustRun(t, s, "/prompts new tester").(Edit)
 	if !ok || e.Path != "/lib/tester.md" {
 		t.Fatalf("new opens the editor: %+v", e)
 	}
-	if p, _ := l.Find("tester"); !strings.Contains(p.Body, "Describe how the agent") {
+	if p, _ := l.Find("tester"); !strings.Contains(p.Body, "adds to the built-in system prompt") {
 		t.Fatalf("new starts from the template: %q", p.Body)
 	}
 	before := l.reloads

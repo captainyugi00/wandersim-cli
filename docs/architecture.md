@@ -352,8 +352,46 @@ implementation without an entry, or an entry without an
 implementation. File tools go through `mw/fsbroker`: they cannot leave
 the workspace, reads are rationed, and writes are atomic and published
 as `FileWritten`. Their limits come from the `tools` config section, as
-does the shell command line for each OS. Every tool call publishes
-`ToolStarted` and `ToolFinished` (with how long it took).
+does the shell command line for each OS. The shell's family (Windows
+PowerShell 5.1, PowerShell 7, cmd.exe or POSIX sh) is looked up by
+program name in `assets/data/shells.json`; the `shell` tool's
+description names the command line and the family, so a model that
+skims the system prompt still sees which syntax to write. Every tool
+call publishes `ToolStarted` and `ToolFinished` (with how long it
+took).
+
+## System prompt
+
+Every request's system prompt is assembled by `chat.Conversation` in a
+fixed order, what changes least first, so a cached prefix survives most
+turns:
+
+1. **Built-in prompt** (`assets/data/system.md`, loaded with
+   `prompts.json` by `chat.LoadPrompts`): who the agent is, how it
+   works, and that delegation follows the runtime manual. Always sent.
+2. **User prompt**: the one `/prompts` assigns to the model, or the
+   default (`swarm/sysprompt`). It adds to the built-in prompt; it never
+   replaces it. A model without one runs the built-in prompt alone,
+   and nothing warns about it.
+3. **Runtime manual** (below), rendered once per agent at startup.
+4. **Environment** (`assets/data/environment.md`, rendered by
+   `manual.Env`): OS and arch, the shell tool's command line with its
+   family and a one-line syntax reminder from `shells.json`, the
+   directory the agent works in, git (repository or not, branch, clean
+   or uncommitted changes), today's date and the model id.
+   `app.environment` gathers the facts; a conversation reads them once
+   at the start of each turn (`Conversation.Env`), so they stay current
+   and do not change mid-turn. Nothing runs git for it: the branch and
+   status come from the diff tracker's cached workspace target, and the
+   only git call is the cached `Repo` check before the tracker's first
+   read. Clean-or-dirty, rather than a file count, keeps the block
+   stable between edits.
+5. **Goal**, when the session has one.
+
+Step agents in a swarm get the same order: the built-in prompt, the
+user's, their own manual and the environment of their worktree (or the
+workspace when they share it); their brief arrives as the first user
+message.
 
 ## Self-awareness
 

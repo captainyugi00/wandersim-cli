@@ -223,7 +223,7 @@ func TestCatalogueMessages(t *testing.T) {
 		GoalName:        {"set", "current", "none", "cleared", "clear_word"},
 		PromptsName: {
 			"title", "hint", "model", "model_default", "model_none", "default", "empty", "no_match", "legend",
-			"need_name", "unknown", "template", "saved", "deleted", "set", "cleared", "default_set", "default_cleared", "dismissed",
+			"need_name", "unknown", "template", "saved", "deleted", "set", "cleared", "default_set", "default_cleared",
 		},
 		LoopName:    {"stop", "too_fast", "empty"},
 		ContextName: {"title", "hint", "system", "tools", "messages", "free", "window"},

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"iter"
 	"strconv"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -321,20 +322,56 @@ func TestManualFollowsTheUsersPrompt(t *testing.T) {
 	}
 }
 
-func TestNoPromptNotice(t *testing.T) {
-	c := &Conversation{Prompts: Prompts{Goal: "goal: %s", NoPrompt: "none for %s"}}
-	s := Settings{Model: domain.Model{ID: "glm"}, System: "manual", Warn: true, Goal: "ship it"}
-	if got := c.system(s); got != "manual\n\nnone for glm\n\ngoal: ship it" {
-		t.Fatalf("%q", got)
+// TestUserPromptAddsToTheDefault layers the system prompt: the built-in
+// prompt first, the user's after it (never instead of it), then the
+// manual, the environment and the goal.
+func TestUserPromptAddsToTheDefault(t *testing.T) {
+	c := &Conversation{Prompts: Prompts{Default: "built-in", Goal: "goal: %s"}}
+	tests := []struct {
+		name string
+		s    Settings
+		want string
+	}{
+		{"default alone", Settings{}, "built-in"},
+		{"user prompt after it", Settings{Prompt: "mine"}, "built-in\n\nmine"},
+		{
+			"every part",
+			Settings{Prompt: "mine", System: "manual", Env: "env", Goal: "ship it"},
+			"built-in\n\nmine\n\nmanual\n\nenv\n\ngoal: ship it",
+		},
+		{"no user prompt", Settings{System: "manual", Env: "env"}, "built-in\n\nmanual\n\nenv"},
 	}
-	s.Warn = false
-	if got := c.system(s); got != "manual\n\ngoal: ship it" {
-		t.Fatalf("%q", got)
+	for _, tt := range tests {
+		if got := c.system(tt.s); got != tt.want {
+			t.Errorf("%s: %q, want %q", tt.name, got, tt.want)
+		}
+	}
+}
+
+// TestEnvironmentIsReadOncePerTurn fills the environment when a turn
+// starts, for the model the turn runs, and keeps it for every step.
+func TestEnvironmentIsReadOncePerTurn(t *testing.T) {
+	c := &Conversation{}
+	if got := c.current(context.Background(), Settings{Env: "kept"}); got.Env != "kept" {
+		t.Fatalf("without Env the settings are unchanged: %q", got.Env)
+	}
+	calls := 0
+	c.Env = func(_ context.Context, m domain.ModelID) string {
+		calls++
+		return "env for " + string(m)
+	}
+	got := c.current(context.Background(), Settings{Model: domain.Model{ID: "glm"}})
+	if got.Env != "env for glm" || calls != 1 {
+		t.Fatalf("%q after %d calls", got.Env, calls)
 	}
 }
 
 func TestBuiltinPrompts(t *testing.T) {
-	if _, err := LoadPrompts(assets.FS()); err != nil {
+	p, err := LoadPrompts(assets.FS())
+	if err != nil {
 		t.Fatal(err)
+	}
+	if p.Default == "" || strings.HasSuffix(p.Default, "\n") {
+		t.Fatalf("the default prompt is read and trimmed: %q", p.Default)
 	}
 }

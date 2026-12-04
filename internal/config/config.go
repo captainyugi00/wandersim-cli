@@ -280,14 +280,11 @@ type Prompts struct {
 	// ProjectDir is the project's library, relative to the workspace. Its
 	// prompts win over the user's of the same name.
 	ProjectDir string `json:"project_dir"`
-	// Default is the prompt of models without one of their own; empty
-	// means none.
+	// Default is the user prompt of models without one of their own;
+	// empty means none. Every model also runs the built-in prompt.
 	Default domain.PromptName `json:"default"`
 	// Assign maps a model to its prompt.
 	Assign map[domain.ModelID]domain.PromptName `json:"assign"`
-	// Dismissed are models whose missing-prompt warning the user turned
-	// off.
-	Dismissed []domain.ModelID `json:"dismissed"`
 	// Editor edits a prompt file, by GOOS; the file is appended. $VISUAL
 	// or $EDITOR win when set.
 	Editor ByOS `json:"editor"`

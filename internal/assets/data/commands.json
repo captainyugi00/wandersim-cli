@@ -453,7 +453,7 @@
     "mid_turn": true
   },
   "prompts": {
-    "description": "write system prompts and pick one per model",
+    "description": "write system prompts that add to the built-in one, and pick one per model",
     "args": [
       {
         "name": "action",
@@ -463,10 +463,9 @@
           "edit",
           "delete",
           "assign",
-          "default",
-          "dismiss"
+          "default"
         ],
-        "description": "new, edit or delete a prompt; assign it to the current model; make it the default; dismiss the no-prompt warning for the current model"
+        "description": "new, edit or delete a prompt; assign it to the current model; make it the default"
       },
       {
         "name": "name",
@@ -477,23 +476,22 @@
     "messages": {
       "title": "system prompts",
       "hint": "enter assigns or clears · type filters · esc closes",
-      "model": "%s runs %s",
-      "model_default": "%s runs %s, the default",
-      "model_none": "%s has no system prompt",
+      "model": "%s runs the built-in prompt and %s",
+      "model_default": "%s runs the built-in prompt and %s, the default",
+      "model_none": "%s runs the built-in prompt alone",
       "default": "default",
       "empty": "no prompts yet · /prompts new <name> writes one",
       "no_match": "no prompt matches %q",
       "legend": "/prompts new|edit|delete|default <name> · %s",
       "need_name": "/prompts %s needs a prompt name",
       "unknown": "no prompt is called %s",
-      "template": "Describe how the agent should work: its role, the conventions to follow, and what to avoid.",
+      "template": "This adds to the built-in system prompt. Describe what it should know on top: the project's conventions, how you like to work, and what to avoid.",
       "saved": "%s saved · /prompts assign %s gives it to the current model",
       "deleted": "%s deleted",
       "set": "%s now runs %s",
       "cleared": "%s has no prompt of its own now",
       "default_set": "%s is the default prompt",
-      "default_cleared": "no default prompt",
-      "dismissed": "no more warnings that %s has no system prompt"
+      "default_cleared": "no default prompt"
     }
   },
   "mcp": {

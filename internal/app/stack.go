@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"path/filepath"
+	"runtime"
 	"slices"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/cdp"
@@ -27,6 +28,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
 
@@ -79,6 +81,8 @@ type stack struct {
 	// modelsWith lists the wandersim catalogue with the key from src;
 	// /login checks a key with it before saving.
 	modelsWith func(ctx context.Context, src ports.KeySource) ([]domain.Model, error)
+	// host is the shell every shell tool runs, as configured for this OS.
+	host tools.Host
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -95,6 +99,10 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		return nil, err
 	}
 	be, err := backendFor(cfg.API.Provider)
+	if err != nil {
+		return nil, err
+	}
+	shells, err := tools.LoadShells(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -168,6 +176,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		mail:    mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
 		roster:  agents,
 		pages:   tui.NewPageFeed(cfg.UI.Page.Pending),
+		host:    shells.HostFor(cfg.Tools, runtime.GOOS),
 	}, nil
 }
 

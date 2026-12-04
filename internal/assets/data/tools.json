@@ -79,7 +79,7 @@
   },
   "shell": {
     "effect": "exec",
-    "description": "Run a shell command in the workspace root. Returns its combined output and exit status.",
+    "description": "Run a command in the workspace root through `%s` (%s); write it in that shell's syntax. Returns its combined output and exit status.",
     "schema": {
       "type": "object",
       "properties": {

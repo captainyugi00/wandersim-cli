@@ -57,7 +57,9 @@ type swarm struct {
 // its own in the swarm store, with the tools tools returns for the
 // directory it works in (coding and self tools, as the main agent has),
 // passed through guard when set, and, when manual is set, its own
-// runtime manual as the system prompt.
+// runtime manual as the system prompt. Like the main agent, each starts
+// from the built-in prompt and the user's, and, when env is set, reads
+// the environment of the directory it works in.
 type stepAgents struct {
 	rt       *stack
 	store    *diskstore.Store
@@ -66,6 +68,7 @@ type stepAgents struct {
 	manual   func(domain.AgentID) (string, error)
 	settings func() chat.Settings
 	prompts  chat.Prompts
+	env      func(dir string) func(context.Context, domain.ModelID) string
 }
 
 // Spawn implements executor.Spawner.
@@ -104,6 +107,9 @@ func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step, d
 	conv := &chat.Conversation{
 		Session: sess, Provider: s.rt.provider, Agent: id, Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids,
 		Prompts: s.prompts, Tools: agentTools, Inbox: box,
+	}
+	if s.env != nil {
+		conv.Env = s.env(dir)
 	}
 	done := func() {
 		box.Close()
@@ -153,7 +159,7 @@ func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.
 		if dir == "" {
 			dir = workspace
 		}
-		return tools.Shell(dir, rt.gov, rt.cfg.Tools, rt.procs)
+		return tools.Shell(dir, rt.gov, rt.cfg.Tools, rt.procs, rt.host)
 	})
 	suite, err := verify.NewSuite(defaults, append(verify.Commands(rt.cfg.Swarm.Verify, runner),
 		verify.FileExists(ws), verify.DiffScope())...)
@@ -265,12 +271,11 @@ func modelPlanner(d plannerDeps) (plan.Planner, error) {
 	return plan.NewModel(o)
 }
 
-// swarmSettings are step agents' settings: the main agent's model and
-// effort, without its goal, which each step's brief replaces. Only the
-// main agent tells the user that the model has no system prompt.
+// swarmSettings are step agents' settings: the main agent's model,
+// effort and user prompt, without its goal, which each step's brief
+// replaces.
 func swarmSettings(s chat.Settings, cfg config.Swarm) chat.Settings {
 	s.Goal = ""
-	s.Warn = false
 	s.MaxSteps = cfg.MaxSteps
 	return s
 }

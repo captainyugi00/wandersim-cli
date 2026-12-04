@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os/exec"
-	"runtime"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -39,12 +38,20 @@ const noExit = -1
 // process is killed, so a stray grandchild cannot hold the tool.
 const waitDelay = time.Second
 
-// Shell returns the shell tool, running commands in dir. Each command
-// holds a CPU slot while it runs, and is registered with procs, when
-// set, so the shell can show it and the user can stop it.
-func Shell(dir string, slots Slots, cfg config.Tools, procs *procs.Registry) Tool {
-	s := shell{dir: dir, slots: slots, cfg: cfg, argv: cfg.ShellFor(runtime.GOOS), procs: procs}
-	return tool[shellArgs]{"shell", s.run}
+// Shell returns the shell tool, running commands in dir through host's
+// shell. Each command holds a CPU slot while it runs, and is registered
+// with procs, when set, so the shell can show it and the user can stop
+// it. Its description names the shell, so the model writes commands in
+// the right syntax.
+func Shell(dir string, slots Slots, cfg config.Tools, procs *procs.Registry, host Host) Tool {
+	s := shell{dir: dir, slots: slots, cfg: cfg, argv: host.Argv, procs: procs}
+	return described{Tool: tool[shellArgs]{"shell", s.run}, describe: host.describe}
+}
+
+// describe fills the catalogue's description, whose verbs are the
+// shell's command line, then its family's name.
+func (h Host) describe(catalogue string) string {
+	return fmt.Sprintf(catalogue, h.Line(), h.Family.Name)
 }
 
 type shell struct {

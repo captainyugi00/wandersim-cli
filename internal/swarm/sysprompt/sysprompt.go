@@ -1,8 +1,8 @@
 // Package sysprompt decides which system prompt each model runs with.
 // A Book keeps the user's prompt library in memory, the assignment of
 // prompts to models and the default prompt, and saves every change to
-// the settings file. The prompt text is the user's; the CLI adds only its
-// runtime manual (see chat.Conversation).
+// the settings file. The prompt text is the user's; it adds to the CLI's
+// built-in prompt, never replaces it (see chat.Conversation).
 package sysprompt
 
 import (
@@ -20,9 +20,8 @@ import (
 
 // Settings keys a Book writes.
 const (
-	assignKey    = "prompts.assign"
-	defaultKey   = "prompts.default"
-	dismissedKey = "prompts.dismissed"
+	assignKey  = "prompts.assign"
+	defaultKey = "prompts.default"
 )
 
 // Errors.
@@ -47,8 +46,6 @@ type Book struct {
 	prompts []domain.Prompt
 	assign  map[domain.ModelID]domain.PromptName
 	def     domain.PromptName
-	// dismissed are models whose warning the user turned off.
-	dismissed []domain.ModelID
 }
 
 // New returns a book over lib, starting from the configured assignments.
@@ -58,33 +55,7 @@ func New(lib ports.PromptLibrary, save Saver, cfg config.Prompts) *Book {
 	if assign == nil {
 		assign = map[domain.ModelID]domain.PromptName{}
 	}
-	return &Book{lib: lib, save: save, assign: assign, def: cfg.Default, dismissed: slices.Clone(cfg.Dismissed)}
-}
-
-// Warn reports whether model runs without a system prompt and the user
-// has not dismissed the warning for it.
-func (b *Book) Warn(model domain.ModelID) bool {
-	if _, ok := b.For(model); ok {
-		return false
-	}
-	b.mu.RLock()
-	defer b.mu.RUnlock()
-	return !slices.Contains(b.dismissed, model)
-}
-
-// Dismiss turns off the missing-prompt warning for model and saves it.
-func (b *Book) Dismiss(model domain.ModelID) error {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	if slices.Contains(b.dismissed, model) {
-		return nil
-	}
-	next := append(slices.Clone(b.dismissed), model)
-	if err := b.save.Patch(dismissedKey, next); err != nil {
-		return err
-	}
-	b.dismissed = next
-	return nil
+	return &Book{lib: lib, save: save, assign: assign, def: cfg.Default}
 }
 
 // Reload rereads the library, picking up files edited outside the CLI.

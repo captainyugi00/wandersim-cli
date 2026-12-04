@@ -59,10 +59,10 @@ func TestPromptAssignmentPersists(t *testing.T) {
 	}
 }
 
-// TestNoPromptAlerts starts a shell where the model has no system
-// prompt: a banner names the model, and the agent's first reply (and
-// only the first) says so too. Dismissing the warning hides the banner.
-func TestNoPromptAlerts(t *testing.T) {
+// TestNoPromptNoWarning starts a shell where the user chose no prompt
+// for the model. The built-in prompt covers it, so nothing warns: no
+// banner, and the first reply is the answer.
+func TestNoPromptNoWarning(t *testing.T) {
 	cfg := mockConfig()
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
@@ -74,25 +74,14 @@ func TestNoPromptAlerts(t *testing.T) {
 	m := sh.model
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 60})
 	screen := func() string { return ansi.Strip(m.View().Content) }
-	const banner = "has no system prompt · /prompts"
-	if !strings.Contains(screen(), banner) {
-		t.Fatalf("banner on start:\n%s", screen())
-	}
 	r := teaexec.New(t, m, nil)
-	send := func(text string) {
-		for _, c := range text {
-			m.Update(tea.KeyPressMsg(tea.Key{Code: c, Text: string(c)}))
-		}
-		r.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
+	for _, c := range "hello" {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: c, Text: string(c)}))
 	}
-	send("hello")
-	send("hello again")
-	if got := strings.Count(screen(), "Heads up:"); got != 1 {
-		t.Fatalf("the first reply mentions it, once (%d):\n%s", got, screen())
-	}
-	send("/prompts dismiss")
-	if strings.Contains(screen(), banner) {
-		t.Fatalf("dismissed:\n%s", screen())
+	r.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
+	if s := screen(); strings.Contains(s, "has no system prompt") || strings.Contains(s, "Heads up") ||
+		!strings.Contains(s, "mock provider") {
+		t.Fatalf("no warning, just the answer:\n%s", s)
 	}
 }
 

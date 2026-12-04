@@ -24,7 +24,7 @@ func runShell(t *testing.T, sh Tool, command string) (string, error) {
 
 func TestShellRegistersCommands(t *testing.T) {
 	reg := procs.New(procs.OptionsFrom(config.Defaults().Processes))
-	sh := Shell(t.TempDir(), free{}, config.Defaults().Tools, reg)
+	sh := Shell(t.TempDir(), free{}, config.Defaults().Tools, reg, nativeHost(t, config.Defaults().Tools))
 	if _, err := runShell(t, sh, "echo hello"); err != nil {
 		t.Fatal(err)
 	}
