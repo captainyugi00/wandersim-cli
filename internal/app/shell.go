@@ -181,7 +181,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		Restore: rew.restore, Prompt: book.System, Warn: book.Warn,
 	})
 	facts := statusFacts{
-		workspace: d.Workspace, trees: trees, roster: rt.roster, backend: mockBackend{},
+		workspace: d.Workspace, trees: trees, roster: rt.roster, backend: apiBackend{mode: cfg.API.Provider, keys: rt.keys},
 		asks: cfg.Permissions.Ask, theme: th.Theme,
 	}
 	info := func() tui.Info {

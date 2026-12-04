@@ -1,13 +1,16 @@
 package app
 
 import (
+	"context"
 	"path/filepath"
 	"slices"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
 
@@ -18,18 +21,36 @@ type traced []config.Traced
 // Settings implements commands.StatusHost.
 func (t traced) Settings() []config.Traced { return t }
 
-// backend reports which provider answers and the API key it uses. Until
-// the wandersim provider is wired, the mock answers without a key.
+// backend reports which provider answers and the API key it uses.
 type backend interface {
 	Backend() tui.Backend
 	Key() domain.APIKey
 }
 
-// mockBackend is the mock provider, which needs no key.
-type mockBackend struct{}
+// apiBackend reads the provider mode and the key source the provider
+// switch uses, so the bar names the provider the next call goes to.
+type apiBackend struct {
+	mode domain.ProviderMode
+	keys ports.KeySource
+}
 
-func (mockBackend) Backend() tui.Backend { return tui.BackendMock }
-func (mockBackend) Key() domain.APIKey   { return "" }
+// Backend implements backend. A key source that fails shows as the API,
+// where the failure will surface.
+func (b apiBackend) Backend() tui.Backend {
+	if api, err := upstream.UsesAPI(context.Background(), b.mode, b.keys); api || err != nil {
+		return tui.BackendAPI
+	}
+	return tui.BackendMock
+}
+
+// Key implements backend; the key only ever prints redacted.
+func (b apiBackend) Key() domain.APIKey {
+	key, err := b.keys.APIKey(context.Background())
+	if err != nil {
+		return ""
+	}
+	return key
+}
 
 // statusFacts fills the status bar's view of the workspace and of what
 // runs: workspace and branch, and live swarm and agent counts.

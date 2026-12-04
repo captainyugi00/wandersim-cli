@@ -30,23 +30,37 @@ func NewSwitch(mode domain.ProviderMode, keys ports.KeySource, api, mock ports.P
 
 // Pick returns the provider the next call goes to.
 func (s *Switch) Pick(ctx context.Context) (ports.Provider, error) {
-	switch s.mode {
-	case domain.ProviderWandersim:
+	api, err := UsesAPI(ctx, s.mode, s.keys)
+	switch {
+	case err != nil:
+		return nil, err
+	case api:
 		return s.api, nil
-	case domain.ProviderMock:
-		return s.mock, nil
-	case domain.ProviderAuto:
-		_, err := s.keys.APIKey(ctx)
-		switch {
-		case err == nil:
-			return s.api, nil
-		case errors.Is(err, ports.ErrNoAPIKey):
-			return s.mock, nil
-		default:
-			return nil, err
-		}
 	default:
 		return s.mock, nil
+	}
+}
+
+// UsesAPI reports whether the next call in mode goes to the API: always
+// for wandersim, never for mock, and in auto while keys has a key.
+func UsesAPI(ctx context.Context, mode domain.ProviderMode, keys ports.KeySource) (bool, error) {
+	switch mode {
+	case domain.ProviderWandersim:
+		return true, nil
+	case domain.ProviderMock:
+		return false, nil
+	case domain.ProviderAuto:
+		_, err := keys.APIKey(ctx)
+		switch {
+		case err == nil:
+			return true, nil
+		case errors.Is(err, ports.ErrNoAPIKey):
+			return false, nil
+		default:
+			return false, err
+		}
+	default:
+		return false, nil
 	}
 }
 
