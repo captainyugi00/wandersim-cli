@@ -28,6 +28,21 @@ type Text struct {
 	StatusContext   string `json:"status_context"`
 	StatusUpdate    string `json:"status_update"`
 	StatusUpdated   string `json:"status_updated"`
+	// Status bar items; see config.StatusItem.
+	StatusAPI       string `json:"status_api"`
+	StatusMock      string `json:"status_mock"`
+	StatusKey       string `json:"status_key"`
+	StatusNoKey     string `json:"status_no_key"`
+	StatusAsks      string `json:"status_asks"`
+	StatusAsksNone  string `json:"status_asks_none"`
+	StatusListSep   string `json:"status_list_sep"`
+	StatusTheme     string `json:"status_theme"`
+	StatusWorkspace string `json:"status_workspace"`
+	StatusBranch    string `json:"status_branch"`
+	StatusQueue     string `json:"status_queue"`
+	StatusSwarms    string `json:"status_swarms"`
+	StatusAgents    string `json:"status_agents"`
+	StatusCommands  string `json:"status_commands"`
 	ScrollMore      string `json:"scroll_more"`
 	Thinking        string `json:"thinking"`
 	Welcome         string `json:"welcome"`

@@ -35,6 +35,20 @@ type Info struct {
 	// NoKey is set while the mock answers because no API key is set; a
 	// banner points at /login.
 	NoKey bool
+	// Backend is which provider answers; Key is the API key, which only
+	// ever shows redacted.
+	Backend Backend
+	Key     domain.APIKey
+	// Asks are the tool effects that ask before they run: nil hides
+	// them, empty says nothing asks.
+	Asks []domain.ToolEffect
+	// Theme is the theme in use.
+	Theme string
+	// Workspace is the workspace directory's name; Branch its git branch.
+	Workspace string
+	Branch    string
+	// Swarms, Agents and Commands count what our agents are running.
+	Swarms, Agents, Commands int
 }
 
 // InfoMsg replaces the header and status information.
@@ -346,7 +360,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		m.page.toggle()
 		return nil
 	case ActAgents:
-		return m.openAgents()
+		return m.openCommand(commands.AgentsName)
+	case ActStatus:
+		return m.openCommand(commands.StatusName)
 	case ActPagePrev:
 		m.page.step(-1)
 		return nil
@@ -632,25 +648,6 @@ func (m *Model) noKeyLine() string {
 func (m *Model) banner(text string) string {
 	k := m.opts.Kit
 	return k.Truncate(k.Paint(kit.ToneDanger, k.Glyphs().Section+" "+text), m.width)
-}
-
-func (m *Model) status() string {
-	k := m.opts.Kit
-	t := m.opts.Text
-	center := k.Join(kit.ToneMuted,
-		fmt.Sprintf(t.StatusEffort, m.info.Effort),
-		fmt.Sprintf(t.StatusTokens, kit.Count(m.info.Usage.Total())),
-		m.info.Cost.String(),
-	)
-	if m.update.Version != "" {
-		hint := t.StatusUpdate
-		if m.update.Installed {
-			hint = t.StatusUpdated
-		}
-		center = k.Paint(kit.TonePrimary, fmt.Sprintf(hint, m.update.Version)) + "  " + center
-	}
-	right := fmt.Sprintf(t.StatusContext, int(m.info.Context*kit.Percent))
-	return fitBar(t.Brand, center, right, m.width, k.StatusBar)
 }
 
 // fitBar lays out a three-part bar, dropping the middle part when the

@@ -45,6 +45,7 @@ func testModel(tb testing.TB, runner Runner) *Model {
 	m.Update(InfoMsg{
 		Model: "glm-5.3-abliterated", Session: "refactor session", Effort: domain.EffortMedium,
 		Usage: domain.Usage{InputTokens: 12_000, OutputTokens: 345}, Cost: 4_210, Context: 0.12,
+		Asks: []domain.ToolEffect{domain.EffectWrite, domain.EffectExec}, Theme: "mono", Workspace: "wandersim-cli", Branch: "main",
 	})
 	return m
 }

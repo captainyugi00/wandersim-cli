@@ -1,0 +1,9 @@
+// status (type to filter · ↑…
+› ui.theme        fo…  env    
+  ui.fps          60   user
+  ui.animations   tr…  default
+  model.default   (e…  default
+  tools.skip_di…  ["…  default
+  mcp.servers.g…  ••…  user
+  liveness.stal…  3m   project
+  ui.theme · from env  1/7

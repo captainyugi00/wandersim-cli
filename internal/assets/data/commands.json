@@ -492,5 +492,18 @@
       "need_name": "/mcp %s needs a server name",
       "extra": "/mcp %s takes only a server name"
     }
+  },
+  "status": {
+    "description": "every setting in effect, with where it came from",
+    "messages": {
+      "title": "status",
+      "hint": "type to filter · ↑↓ · pgup pgdn · esc closes",
+      "hidden": "•••• hidden",
+      "empty": "(empty)",
+      "none": "no setting matches",
+      "from": "%s · from %s",
+      "from_file": "%s · from %s · %s",
+      "position": "%d/%d"
+    }
   }
 }

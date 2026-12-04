@@ -54,6 +54,7 @@ func (c Config) Validate() error {
 	if !c.UI.Queue.Drain.Valid() {
 		v.fail("ui.queue.drain", "unknown drain policy")
 	}
+	v.statusBar("ui.status_bar", c.UI.StatusBar)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

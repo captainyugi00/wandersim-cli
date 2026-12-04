@@ -5,7 +5,7 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 11/24
+? commands (↑↓ · tab completes · enter runs · esc closes) 11/25
   /context · see what fills the context window
   /diff · every worktree's changes, live, file by file like a pu
   /effort [level] · set reasoning effort
@@ -15,4 +15,4 @@
   /logout · forget the saved API key
   /loop <prompt> · run a prompt on an interval, or self-paced
 > / 
- WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 
+ WANDERSIM       mock · no key · effort medium          ctx 12% 

@@ -28,6 +28,7 @@
 | `/agents` | every agent, live: watch one work and talk to it | #76 |
 | `/login` | sign in with your wandersim API key | #156 |
 | `/logout` | forget the saved API key | #156 |
+| `/status` | every setting in effect, with where it came from | #174 |
 
 ## The palette
 
@@ -292,6 +293,29 @@ selected agent opens it here.
 Everything comes from `mw/roster`, which follows the bus from the
 start, so switching agents is instant and nothing is refetched. The
 panel redraws only when an event arrives.
+
+## Status
+
+The status bar under the prompt shows the session at a glance: the
+model, whether the API or the mock answers, the API key (redacted, as
+`domain.APIKey` prints it), effort, which tool effects ask first, the
+theme, the workspace and its git branch, queued messages, how many
+swarms, agents and commands are running, cost, tokens, and the context
+gauge at the right end. Items with nothing to say (no queue, nothing
+running) are hidden.
+
+`ui.status_bar` in the config lists the items in the order they show,
+each with a priority. When the terminal is too narrow for all of them,
+the item with the highest priority number is dropped first, until the
+rest fit with a gap on each side.
+
+`/status` (or `ctrl+s`) lists every setting in effect, one per row:
+its key, its value and the layer it came from (`default`, `user`,
+`project`, `env` or `flag`); the footer names the selected setting's
+file. Values under a secret key segment (`env`, `headers`, `token`,
+`password` and the others in `assets/data/secrets.json`) show as
+hidden. Type to filter by key; `↑` `↓`, `pgup` `pgdn` and the wheel
+move through it; `esc` closes it. It is read-only: `/config` edits.
 
 ## Diffs
 

@@ -5,7 +5,7 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 1/24
+? commands (↑↓ · tab completes · enter runs · esc closes) 1/25
 › /agents [agent] [message] · every agent, live: watch one work 
   /btw <question> · ask a side question that stays out of the co
   /clear · start a fresh context
@@ -15,4 +15,4 @@
   /context · see what fills the context window
   /diff · every worktree's changes, live, file by file like a pu
 > / 
- WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 
+ WANDERSIM       mock · no key · effort medium          ctx 12% 

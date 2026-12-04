@@ -336,6 +336,9 @@ type UI struct {
 	Page PageView `json:"page"`
 	// Queue holds prompts sent while a turn runs.
 	Queue Queue `json:"queue"`
+	// StatusBar is what the status bar under the prompt shows, in order,
+	// and which items a narrow terminal drops first.
+	StatusBar []StatusSlot `json:"status_bar"`
 }
 
 // Queue configures the prompts queued while a turn runs. The queue is
