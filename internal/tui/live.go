@@ -42,6 +42,8 @@ type toolCard struct {
 	// label names the swarm run a swarm or agent call started; the
 	// card shows it instead of the arguments.
 	label string
+	// args is the call's compact argument preview, made once.
+	args string
 }
 
 // blockKind orders what a turn shows.
@@ -86,6 +88,12 @@ type block struct {
 	swarm   domain.SwarmProgress
 	// call is the tool call a swarm block's run belongs to.
 	call domain.ToolCallID
+	// rev counts changes to a thinking, text or tool block's content;
+	// cache keeps their lines, and wrapped a thinking block's settled
+	// rows.
+	rev     uint64
+	cache   blockLines
+	wrapped lineWrap
 }
 
 // LiveEntry is an assistant turn as it streams: thinking, answer text
@@ -198,11 +206,14 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 			b.md = e.render.Doc()
 		}
 		b.md.Append(c.Text)
+		b.rev++
 		e.lastDelta, e.rising = now, true
 	case domain.ThinkingDelta:
-		e.run(blockThinking).text.WriteString(c.Text)
+		b := e.run(blockThinking)
+		b.text.WriteString(c.Text)
+		b.rev++
 	case domain.ToolCallChunk:
-		e.blocks = append(e.blocks, &block{kind: blockTool, card: toolCard{call: c.Call}})
+		e.blocks = append(e.blocks, &block{kind: blockTool, card: toolCard{call: c.Call, args: compactArgs(c.Call.Args)}})
 	case domain.ToolResultChunk:
 		for _, b := range e.blocks {
 			if b.kind == blockTool && b.card.call.ID == c.Result.CallID {
@@ -210,6 +221,7 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 				if c.Result.IsError {
 					b.card.status = toolFailed
 				}
+				b.rev++
 			}
 		}
 	case domain.Reconnecting:
@@ -225,6 +237,7 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 	case domain.SwarmProgress:
 		if b := e.toolBlock(c.Call); b != nil && c.Label != "" {
 			b.card.label = c.Label
+			b.rev++
 		}
 		if len(c.Layers) > 0 {
 			e.swarmBlock(c.Call).swarm = c
@@ -240,6 +253,7 @@ func (e *LiveEntry) finish(state turnState, failure string) {
 	for _, b := range e.blocks {
 		if b.kind == blockTool && b.card.status == toolRunning && state != stateDone {
 			b.card.status = toolFailed
+			b.rev++
 		}
 		if b.kind == blockAsk && b.ask.open() {
 			b.ask.unanswered = true
@@ -249,6 +263,7 @@ func (e *LiveEntry) finish(state turnState, failure string) {
 		}
 		if b.kind == blockText {
 			b.md.Finish()
+			b.rev++
 		}
 	}
 	e.touch()
@@ -259,15 +274,20 @@ func (e *LiveEntry) animating() bool {
 	return e.state == stateStreaming || e.state == stateReconnecting || e.rising
 }
 
-// tick advances the spinner and settles risen text.
+// tick advances the spinner and settles risen text. The entry is
+// redrawn only when one of them moved.
 func (e *LiveEntry) tick(now time.Time, rise time.Duration) {
+	moved := false
 	if e.rising && now.Sub(e.lastDelta) >= rise {
-		e.rising = false
+		e.rising, moved = false, true
 	}
 	if e.state == stateStreaming || e.state == stateReconnecting || e.runningTools() {
 		e.frame++
+		moved = true
 	}
-	e.touch()
+	if moved {
+		e.touch()
+	}
 }
 
 func (e *LiveEntry) runningTools() bool {
@@ -321,16 +341,24 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 		switch b.kind {
 		case blockThinking:
 			e.headers = append(e.headers, len(out))
-			out = append(out, e.thinkingLines(k, b.text.String(), width)...)
+			open := e.thinkingOpen()
+			out = append(out, b.cache.get(k, width, blockKey{rev: b.rev, open: open}, func() []string { return e.thinkingLines(k, b, width, open) })...)
 		case blockText:
-			lines := b.md.Lines(k, width)
-			if e.rising && i == lastText && len(lines) > 0 {
-				// The newest row rises: drawn dim until it settles.
-				lines[len(lines)-1] = k.Paint(kit.ToneDim, ansi.Strip(lines[len(lines)-1]))
-			}
+			lines := b.cache.get(k, width, blockKey{rev: b.rev}, func() []string { return b.md.Lines(k, width) })
 			out = append(out, lines...)
+			if e.rising && i == lastText && len(lines) > 0 {
+				// The newest row rises: drawn dim until it settles. The
+				// cached lines stay as they are.
+				out[len(out)-1] = k.Paint(kit.ToneDim, ansi.Strip(lines[len(lines)-1]))
+			}
 		case blockTool:
-			out = append(out, e.card(k, b.card, width))
+			// A running card's spinner moves with the frame; otherwise a
+			// card changes only with its status or label (rev).
+			key := blockKey{rev: b.rev}
+			if b.card.status == toolRunning {
+				key.frame = e.frame
+			}
+			out = append(out, b.cache.get(k, width, key, func() []string { return []string{e.card(k, b.card, width)} })...)
 		case blockAsk:
 			out = append(out, e.askLines(k, b.ask, width, len(out))...)
 		case blockConsent:
@@ -354,14 +382,17 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 	return out
 }
 
-func (e *LiveEntry) thinkingLines(k *kit.Kit, think string, width int) []string {
+// thinkingLines renders a thinking block, folded or open. Open, it
+// re-wraps only the rows that are still arriving.
+func (e *LiveEntry) thinkingLines(k *kit.Kit, b *block, width int, open bool) []string {
 	g := k.Glyphs()
-	if !e.thinkingOpen() {
+	think := b.text.String()
+	if !open {
 		label := fmt.Sprintf(e.text.ThinkingFolded, len(strings.Fields(think)))
 		return []string{k.Paint(kit.ToneMuted, g.Tree.Closed+label)}
 	}
 	gutter := k.Paint(kit.ToneDim, g.Box.Vertical) + " "
-	body := wrap(k, think, width, kit.ToneThinking, gutter, gutter)
+	body := b.wrapped.wrap(k, think, width, kit.ToneThinking, gutter)
 	return append([]string{k.Paint(kit.ToneMuted, g.Tree.Open+e.text.Thinking)}, body...)
 }
 
@@ -422,8 +453,8 @@ func (e *LiveEntry) card(k *kit.Kit, t toolCard, width int) string {
 		line += " " + k.Paint(kit.ToneText, t.label)
 	} else if spec, ok := e.text.ToolLines[string(t.call.Name)]; ok {
 		line += toolMessage(k, spec, e.text.ToolTag, t.call.Args)
-	} else if args := compactArgs(t.call.Args); args != "" {
-		line += " " + k.Paint(kit.ToneMuted, args)
+	} else if t.args != "" {
+		line += " " + k.Paint(kit.ToneMuted, t.args)
 	}
 	if t.status == toolRunning {
 		line += " " + k.Paint(kit.ToneDim, e.text.ToolRunning)

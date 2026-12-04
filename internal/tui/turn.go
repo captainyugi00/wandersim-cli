@@ -46,6 +46,9 @@ type turn struct {
 	interrupted bool
 	// asking is the open permission question, if any.
 	asking *pendingAsk
+	// pending are chunks pulled since the last frame, applied together
+	// on the next animation tick or other message.
+	pending []domain.Chunk
 }
 
 // chunkMsg carries one pulled chunk.
@@ -104,6 +107,14 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 	if t == nil || msg.id != t.id {
 		return nil
 	}
+	if msg.more && msg.err == nil && m.ticking {
+		// Coalesce: a tick is due within one frame and applies every
+		// chunk pulled by then, so the entry changes, and re-renders,
+		// at most once a frame however fast the model streams.
+		t.pending = append(t.pending, msg.chunk)
+		return t.pull()
+	}
+	m.flushChunks()
 	var state turnState
 	switch {
 	case !msg.more:
@@ -131,6 +142,20 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 		return t.pull()
 	}
 	return tea.Batch(m.afterLoopRun(state), m.drain(state))
+}
+
+// flushChunks applies the chunks held for the next frame.
+func (m *Model) flushChunks() {
+	t := m.turn
+	if t == nil || len(t.pending) == 0 {
+		return
+	}
+	now := m.opts.now()
+	for _, c := range t.pending {
+		t.entry.apply(c, now)
+	}
+	clear(t.pending)
+	t.pending = t.pending[:0]
 }
 
 func (m *Model) endTurn(state turnState, failure string) {
@@ -184,9 +209,13 @@ func (m *Model) startTicks() tea.Cmd {
 	return m.animTick()
 }
 
+// animTick schedules the next frame on the wall clock's frame grid
+// (tea.Every), not one interval after this frame was handled
+// (tea.Tick): a frame handled late does not push every later one back,
+// so the spinner keeps a steady beat while the loop is busy.
 func (m *Model) animTick() tea.Cmd {
 	gen := m.animGen
-	return tea.Tick(time.Second/time.Duration(max(1, m.opts.UI.FPS)), func(time.Time) tea.Msg { return animTick{gen: gen} })
+	return tea.Every(time.Second/time.Duration(max(1, m.opts.UI.FPS)), func(time.Time) tea.Msg { return animTick{gen: gen} })
 }
 
 // onAnim advances every animated entry and stops ticking once all are
