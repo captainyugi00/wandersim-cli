@@ -53,12 +53,11 @@ type doctorRig struct {
 
 // newDoctorRig wires the real checks.
 func newDoctorRig(cfg config.Config, d dirs, u updates, text doctor.Text) doctorRig {
-	env := newPyEnv(cfg, d.State)
-	keys, keyEnv := newKeySource(cfg, d.State)
+	env := newPyEnv(cfg.Transport, d.State)
 	return doctorRig{
 		cfg: cfg, stateDir: d.State, text: text, updates: u, env: env,
 		sidecar: func(context.Context) (string, error) {
-			tr, err := newSidecar(cfg, d.State, env)
+			tr, err := newSidecar(cfg.Transport, d.State, env)
 			if err != nil {
 				return "", err
 			}
@@ -66,7 +65,7 @@ func newDoctorRig(cfg config.Config, d dirs, u updates, text doctor.Text) doctor
 			return tr.Start()
 		},
 		obscura: obscura.New(obscura.FromConfig(cfg.Browser, nil)).Locate,
-		keys:    keys, keyEnv: keyEnv, goos: runtime.GOOS,
+		keys:    newKeys(cfg, d.State), keyEnv: cfg.API.KeyEnv, goos: runtime.GOOS,
 	}
 }
 

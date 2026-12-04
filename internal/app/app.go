@@ -81,7 +81,7 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 	case updateCommand:
 		return runUpdate(ctx, fs.Args()[1:], stdio, u)
 	case setupCommand:
-		return runSetup(ctx, fs.Args()[1:], stdio, cfg, newPyEnv(cfg, d.State))
+		return runSetup(ctx, fs.Args()[1:], stdio, cfg, newPyEnv(cfg.Transport, d.State))
 	case doctorCommand:
 		return runDoctor(ctx, fs.Args()[1:], stdio, cfg, d, u)
 	}

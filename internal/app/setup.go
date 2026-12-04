@@ -26,12 +26,12 @@ import (
 const setupCommand = "setup"
 
 // newPyEnv returns the sidecar's Python environment under stateDir.
-func newPyEnv(cfg config.Config, stateDir string) *pyenv.Env {
+func newPyEnv(cfg config.Transport, stateDir string) *pyenv.Env {
 	// Only "~" paths need home; without one they resolve from the root.
 	home, _ := os.UserHomeDir()
 	return pyenv.New(pyenv.Options{
-		Dir: cfg.Transport.Bootstrap.ResolveDir(home, stateDir), Python: cfg.Transport.Python,
-		Requirements: sidecar.Requirements(), Bootstrap: cfg.Transport.Bootstrap,
+		Dir: cfg.Bootstrap.ResolveDir(home, stateDir), Python: cfg.Python,
+		Requirements: sidecar.Requirements(), Bootstrap: cfg.Bootstrap,
 	})
 }
 
@@ -39,12 +39,12 @@ func newPyEnv(cfg config.Config, stateDir string) *pyenv.Env {
 // It runs on the private Python environment once one is ready, even if
 // that happens after the transport was made. No process starts until
 // the first request.
-func newSidecar(cfg config.Config, stateDir string, env *pyenv.Env) (*wreq.Transport, error) {
+func newSidecar(cfg config.Transport, stateDir string, env *pyenv.Env) (*wreq.Transport, error) {
 	dir, err := wreq.Install(sidecar.FS(), filepath.Join(stateDir, sidecarCacheDir))
 	if err != nil {
 		return nil, err
 	}
-	opts := wreq.FromConfig(cfg.Transport, dir)
+	opts := wreq.FromConfig(cfg, dir)
 	opts.Interpreter = env.Python
 	return wreq.New(opts), nil
 }

@@ -49,7 +49,7 @@ type releaseSourceFunc func(cfg config.Config, stateDir string) (src ports.Relea
 // githubReleases reads GitHub Releases through a fresh wreq transport.
 // The sidecar process starts on the first request only.
 func githubReleases(cfg config.Config, stateDir string) (ports.ReleaseSource, func(), error) {
-	tr, err := newSidecar(cfg, stateDir, newPyEnv(cfg, stateDir))
+	tr, err := newSidecar(cfg.Transport, stateDir, newPyEnv(cfg.Transport, stateDir))
 	if err != nil {
 		return nil, nil, err
 	}

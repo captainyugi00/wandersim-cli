@@ -32,8 +32,8 @@ the config. Without one the CLI runs on the mock provider. Settings
 `api.provider` is `auto` (default: the API when a key is set, else the
 mock), `wandersim` or `mock`; `api.max_concurrent` (default 8, the
 account limit) bounds requests in flight across every agent;
-`api.max_tokens` caps one answer. Networking needs Python 3.12+ with
-`wreq` (`pip install wreq`).
+`api.max_tokens` caps one answer. Networking runs through a Python
+sidecar that [`wandersim setup`](#the-network-sidecar) installs for you.
 
 ## Install
 
@@ -136,12 +136,8 @@ real sidecar handshake, obscura for the browser tools, the API key in
 redacted form, the state directory) with a hint for anything to fix,
 and exits non-zero if a required check fails.
 
-### API key
-
-Answers come from the wandersim API once a key is set: export
-`WANDERSIM_API_KEY`, or run `/login` in the shell. Without a key the
-shell runs on the scripted mock provider. `wandersim doctor` shows
-whether a key is set, never the key itself.
+Then set your [API key](#api-key); `wandersim doctor` shows whether one
+is set (redacted), never the key itself.
 
 ### Verify a release
 
