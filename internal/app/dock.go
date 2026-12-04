@@ -73,9 +73,15 @@ func (s *dockSource) Agents(run domain.RunID, offset, limit int) ([]tui.DockAgen
 	list, total := s.roster.RunAgents(run, offset, limit)
 	out := make([]tui.DockAgent, len(list))
 	for i, a := range list {
+		activity := a.Activity
+		if a.Status == domain.AgentFailed && a.Note != "" {
+			// A failed agent's line says why, e.g. "upstream unavailable:
+			// 502 upstream_unavailable" or "skipped: depends on naming".
+			activity = a.Note
+		}
 		out[i] = tui.DockAgent{
 			ID: a.Agent, Status: a.Status, Liveness: a.Liveness, Layer: a.Layer, Step: a.Step, Role: a.Category,
-			Activity: a.Activity, Elapsed: a.Elapsed(now), Tokens: a.Tokens,
+			Activity: activity, Elapsed: a.Elapsed(now), Tokens: a.Tokens,
 		}
 	}
 	return out, total

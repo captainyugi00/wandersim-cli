@@ -271,7 +271,9 @@ func TestExhaustedRetriesHaltTheLayer(t *testing.T) {
 	w.block["slow"] = true
 	rec := &recorder{}
 	p := buildPlan(t, step("bad"), step("slow"), step("next", "bad", "slow"))
-	res, err := rig(t, w, rec, 1, 0).Run(context.Background(), p)
+	ex := rig(t, w, rec, 1, 0)
+	ex.o.OnStepFailure = config.StepFailureHalt
+	res, err := ex.Run(context.Background(), p)
 	if !errors.Is(err, ErrLayerFailed) || !errors.Is(err, ErrVerification) {
 		t.Fatalf("err %v", err)
 	}
@@ -282,8 +284,8 @@ func TestExhaustedRetriesHaltTheLayer(t *testing.T) {
 	if bad.Attempts != 2 || !errors.Is(bad.Err, ErrVerification) {
 		t.Fatalf("bad %+v", bad)
 	}
-	if !errors.Is(slow.Err, ErrHalted) {
-		t.Fatalf("slow should be halted: %+v", slow)
+	if !errors.Is(slow.Err, ErrHalted) || !errors.Is(slow.Err, domain.ErrStepFailed) {
+		t.Fatalf("slow should be halted by the failed step: %+v", slow)
 	}
 	if len(w.prompts["next"]) != 0 {
 		t.Fatal("next layer started")
@@ -301,8 +303,15 @@ func TestSpawnErrorFailsTheLayer(t *testing.T) {
 	w := newWorld()
 	boom := errors.New("no session")
 	w.spawnErr["a"] = boom
-	_, err := rig(t, w, nil, 1, 0).Run(context.Background(), buildPlan(t, step("a")))
+	ex := rig(t, w, nil, 1, 0)
+	ex.o.OnStepFailure = config.StepFailureHalt
+	_, err := ex.Run(context.Background(), buildPlan(t, step("a")))
 	if !errors.Is(err, boom) || !errors.Is(err, ErrLayerFailed) {
+		t.Fatalf("err %v", err)
+	}
+	// With continue, a run whose only step failed passed nothing.
+	_, err = rig(t, w, nil, 1, 0).Run(context.Background(), buildPlan(t, step("a")))
+	if !errors.Is(err, boom) || !errors.Is(err, ErrNothingPassed) || errors.Is(err, domain.ErrPartial) {
 		t.Fatalf("err %v", err)
 	}
 }
@@ -351,6 +360,7 @@ func TestReapedAgentFailsTheLayer(t *testing.T) {
 	defer live.Close()
 	ex := rig(t, w, nil, 1, 0)
 	ex.o.Leases = live
+	ex.o.OnStepFailure = config.StepFailureHalt
 	res, err := ex.Run(context.Background(), buildPlan(t, step("hung"), step("fine")))
 	if !errors.Is(err, ErrLayerFailed) || !errors.Is(err, liveness.ErrReaped) {
 		t.Fatalf("err %v", err)
@@ -393,7 +403,7 @@ func TestChangesTrackFileWrites(t *testing.T) {
 }
 
 func TestLoadTextRejectsIncomplete(t *testing.T) {
-	if _, err := LoadText(fstest.MapFS{TextFile: {Data: []byte(`{"step":"x"}`)}}); !errors.Is(err, ErrText) {
+	if _, err := LoadText(fstest.MapFS{TextFile: {Data: []byte(`{"step":"x","retry":"x","verified":"x","conflict":"x"}`)}}); !errors.Is(err, ErrText) {
 		t.Fatalf("incomplete copy accepted: %v", err)
 	}
 }

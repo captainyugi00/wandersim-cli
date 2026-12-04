@@ -675,8 +675,18 @@ type Swarm struct {
 	// MaxRuns caps swarm runs live at once in a session, each with its
 	// own plan, agents and worktrees. worktree.max_active must exceed
 	// it: every run holds one worktree for its merged work.
-	MaxRuns     int `json:"max_runs"`
+	MaxRuns int `json:"max_runs"`
+	// RetryBudget is how many times a step is tried again after it
+	// failed verification or lost the upstream for longer than
+	// retry.max_elapsed.
 	RetryBudget int `json:"retry_budget"`
+	// StepCooldown is the pause before a step whose model calls ran out
+	// of retry budget is tried again.
+	StepCooldown Duration `json:"step_cooldown"`
+	// OnStepFailure says what a run does when a step fails for good:
+	// continue (siblings finish, dependants are skipped, the run ends
+	// partial) or halt (the layer is cancelled, the run stops).
+	OnStepFailure StepFailure `json:"on_step_failure"`
 	// MaxSteps caps model calls in one agent turn (each tool round trip
 	// is a step), so a looping model cannot run forever.
 	MaxSteps int `json:"max_steps"`
@@ -735,6 +745,9 @@ type API struct {
 	// MaxConcurrent is how many API requests may be in flight at once,
 	// across every agent and session: the account-wide limit.
 	MaxConcurrent int `json:"max_concurrent"`
+	// Adaptive shrinks that limit while the upstream is overloaded and
+	// grows it back as calls succeed.
+	Adaptive APIAdaptive `json:"adaptive"`
 	// DefaultContext is the context window assumed for a model the API
 	// lists but the embedded catalogue does not know.
 	DefaultContext int64 `json:"default_context"`
@@ -744,6 +757,17 @@ type API struct {
 	MaxResponse ByteSize `json:"max_response"`
 	// Effort maps the reasoning effort onto the request.
 	Effort APIEffort `json:"effort"`
+}
+
+// APIAdaptive tunes the account gate's additive-increase,
+// multiplicative-decrease limit: a 429, 502 or 503 multiplies the limit
+// by Shrink (at most once per ShrinkEvery, never below Min); GrowAfter
+// successes in a row add one, up to api.max_concurrent.
+type APIAdaptive struct {
+	Min         int      `json:"min"`
+	GrowAfter   int      `json:"grow_after"`
+	Shrink      float64  `json:"shrink"`
+	ShrinkEvery Duration `json:"shrink_every"`
 }
 
 // APIEffort maps a reasoning effort to a request field. The API does not
@@ -765,12 +789,15 @@ type Mock struct {
 
 // Retry configures how model calls survive an unreliable upstream.
 type Retry struct {
-	// Attempts is the total number of tries, the first included.
+	// Attempts caps the tries, the first included; 0 leaves the cap to
+	// MaxElapsed alone, so an outage is ridden out by time, not count.
 	Attempts int `json:"attempts"`
 	// BaseDelay and MaxDelay bound exponential backoff with full jitter.
+	// A Retry-After the upstream sends is honoured even past MaxDelay.
 	BaseDelay Duration `json:"base_delay"`
 	MaxDelay  Duration `json:"max_delay"`
-	// MaxElapsed caps the time spent on one call across all tries.
+	// MaxElapsed caps the time spent on one call across all tries: the
+	// longest upstream outage a call rides out.
 	MaxElapsed Duration `json:"max_elapsed"`
 	// FirstByteTimeout and StallTimeout abandon a try that sends nothing
 	// at first, or stops sending mid-stream.

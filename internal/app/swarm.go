@@ -205,6 +205,7 @@ func (s *swarm) labelled(session domain.SessionID, run domain.RunID, label strin
 		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session, Run: run, Label: label,
 		SubjectRunes: s.rt.cfg.Swarm.CommitSubject,
 		RetryBudget:  s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
+		Cooldown: s.rt.cfg.Swarm.StepCooldown.Std(), OnStepFailure: s.rt.cfg.Swarm.OnStepFailure,
 	})
 }
 

@@ -1,6 +1,7 @@
 package domain
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"testing"
@@ -35,8 +36,20 @@ func TestRunStatus(t *testing.T) {
 		if err := back.UnmarshalText(b); err != nil || back != s || !s.Valid() {
 			t.Fatalf("%s: %v %v", b, back, err)
 		}
-		if want := s == RunDone || s == RunFailed || s == RunCancelled; s.Terminal() != want {
+		if want := s == RunDone || s == RunPartial || s == RunFailed || s == RunCancelled; s.Terminal() != want {
 			t.Fatalf("%s terminal = %v", s, s.Terminal())
+		}
+	}
+}
+
+// TestCancelCauses: a cause reads as itself and still counts as a
+// cancellation.
+func TestCancelCauses(t *testing.T) {
+	for _, c := range []CancelCause{ErrInterrupted, ErrTurnEnded, ErrShutdown, ErrStepFailed} {
+		ctx, cancel := context.WithCancelCause(context.Background())
+		cancel(c)
+		if err := context.Cause(ctx); !errors.Is(err, context.Canceled) || !errors.Is(err, c) || err.Error() != string(c) {
+			t.Fatalf("%q: cause %v", c, err)
 		}
 	}
 }

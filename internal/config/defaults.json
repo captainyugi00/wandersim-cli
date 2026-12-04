@@ -152,6 +152,8 @@
     "max_agents": 0,
     "max_runs": 4,
     "retry_budget": 2,
+    "step_cooldown": "20s",
+    "on_step_failure": "continue",
     "max_steps": 24,
     "worktrees": ["implement", "test", "document"],
     "verify": {
@@ -178,6 +180,7 @@
     "key_env": "WANDERSIM_API_KEY",
     "max_tokens": 16384,
     "max_concurrent": 8,
+    "adaptive": {"min": 1, "grow_after": 4, "shrink": 0.5, "shrink_every": "2s"},
     "default_context": 128000,
     "max_event": "4MiB",
     "max_response": "8MiB",
@@ -292,10 +295,10 @@
     "preview_lines": 6
   },
   "retry": {
-    "attempts": 6,
-    "base_delay": "250ms",
-    "max_delay": "8s",
-    "max_elapsed": "90s",
+    "attempts": 0,
+    "base_delay": "1s",
+    "max_delay": "30s",
+    "max_elapsed": "3m",
     "first_byte_timeout": "60s",
     "stall_timeout": "45s",
     "overlap_window": 512,

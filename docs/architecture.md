@@ -140,6 +140,15 @@ stream ends or the consumer stops, and gives it back while backing off.
 A waiting agent holds its liveness lease, so a queue of agents is never
 counted as stalled or reaped, and no reconnect storm follows.
 
+The gate's limit adapts (AIMD, `api.adaptive`). Each slot's release
+hears how its try ended. A 429, 502 or 503 multiplies the limit by
+`shrink` (0.5), at most once per `shrink_every` so one burst of
+failures in flight together shrinks it once, never below `min`;
+`grow_after` successes in a row add one, up to `api.max_concurrent`.
+Requests in flight are never cut: a shrunk limit only holds new ones
+back, and waiters queue first come, first served, so a limit change
+cannot strand one. `/status` shows the live limit above the settings.
+
 ## Liveness
 
 Nothing hung may linger. `mw/liveness.Tracker` (one per stack) tracks
@@ -304,9 +313,15 @@ each event as soon as its blank line arrives, and `mw/resilience`
 forwards each delta the moment it gets it.
 
 When the upstream fails, the failure stays quiet. Retryable errors
-(network, timeouts, 408, 429, 5xx, stalls) are retried within
-`retry.attempts` and `retry.max_elapsed`. Between tries the stream
-carries a `Reconnecting` chunk, which the UI shows as a dim state. If
+(network, timeouts, 408, 429, 5xx, stalls) are retried with exponential
+backoff and full jitter (`retry.base_delay` doubling up to
+`retry.max_delay`), never sooner than a `Retry-After` asks. The budget
+is time, not a count: `retry.max_elapsed` (3m) is the longest outage a
+call rides out, and the last wait is cut so the last try lands on it;
+`retry.attempts` caps tries too when it is not 0. Between tries the
+stream carries a `Reconnecting` chunk, which the UI shows as a dim
+"upstream unavailable, retrying in 12s (attempt 4)" for a 429, 502 or
+503, and "connection lost" for a transport failure. If
 answer text had already arrived, the next try asks the model to continue
 that text. Any repeat of its tail is trimmed before display, and a
 `Resumed` chunk marks the seam. Only a spent budget, or an error that
@@ -689,15 +704,37 @@ once further when it is not zero.
 
 After its turn a step is verified with the suite. A failed check is
 said back to the agent, which tries again with the failures in its
-prompt, up to `swarm.retry_budget` retries. A step that still fails, or
-whose agent errors, halts its layer: the layer's other steps are
-cancelled, the run returns `ErrLayerFailed`, and later layers never
-start. Each step agent holds a liveness lease while it runs; waiting
-for a model slot or for its checks pauses the clock, and an agent the
-tracker reaps fails its step (with `liveness.ErrReaped`) and so its
-layer. Cancelling the run's context stops it the same way. In every
-case nothing of the layer is still running when `Run` returns. Prompts
-and verdict copy live in `assets/data/executor.json`.
+prompt, up to `swarm.retry_budget` retries. A turn that lost the
+upstream for longer than `retry.max_elapsed` is tried again within the
+same budget, after `swarm.step_cooldown`, with a prompt asking the agent
+to carry on; when the budget is spent the step fails with
+`ErrUpstream`, and its agent's line says "upstream unavailable: 502
+upstream_unavailable". A 400-404 reply is never retried.
+
+What a step that still fails does is `swarm.on_step_failure`. With
+`continue` (the default) its siblings finish, steps that depend on it
+are skipped (`ErrSkipped`, "depends on naming, which failed"),
+independent later steps still run, and only passing steps merge into
+the run's branch. The run ends `partial` (`domain.ErrPartial`) when some
+steps passed, and `failed` (`ErrNothingPassed`) when none did; a partial
+report keeps every passing answer and names the failed steps, and the
+tool call succeeds. With `halt` the layer's other steps are cancelled
+with the cause `domain.ErrStepFailed`, the run returns
+`ErrLayerFailed`, and later layers never start.
+
+Each step agent holds a liveness lease while it runs; waiting for a
+model slot, for its checks or for a cool-down pauses the clock, and an
+agent the tracker reaps fails its step (with `liveness.ErrReaped`).
+Cancelling the run's context stops it the same way. In every case
+nothing of the layer is still running when `Run` returns. Prompts and
+verdict copy live in `assets/data/executor.json`.
+
+Every cancellation carries a cause (`domain.CancelCause`, which still
+matches `context.Canceled`): esc ends a turn with "cancelled by the
+user", a turn that ends on its own with "the turn ended", a signal or
+closing the shell with "the shell closed". A run stopped for one of
+these reports that cause, and its halted steps say "halted: cancelled
+by the user", never a bare "context canceled".
 
 #### Swarm events
 

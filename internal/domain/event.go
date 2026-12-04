@@ -199,3 +199,8 @@ func (RunChanged) isEvent() {}
 // ErrBackground is the cause a turn's context ends with when the user
 // sends its swarm to the background: the turn ends, the run goes on.
 var ErrBackground = errors.New("sent to the background")
+
+// ErrPartial is a swarm run's error when some of its steps passed and
+// others failed or were skipped: the run ends RunPartial, and its report
+// keeps every passing answer.
+var ErrPartial = errors.New("some steps failed")

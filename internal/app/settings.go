@@ -12,6 +12,7 @@ const (
 	modelKey  = "model.default"
 	effortKey = "model.effort"
 	applyKey  = "swarm.apply"
+	failKey   = "swarm.on_step_failure"
 )
 
 // settingsHost is /config's host: it reads the effective configuration
@@ -59,6 +60,10 @@ func (h *settingsHost) Choices(key string) []string {
 	case applyKey:
 		for _, a := range config.ApplyModes() {
 			out = append(out, a.String())
+		}
+	case failKey:
+		for _, f := range config.StepFailures() {
+			out = append(out, f.String())
 		}
 	}
 	return out

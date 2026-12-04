@@ -30,7 +30,7 @@ func TestGateNeverExceedsItsLimit(t *testing.T) {
 				t.Error(err)
 				return
 			}
-			defer release()
+			defer release(nil)
 			n := inFlight.Add(1)
 			for {
 				p := peak.Load()
@@ -62,8 +62,8 @@ func TestGateWaitIsCancellable(t *testing.T) {
 	if _, err := g.Acquire(ctx); !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("err = %v", err)
 	}
-	release()
-	release() // idempotent: must not free a second slot
+	release(nil)
+	release(nil) // idempotent: must not free a second slot
 	if g.InFlight() != 0 {
 		t.Fatalf("in flight %d", g.InFlight())
 	}
@@ -71,7 +71,7 @@ func TestGateWaitIsCancellable(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r2()
+	r2(nil)
 }
 
 // TestWaitingHoldsTheLease: an agent queued for a slot waits on purpose,
@@ -95,7 +95,7 @@ func TestWaitingHoldsTheLease(t *testing.T) {
 	go func() {
 		r, err := g.Acquire(ctx)
 		if err == nil {
-			r()
+			r(nil)
 		}
 		got <- err
 	}()
@@ -107,7 +107,7 @@ func TestWaitingHoldsTheLease(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 	}
-	release()
+	release(nil)
 	if err := <-got; err != nil {
 		t.Fatal(err)
 	}

@@ -50,6 +50,9 @@ type stack struct {
 	backend modeBackend
 	// transport is the one wreq sidecar transport every API call shares.
 	transport ports.Transport
+	// gate bounds API requests in flight across the account, adapting
+	// its limit to the upstream's load; /status shows it.
+	gate *upstream.Gate
 	// procs registers every command the agents start, for the thread list.
 	procs  *procs.Registry
 	store  *diskstore.Store
@@ -116,7 +119,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	clock, ids := ports.SystemClock{}, ports.RandomIDs{}
 	tr := &lazyTransport{cfg: cfg.Transport, stateDir: stateDir}
 	keys := newKeys(cfg, stateDir)
-	gate := upstream.NewGate(cfg.API.MaxConcurrent)
+	gate := upstream.NewAdaptive(upstream.GateOptionsFrom(cfg.API, clock))
 	provider, err := be.provider(providerDeps{cfg: cfg, catalogue: models, transport: tr, keys: keys, gate: gate, ids: ids})
 	if err != nil {
 		return nil, err
@@ -167,6 +170,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		provider:   provider,
 		modelsWith: modelsWith(cfg, models, tr, gate),
 		transport:  tr,
+		gate:       gate,
 		keys:       keys,
 		events:     events,
 		meter:      m,

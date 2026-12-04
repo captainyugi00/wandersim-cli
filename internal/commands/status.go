@@ -17,11 +17,27 @@ type StatusHost interface {
 	Settings() []config.Traced
 }
 
+// GateHost is a StatusHost that also reports the account gate, whose
+// limit adapts to the upstream's load: /status shows it live above the
+// settings.
+type GateHost interface {
+	Gate() GateState
+}
+
+// GateState is the account gate at one moment.
+type GateState struct {
+	// Limit is the current limit, Max the one it grows back to.
+	Limit, Max int
+	// InFlight hold a slot; Waiting queue for one.
+	InFlight, Waiting int
+}
+
 // Status opens a read-only list of every effective setting, with its
 // value and the layer it came from. Typing filters by key.
 func Status(host StatusHost, secrets Secrets, p Panel) Command {
 	return Func{N: StatusName, F: func(_ context.Context, spec Spec, _ Invocation) Outcome {
 		v := &statusView{spec: spec, panel: p, all: host.Settings(), secrets: secrets}
+		v.gate, _ = host.(GateHost)
 		v.refilter()
 		return Open{View: v}
 	}}
@@ -32,6 +48,8 @@ type statusView struct {
 	panel   Panel
 	secrets Secrets
 	all     []config.Traced
+	// gate, when the host reports it, is shown live above the list.
+	gate GateHost
 	// shown are the settings the filter keeps, as indexes into all.
 	shown []int
 	list
@@ -41,7 +59,13 @@ type statusView struct {
 const statusChrome = 2
 
 // Resize implements Sizer.
-func (v *statusView) Resize(_, height int) { v.Rows = max(1, height-statusChrome) }
+func (v *statusView) Resize(_, height int) {
+	chrome := statusChrome
+	if v.gate != nil {
+		chrome++
+	}
+	v.Rows = max(1, height-chrome)
+}
 
 func (v *statusView) refilter() {
 	v.shown = v.shown[:0]
@@ -96,6 +120,10 @@ func (v *statusView) Lines(k *kit.Kit, width int) []string {
 		head = k.Truncate(head+" "+k.Paint(kit.ToneText, v.filter+k.Glyphs().Caret), width)
 	}
 	out := []string{head}
+	if v.gate != nil {
+		g := v.gate.Gate()
+		out = append(out, k.Truncate(k.Paint(kit.ToneMuted, "  "+v.spec.Msg("gate", g.InFlight, g.Limit, g.Max, g.Waiting)), width))
+	}
 	if v.N == 0 {
 		return append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("none")))
 	}

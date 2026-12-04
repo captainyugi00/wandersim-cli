@@ -17,7 +17,7 @@ type gateProbe struct {
 	acquired, inUse atomic.Int64
 }
 
-func (g *gateProbe) acquire(ctx context.Context) (func(), error) {
+func (g *gateProbe) acquire(ctx context.Context) (func(error), error) {
 	t := time.NewTimer(g.wait)
 	defer t.Stop()
 	select {
@@ -27,7 +27,7 @@ func (g *gateProbe) acquire(ctx context.Context) (func(), error) {
 	}
 	g.acquired.Add(1)
 	g.inUse.Add(1)
-	return func() { g.inUse.Add(-1) }, nil
+	return func(error) { g.inUse.Add(-1) }, nil
 }
 
 // TestGateWaitIsNotAStall: queueing for a slot longer than the

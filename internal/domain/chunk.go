@@ -51,9 +51,13 @@ type DoneChunk struct{ Reason StopReason }
 // ignores it.
 type Reconnecting struct {
 	Attempt int
-	Max     int
-	Delay   time.Duration
-	Reason  string
+	// Max caps the attempts; 0 when only time bounds them.
+	Max    int
+	Delay  time.Duration
+	Reason string
+	// Upstream says the model server is overloaded or unreachable (429,
+	// 502, 503), rather than the connection failing.
+	Upstream bool
 }
 
 // Resumed says a retried stream picked up where the broken one stopped;

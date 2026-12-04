@@ -253,7 +253,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	if err != nil {
 		return nil, err
 	}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, text.Working, unverified, land, worlds)
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, gatedStatus{traced(d.Trace), rt.gate}, keys, text.Working, unverified, land, worlds)
 	if err != nil {
 		return nil, err
 	}
@@ -507,7 +507,12 @@ func runtimeManual(cfg config.Config, agent domain.AgentID, specs []domain.ToolS
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.
-func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO, u updates) error {
+func runShell(parent context.Context, cfg config.Config, d dirs, stdio IO, u updates) error {
+	// A signal ends the shell's context with a cause, so the work it
+	// cancels says the shell closed rather than "context canceled".
+	ctx, shut := context.WithCancelCause(context.WithoutCancel(parent))
+	defer shut(nil)
+	defer context.AfterFunc(parent, func() { shut(domain.ErrShutdown) })()
 	sh, err := newShell(ctx, cfg, d)
 	if err != nil {
 		return err

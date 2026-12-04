@@ -249,14 +249,18 @@ const (
 	RunVerifying
 	// RunDone: every layer passed.
 	RunDone
-	// RunFailed: a layer failed, or the run could not start.
+	// RunPartial: it ran to the end, but some steps failed or were
+	// skipped while others passed (swarm.on_step_failure continue).
+	RunPartial
+	// RunFailed: no step passed, a layer halted, or the run could not
+	// start.
 	RunFailed
 	// RunCancelled: stopped by the user or the shell.
 	RunCancelled
 )
 
 var runStatuses = enum.New[RunStatus]("run status",
-	"planning", "running", "verifying", "done", "failed", "cancelled")
+	"planning", "running", "verifying", "done", "partial", "failed", "cancelled")
 
 func (s RunStatus) String() string                { return runStatuses.Name(s) }
 func (s RunStatus) Valid() bool                   { return runStatuses.Valid(s) }

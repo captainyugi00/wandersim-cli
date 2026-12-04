@@ -38,14 +38,15 @@ const (
 )
 
 // GaveUpError is returned once the retry budget is spent. Err is the
-// last failure.
+// last failure; Elapsed how long the call kept trying.
 type GaveUpError struct {
 	Attempts int
+	Elapsed  time.Duration
 	Err      error
 }
 
 func (e *GaveUpError) Error() string {
-	return fmt.Sprintf("resilience: gave up after %d attempts: %v", e.Attempts, e.Err)
+	return fmt.Sprintf("resilience: gave up after %d attempts over %s: %v", e.Attempts, e.Elapsed.Round(time.Second), e.Err)
 }
 
 func (e *GaveUpError) Unwrap() error { return e.Err }
@@ -58,16 +59,18 @@ type Deps struct {
 	// Jitter returns a uniformly random duration in [0, ceiling].
 	Jitter func(ceiling time.Duration) time.Duration
 	// Gate, if set, admits each try: it waits for a slot and returns its
-	// release. The wait comes before the first-byte watchdog starts, so
-	// queueing behind other agents never counts as a stalled upstream,
-	// and no slot is held while backing off between tries.
-	Gate func(ctx context.Context) (release func(), err error)
+	// release, which hears how the try ended (nil when it succeeded) so
+	// the gate can adapt its limit. The wait comes before the first-byte
+	// watchdog starts, so queueing behind other agents never counts as a
+	// stalled upstream, and no slot is held while backing off between
+	// tries.
+	Gate func(ctx context.Context) (release func(outcome error), err error)
 }
 
 // admit waits for the gate, if there is one.
-func (d Deps) admit(ctx context.Context) (release func(), err error) {
+func (d Deps) admit(ctx context.Context) (release func(outcome error), err error) {
 	if d.Gate == nil {
-		return func() {}, nil
+		return func(error) {}, nil
 	}
 	return d.Gate(ctx)
 }
@@ -82,7 +85,7 @@ func sleep(ctx context.Context, d time.Duration) error {
 	defer t.Stop()
 	select {
 	case <-ctx.Done():
-		return ctx.Err()
+		return context.Cause(ctx)
 	case <-t.C:
 		return nil
 	}
@@ -129,12 +132,12 @@ func (p *Provider) Models(ctx context.Context) ([]domain.Model, error) {
 }
 
 // listModels runs one Models try through the gate.
-func (p *Provider) listModels(ctx context.Context) ([]domain.Model, error) {
+func (p *Provider) listModels(ctx context.Context) (models []domain.Model, err error) {
 	release, err := p.deps.admit(ctx)
 	if err != nil {
 		return nil, err
 	}
-	defer release()
+	defer func() { release(err) }()
 	return p.inner.Models(ctx)
 }
 
@@ -167,7 +170,10 @@ func (p *Provider) Stream(ctx context.Context, req domain.Request) iter.Seq2[dom
 				}
 				return
 			}
-			notice := domain.Reconnecting{Attempt: attempt + 1, Max: p.cfg.Attempts, Delay: d, Reason: failure.Error()}
+			notice := domain.Reconnecting{
+				Attempt: attempt + 1, Max: p.cfg.Attempts, Delay: d, Reason: failure.Error(),
+				Upstream: ports.IsOverloaded(failure),
+			}
 			if !t.flush() || !yield(notice, nil) {
 				return
 			}
@@ -187,7 +193,7 @@ func (p *Provider) try(ctx context.Context, req domain.Request, t *turn) (done b
 	if err != nil {
 		return false, err
 	}
-	defer release()
+	defer func() { release(err) }()
 	actx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	wd := newWatchdog(cancel, p.cfg.FirstByteTimeout.Std())

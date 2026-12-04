@@ -95,7 +95,8 @@ func (m *Model) streamAside(src source) tea.Cmd {
 // open starts pulling src and shows its live entry at the bottom.
 func (m *Model) open(src source) *turn {
 	ctx, cause := context.WithCancelCause(m.opts.context())
-	cancel := func() { cause(nil) }
+	// A turn that ends on its own leaves work it started knowing why.
+	cancel := func() { cause(domain.ErrTurnEnded) }
 	m.turnSeq++
 	entry := m.newEntry()
 	next, stop := iter.Pull2(src(ctx))
@@ -229,12 +230,12 @@ func (m *Model) endTurn(state turnState, failure string) {
 func (m *Model) interrupt() {
 	if m.turn != nil {
 		m.turn.interrupted = true
-		m.turn.cancel()
+		m.turn.cause(domain.ErrInterrupted)
 		return
 	}
 	for _, a := range m.asides {
 		a.interrupted = true
-		a.cancel()
+		a.cause(domain.ErrInterrupted)
 	}
 }
 

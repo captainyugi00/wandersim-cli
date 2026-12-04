@@ -73,6 +73,29 @@ func TestStatusWidths(t *testing.T) {
 	}
 }
 
+// gatedList is a status host that reports the account gate.
+type gatedList struct {
+	settingsList
+	state *GateState
+}
+
+func (g gatedList) Gate() GateState { return *g.state }
+
+// TestStatusShowsTheGate: /status shows the account gate's adaptive
+// limit live, above the settings, and keeps its height.
+func TestStatusShowsTheGate(t *testing.T) {
+	state := &GateState{Limit: 4, Max: 8, InFlight: 3, Waiting: 2}
+	v := openStatus(t, gatedList{statusSettings(), state}, 6)
+	lines := strings.Split(renderAt(t, v, 72), "\n")
+	if len(lines) != 6 || !strings.Contains(lines[1], "3 in flight · adaptive limit 4 of 8") || !strings.Contains(lines[1], "2 waiting") {
+		t.Fatalf("gate line:\n%s", strings.Join(lines, "\n"))
+	}
+	state.Limit = 2
+	if out := renderAt(t, v, 72); !strings.Contains(out, "limit 2 of 8") {
+		t.Fatalf("the gate line is live:\n%s", out)
+	}
+}
+
 func TestStatusScrollsAndFilters(t *testing.T) {
 	many := make(settingsList, 0, 200)
 	for i := range 200 {

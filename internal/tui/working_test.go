@@ -70,6 +70,9 @@ func TestWorkingLineGolden(t *testing.T) {
 		{name: "retrying", animate: true, at: 3 * time.Second, chunks: []domain.Chunk{
 			domain.TextDelta{Text: runes(80)}, domain.Reconnecting{Attempt: 2, Max: 6, Delay: 4 * time.Second},
 		}},
+		{name: "upstream_retrying", animate: true, at: 3 * time.Second, chunks: []domain.Chunk{
+			domain.TextDelta{Text: runes(80)}, domain.Reconnecting{Attempt: 4, Delay: 12 * time.Second, Upstream: true},
+		}},
 		{name: "full_breakdown", animate: true, at: 72 * time.Second, chunks: []domain.Chunk{
 			domain.ThinkingDelta{Text: runes(80)}, domain.UsageChunk{Usage: usage}, domain.TextDelta{Text: runes(40)},
 		}},

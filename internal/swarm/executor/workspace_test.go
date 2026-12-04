@@ -166,11 +166,16 @@ func TestMergeConflictFailsTheStep(t *testing.T) {
 	rec := &recorder{}
 	p := buildPlan(t, step("a"), step("b"), step("next", "a", "b"))
 	res, err := spaceRig(t, w, sp, rec).Run(context.Background(), p)
-	if !errors.Is(err, ErrLayerFailed) || !errors.Is(err, ErrMerge) {
+	// The conflicting step fails; its sibling's work stays merged, and
+	// the step that needed both is skipped.
+	if !errors.Is(err, domain.ErrPartial) {
 		t.Fatalf("err = %v", err)
 	}
-	if len(res.Layers) != 1 || slices.Contains(w.log, "start:next") {
-		t.Fatal("a later layer ran after a merge conflict")
+	if b := res.Layers[0].Steps[1]; !errors.Is(b.Err, ErrMerge) || res.Layers[0].Steps[0].Err != nil {
+		t.Fatalf("layer 1 %+v", res.Layers[0].Steps)
+	}
+	if len(res.Layers) != 2 || !errors.Is(res.Layers[1].Steps[0].Err, ErrSkipped) || slices.Contains(w.log, "start:next") {
+		t.Fatal("the step depending on the merge conflict ran")
 	}
 	var verdict string
 	for _, e := range rec.all() {
