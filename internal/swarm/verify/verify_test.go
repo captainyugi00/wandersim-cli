@@ -227,7 +227,7 @@ func TestShellRunner(t *testing.T) {
 		if dir == "" {
 			dir = shared
 		}
-		return tools.Shell(dir, slots{}, cfg)
+		return tools.Shell(dir, slots{}, cfg, nil)
 	})
 	v := Commands(map[string]string{"build": "echo built"}, r)[0]
 	if got := v.Verify(context.Background(), Target{Agent: "a"}, nil); !got.Passed {

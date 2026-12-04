@@ -297,7 +297,7 @@ func (k *toolkit) rooted(dir string, cps fsbroker.Checkpointer) (*tools.Set, *fs
 	if err != nil {
 		return nil, nil, err
 	}
-	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools)), k.shared...)
+	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools, k.rt.procs)), k.shared...)
 	set, err := tools.NewSet(k.cat, all...)
 	if err != nil {
 		_ = br.Close()

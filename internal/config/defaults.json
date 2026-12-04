@@ -193,6 +193,13 @@
     "capacity": 16,
     "max_letter": "4KiB"
   },
+  "processes": {
+    "max_finished": 50,
+    "max_command": 200,
+    "tail": "4KiB",
+    "long_after": "30s",
+    "stale_after": "1m"
+  },
   "roster": {
     "history": "16KiB",
     "max_agents": 2048,
