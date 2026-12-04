@@ -14,20 +14,23 @@ const TextFile = "text.json"
 // Text is every user-facing string the shell shows. Fields ending in a
 // format verb are fmt templates.
 type Text struct {
-	Brand         string `json:"brand"`
-	Name          string `json:"name"`
-	Placeholder   string `json:"placeholder"`
-	Untitled      string `json:"untitled"`
-	HeaderGoal    string `json:"header_goal"`
-	NoModel       string `json:"no_model"`
-	StatusEffort  string `json:"status_effort"`
-	StatusTokens  string `json:"status_tokens"`
-	StatusContext string `json:"status_context"`
-	StatusUpdate  string `json:"status_update"`
-	StatusUpdated string `json:"status_updated"`
-	ScrollMore    string `json:"scroll_more"`
-	Thinking      string `json:"thinking"`
-	Welcome       string `json:"welcome"`
+	Brand       string `json:"brand"`
+	Name        string `json:"name"`
+	Placeholder string `json:"placeholder"`
+	// PlaceholderBusy is the prompt's hint while a turn runs: the keys
+	// that queue, send now and interrupt.
+	PlaceholderBusy string `json:"placeholder_busy"`
+	Untitled        string `json:"untitled"`
+	HeaderGoal      string `json:"header_goal"`
+	NoModel         string `json:"no_model"`
+	StatusEffort    string `json:"status_effort"`
+	StatusTokens    string `json:"status_tokens"`
+	StatusContext   string `json:"status_context"`
+	StatusUpdate    string `json:"status_update"`
+	StatusUpdated   string `json:"status_updated"`
+	ScrollMore      string `json:"scroll_more"`
+	Thinking        string `json:"thinking"`
+	Welcome         string `json:"welcome"`
 	// Streaming turns.
 	ThinkingFolded string `json:"thinking_folded"`
 	Working        string `json:"working"`
@@ -84,6 +87,13 @@ type Text struct {
 	UnknownCommand string `json:"unknown_command"`
 	CommandUsage   string `json:"command_usage"`
 	Busy           string `json:"busy"`
+	// The queue of prompts sent while a turn runs: its title (count),
+	// its keys (edit, drop, clear), the overflow line, and the notice
+	// when it is full (size, drop key).
+	QueueTitle string `json:"queue_title"`
+	QueueHint  string `json:"queue_hint"`
+	QueueMore  string `json:"queue_more"`
+	QueueFull  string `json:"queue_full"`
 	// NoEditor says no editor is set for a command that opens one.
 	NoEditor string `json:"no_editor"`
 	// NoPrompt is the banner shown while the model has no system prompt.

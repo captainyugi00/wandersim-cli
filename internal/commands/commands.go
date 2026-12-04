@@ -75,6 +75,10 @@ type Entry struct {
 	Args        []Arg  `json:"args"`
 	// Messages are the command's own copy, by key, as format strings.
 	Messages map[string]string `json:"messages"`
+	// MidTurn marks a command that is safe while a turn runs, such as a
+	// view or a theme change: it runs at once. Any other command typed
+	// while a turn runs waits in the shell's queue for its turn.
+	MidTurn bool `json:"mid_turn"`
 }
 
 // Msg formats the message key. A missing key renders as the key itself,
@@ -212,6 +216,18 @@ func (s *Set) Spec(name Name) (Spec, bool) {
 		return Spec{}, false
 	}
 	return s.specs[i], true
+}
+
+// MidTurn reports whether the command line input may run while a turn
+// runs. A line that does not name a known command runs at once too, so
+// its error shows straight away.
+func (s *Set) MidTurn(input string) bool {
+	name, _, err := Parse(input)
+	if err != nil {
+		return true
+	}
+	spec, ok := s.Spec(name)
+	return !ok || spec.MidTurn
 }
 
 // IsCommand reports whether input is meant as a command.

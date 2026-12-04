@@ -7,7 +7,8 @@
         "kind": "text",
         "description": "the command to describe"
       }
-    ]
+    ],
+    "mid_turn": true
   },
   "model": {
     "description": "pick the model",
@@ -65,7 +66,8 @@
       "title": "theme",
       "hint": "↑↓ previews · enter keeps · esc reverts",
       "set": "theme · %s"
-    }
+    },
+    "mid_turn": true
   },
   "rename": {
     "description": "rename the session",
@@ -104,7 +106,8 @@
       "budget": "of %s",
       "goroutines": "goroutines",
       "handles": "open handles"
-    }
+    },
+    "mid_turn": true
   },
   "context": {
     "description": "see what fills the context window",
@@ -116,7 +119,8 @@
       "messages": "conversation",
       "free": "free",
       "window": "%s · %s of %s tokens"
-    }
+    },
+    "mid_turn": true
   },
   "compact": {
     "description": "summarize the context to free space",
@@ -245,7 +249,8 @@
       "up_to_date": "already on the newest release",
       "dev_build": "development builds do not update themselves; install a release",
       "error": "update failed, nothing changed: %v"
-    }
+    },
+    "mid_turn": true
   },
   "goal": {
     "description": "set a goal the agent keeps in view",
@@ -335,7 +340,8 @@
       "hint": "↑↓ agent · enter focuses it · t thinking · esc closes",
       "limit": "the demo runs 1 to %d agents",
       "failed": "the world could not open: %v"
-    }
+    },
+    "mid_turn": true
   },
   "agents": {
     "description": "every agent, live: watch one work and talk to it",
@@ -366,7 +372,8 @@
       "heard": "from %s:",
       "you": "you",
       "everyone": "everyone"
-    }
+    },
+    "mid_turn": true
   },
   "diff": {
     "description": "every worktree's changes, live, file by file like a pull request",
@@ -393,7 +400,8 @@
       "change_added": "A",
       "change_deleted": "D",
       "change_renamed": "R"
-    }
+    },
+    "mid_turn": true
   },
   "prompts": {
     "description": "write system prompts and pick one per model",

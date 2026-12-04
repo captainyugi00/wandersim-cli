@@ -63,7 +63,9 @@ func keyMsg(k string) tea.KeyPressMsg {
 		"backspace": {Code: tea.KeyBackspace}, "pgup": {Code: tea.KeyPgUp}, "pgdown": {Code: tea.KeyPgDown},
 		"end": {Code: tea.KeyEnd}, "ctrl+end": {Code: tea.KeyEnd, Mod: tea.ModCtrl}, "ctrl+w": {Code: 'w', Mod: tea.ModCtrl},
 		"ctrl+c": {Code: 'c', Mod: tea.ModCtrl}, "ctrl+home": {Code: tea.KeyHome, Mod: tea.ModCtrl},
-		"home": {Code: tea.KeyHome},
+		"home": {Code: tea.KeyHome}, "esc": {Code: tea.KeyEscape},
+		"ctrl+enter": {Code: tea.KeyEnter, Mod: tea.ModCtrl}, "alt+enter": {Code: tea.KeyEnter, Mod: tea.ModAlt},
+		"ctrl+x": {Code: 'x', Mod: tea.ModCtrl}, "alt+x": {Code: 'x', Mod: tea.ModAlt},
 	}
 	if key, ok := special[k]; ok {
 		return tea.KeyPressMsg(key)

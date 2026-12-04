@@ -2,9 +2,12 @@
   "submit": [
     "enter"
   ],
+  "send_now": [
+    "ctrl+enter",
+    "alt+enter"
+  ],
   "newline": [
     "shift+enter",
-    "alt+enter",
     "ctrl+j"
   ],
   "quit": [
@@ -97,5 +100,11 @@
   ],
   "agents": [
     "ctrl+a"
+  ],
+  "unqueue": [
+    "ctrl+x"
+  ],
+  "clear_queue": [
+    "alt+x"
   ]
 }

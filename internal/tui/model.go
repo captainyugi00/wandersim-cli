@@ -128,6 +128,8 @@ type Model struct {
 	blink int
 
 	palette palette
+	// queue holds prompts sent while a turn runs.
+	queue queue
 	// panel is the view a command opened, if any; waking is set while a
 	// still panel's Wait runs.
 	panel  commands.View
@@ -324,6 +326,14 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return nil
 	case ActSubmit:
 		return m.submit()
+	case ActSendNow:
+		return m.send(true)
+	case ActUnqueue:
+		m.unqueue()
+		return nil
+	case ActClearQueue:
+		m.queue.items, m.queue.jump = nil, false
+		return nil
 	case ActRetry:
 		if m.turn == nil && m.failed != nil {
 			return m.stream(m.failed)
@@ -382,7 +392,9 @@ func (m *Model) edit(act Action) {
 	case ActNewline:
 		e.Insert("\n")
 	case ActUp:
-		if !e.Up() {
+		// On an empty prompt, up takes back the last queued message
+		// before it walks the history.
+		if !m.editQueued() && !e.Up() {
 			m.recallHistory(-1)
 		}
 	case ActDown:
@@ -470,28 +482,8 @@ func (m *Model) click(ev tea.Mouse) tea.Cmd {
 	return nil
 }
 
-func (m *Model) submit() tea.Cmd {
-	text := strings.TrimSpace(m.editor.Value())
-	isCommand := m.opts.Commands != nil && commands.IsCommand(text)
-	if text == "" || (m.turn != nil && !isCommand) {
-		// One turn at a time: the draft stays until the answer ends.
-		return nil
-	}
-	m.history = append(m.history, text)
-	if over := len(m.history) - m.opts.UI.HistorySize; over > 0 {
-		m.history = m.history[over:]
-	}
-	m.recall, m.draft = len(m.history), ""
-	m.editor.Reset()
-	m.syncPalette()
-	if isCommand {
-		m.transcript.Bottom()
-		return tea.Batch(m.resetCaret(), m.runCommand(text))
-	}
-	m.transcript.Append(&UserEntry{Text: text})
-	m.transcript.Bottom()
-	return tea.Batch(m.resetCaret(), m.startTurn(text))
-}
+// submit sends the prompt, or queues it while a turn runs.
+func (m *Model) submit() tea.Cmd { return m.send(false) }
 
 func (m *Model) editorView() editorView {
 	k := m.opts.Kit
@@ -499,7 +491,7 @@ func (m *Model) editorView() editorView {
 	prefix := k.Paint(kit.TonePrimary, g.Cursor) + " "
 	return editorView{
 		prefix: prefix, cont: spaces(kit.Width(prefix)),
-		placeholder: m.opts.Text.Placeholder, caretOn: m.caretOn, maxRows: m.opts.UI.PromptMaxRows,
+		placeholder: m.placeholder(), caretOn: m.caretOn, maxRows: m.opts.UI.PromptMaxRows,
 	}
 }
 
@@ -507,7 +499,8 @@ func (m *Model) promptLines() []string {
 	return m.editor.Render(m.opts.Kit, m.width, m.editorView())
 }
 
-// footerLines are the palette, if open, and the prompt.
+// footerLines are the open view or the palette, the loop and banner
+// lines, the queue, and the prompt.
 func (m *Model) footerLines() []string {
 	above := m.viewLines()
 	if above == nil {
@@ -518,6 +511,7 @@ func (m *Model) footerLines() []string {
 			above = append(above, line)
 		}
 	}
+	above = append(above, m.queueLines()...)
 	return append(above, m.promptLines()...)
 }
 

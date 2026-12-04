@@ -179,3 +179,37 @@ func TestShippedCatalogue(t *testing.T) {
 		t.Fatal("help must be in the catalogue")
 	}
 }
+
+func TestMidTurn(t *testing.T) {
+	cat, err := LoadCatalogue(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmds := make([]Command, 0, len(cat))
+	for name := range cat {
+		cmds = append(cmds, echo(name))
+	}
+	s, err := NewSet(cat, cmds...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, tt := range []struct {
+		line string
+		want bool
+	}{
+		{"/help", true},
+		{"/color forest", true},
+		{"/context", true},
+		{"/agents", true},
+		{"/clear", false},
+		{"/compact", false},
+		{"/loop 5m check", false},
+		{"/resume", false},
+		{"/nope", true},      // unknown: runs at once to show the error
+		{"/rename 'x", true}, // unparsable: the same
+	} {
+		if got := s.MidTurn(tt.line); got != tt.want {
+			t.Errorf("MidTurn(%q) = %v, want %v", tt.line, got, tt.want)
+		}
+	}
+}

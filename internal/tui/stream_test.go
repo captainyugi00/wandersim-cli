@@ -226,18 +226,6 @@ func TestInterrupt(t *testing.T) {
 	}
 }
 
-func TestOneTurnAtATime(t *testing.T) {
-	m := testModel(t, fullTurn())
-	typeText(m, "first")
-	cmd := pressCmd(m, "enter")
-	typeText(m, "second")
-	press(m, "enter")
-	if m.editor.Value() != "second" {
-		t.Fatal("a prompt sent during a turn must wait in the editor")
-	}
-	drive(m, cmd)
-}
-
 func TestRiseSettles(t *testing.T) {
 	text, shown := testModel(t, nil).opts.Text, false
 	e := newLiveEntry(&text, &shown)

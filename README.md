@@ -98,9 +98,13 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 |---|---|
 | `ctrl+t` | show or hide model thinking (click a thinking header to toggle one turn) |
 | `esc` | interrupt the running answer |
+| `enter` while an answer runs | queue the message; queued messages go one by one when it ends |
+| `ctrl+enter` (or `alt+enter`) | interrupt the answer and send the prompt now, ahead of the queue |
+| `up` on an empty prompt | take back the last queued message to edit it |
+| `ctrl+x` / `alt+x` | drop the last queued message / clear the queue |
 | `ctrl+r` | retry after a failed answer |
 | `pgup` / `pgdown`, wheel | scroll; `ctrl+end` follows new output again |
-| `up` / `down` | recall earlier prompts |
+| `up` / `down` | recall earlier prompts (once the queue is empty) |
 | `ctrl+o` | show or hide the live page view while agents browse |
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |

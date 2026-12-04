@@ -29,6 +29,11 @@
       "shades": 12,
       "shot_width": 240,
       "colors": "truecolor"
+    },
+    "queue": {
+      "max": 20,
+      "rows": 4,
+      "drain": "success"
     }
   },
   "runtime": {
