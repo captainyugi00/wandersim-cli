@@ -111,6 +111,13 @@ type Pages interface {
 	Publish(f domain.PageFrame)
 }
 
+// browserPrefix starts the name of every browser tool.
+const browserPrefix = "browser_"
+
+// Browsing reports whether name is a browser tool. They are hidden while
+// obscura is not installed, so no agent calls a tool that cannot work.
+func Browsing(name domain.ToolName) bool { return strings.HasPrefix(string(name), browserPrefix) }
+
 // Browser returns the browsing tools. Each acts only on sites the user
 // allows, holds a net slot while it talks to the browser, and caps its
 // result at browser.max_result.

@@ -31,7 +31,7 @@ func TestAgainstObscura(t *testing.T) {
 		t.Skipf("set %s=1 with obscura on PATH to run against a real browser", integrationEnv)
 	}
 	cfg := config.Defaults().Browser
-	m := obscura.New(obscura.FromConfig(cfg, nil))
+	m := obscura.New(obscura.FromConfig(cfg, "", nil))
 	defer m.Close()
 	if _, err := m.Locate(); err != nil {
 		t.Skip(err)

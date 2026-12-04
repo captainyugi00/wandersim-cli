@@ -131,6 +131,18 @@ A Python that already has wreq 0.13 (`transport.python`) is used as is;
 set `transport.bootstrap.enabled` to `false` to never create the private
 environment.
 
+### The browser
+
+Agents browse through [obscura](https://github.com/h4ckf0r0day/obscura)
+([ADR 0005](docs/adr/0005-browser-automation-through-obscura.md)).
+`wandersim setup` installs a pinned obscura release, downloaded through
+the sidecar and checked against its SHA-256 before it is unpacked, under
+`~/.wandersim/bin/obscura-<version>-<variant>/`; it never changes your
+`PATH`. An obscura named by `browser.obscura` or found on `PATH` wins.
+`browser.variant` picks the build (`plain`, `no-render`, `stealth`,
+`no-render-stealth`), and `browser.provision: false` turns the install
+off. Without obscura the browser tools are not offered to the model.
+
 ### Check the install
 
 ```sh

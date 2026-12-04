@@ -52,6 +52,9 @@ type shell struct {
 	runner tui.Runner
 	runs   *runs.Manager
 	close  func()
+	// browserReady offers browsing once setup installs obscura in the
+	// background: the main agent's manual is rendered again.
+	browserReady func()
 }
 
 // dirs are where a shell keeps state and where its agents work.
@@ -181,7 +184,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		cps.Bind(sess.ID())
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
-			Prompts: builtin, Tools: permission.Guard(toolset.Consenting(sess.ID(), mainAgent, gate), gate, mainAgent),
+			Prompts: builtin, Tools: rt.browsing.visible(permission.Guard(toolset.Consenting(sess.ID(), mainAgent, gate), gate, mainAgent)),
 			Inbox: mainBox, Env: env.at(""),
 		}
 		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
@@ -240,12 +243,22 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		return nil, err
 	}
 	// Every agent starts with the runtime manual, generated from the
-	// registries just built.
-	guide, err := runtimeManual(cfg, mainAgent, toolset.For(mainAgent).Specs(), cmds.Specs())
+	// registries just built and the tools it is offered: without obscura,
+	// no browser tools and no browsing section. It is rendered again when
+	// setup installs obscura in the background.
+	mainManual := func() (string, error) {
+		return runtimeManual(cfg, mainAgent, rt.browsing.visible(toolset.For(mainAgent)).Specs(), cmds.Specs())
+	}
+	guide, err := mainManual()
 	if err != nil {
 		return nil, err
 	}
 	ctl.SetSystem(guide)
+	browserReady := func() {
+		if guide, err := mainManual(); err == nil {
+			ctl.SetSystem(guide)
+		}
+	}
 	// The model starts swarms with the spawn tools. Step agents get the
 	// session's swarm gate, their own manual, the spawn tools only while
 	// swarm.nesting allows, and, when they write, tools rooted in a
@@ -254,10 +267,10 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		tools: kit.at(toolset),
 		may:   spawn.MaySpawn,
 		guard: func(t chat.Tools, id domain.AgentID) chat.Tools {
-			return permission.Guard(t, swarmGate.Load(), id)
+			return rt.browsing.visible(permission.Guard(t, swarmGate.Load(), id))
 		},
 		manual: func(id domain.AgentID) (string, error) {
-			return runtimeManual(cfg, id, spawnable(toolset.For(id), id, spawn.MaySpawn).Specs(), cmds.Specs())
+			return runtimeManual(cfg, id, rt.browsing.visible(spawnable(toolset.For(id), id, spawn.MaySpawn)).Specs(), cmds.Specs())
 		},
 		settings: func() chat.Settings { return swarmSettings(ctl.Settings(), cfg.Swarm) },
 		prompts:  builtin,
@@ -306,7 +319,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 			return wordmark.New(hero, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // visual noise, not a secret
 		},
 	})
-	return &shell{model: m, rt: rt, trees: trees, runner: route, runs: mgr, close: closeAll}, nil
+	return &shell{model: m, rt: rt, trees: trees, runner: route, runs: mgr, close: closeAll, browserReady: browserReady}, nil
 }
 
 // newTools builds the coding toolset over a broker rooted at workspace
@@ -470,7 +483,8 @@ func runtimeManual(cfg config.Config, agent domain.AgentID, specs []domain.ToolS
 		list = append(list, manual.Command{Usage: c.Usage(), Description: c.Description})
 	}
 	spawn := slices.ContainsFunc(specs, func(s domain.ToolSpec) bool { return tools.Spawning(s.Name) })
-	return m.Render(manual.Data{Agent: agent, Tools: specs, Commands: list, Config: cfg, Spawn: spawn})
+	browse := slices.ContainsFunc(specs, func(s domain.ToolSpec) bool { return tools.Browsing(s.Name) })
+	return m.Render(manual.Data{Agent: agent, Tools: specs, Commands: list, Config: cfg, Spawn: spawn, Browser: browse})
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.
@@ -486,7 +500,10 @@ func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO, u update
 	bg, stopBg := context.WithCancel(ctx)
 	defer stopBg()
 	u.watch(bg, sh.rt.gov, p.Send)
-	provisionInBackground(bg, cfg, newPyEnv(cfg.Transport, d.State), sh.rt.gov, p.Send)
+	provisionInBackground(bg, cfg, newPyEnv(cfg.Transport, d.State), sh.rt.gov, p.Send, backgroundBrowser{
+		kit: sh.rt.browsing.kit, state: sh.rt.browsing, tr: sh.rt.transport, maxRedirects: cfg.Update.MaxRedirects,
+		ready: sh.browserReady,
+	})
 	_, err = p.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		// Interrupted from outside (signal): a normal way to leave.

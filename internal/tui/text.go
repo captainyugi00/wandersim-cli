@@ -46,6 +46,10 @@ type Text struct {
 	// provisioned; StatusSetupFailed when that fails.
 	StatusSetup       string `json:"status_setup"`
 	StatusSetupFailed string `json:"status_setup_failed"`
+	// StatusBrowser is shown while obscura is installed in the
+	// background; StatusBrowserFailed when that fails.
+	StatusBrowser       string `json:"status_browser"`
+	StatusBrowserFailed string `json:"status_browser_failed"`
 	// ModeHint follows the permission mode on the mode line.
 	ModeHint string `json:"mode_hint"`
 	// The thread list under the mode line.

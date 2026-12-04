@@ -68,11 +68,12 @@ func testRig(t *testing.T, py fakePython, sidecarErr error, keys ports.KeySource
 	env := py.env(t, cfg)
 	return doctorRig{
 		cfg: cfg, stateDir: filepath.Join(t.TempDir(), "state"), text: doctorText(t),
-		updates: updates{cfg: cfg, info: buildinfo.Info{Version: "dev"}},
-		env:     env,
-		sidecar: func(context.Context) (string, error) { return env.Pinned(), sidecarErr },
-		obscura: func() (string, error) { return "", errors.New("not installed") },
-		keys:    keys, keyEnv: "WANDERSIM_API_KEY", goos: "linux",
+		updates:        updates{cfg: cfg, info: buildinfo.Info{Version: "dev"}},
+		env:            env,
+		sidecar:        func(context.Context) (string, error) { return env.Pinned(), sidecarErr },
+		obscura:        func() (string, error) { return "", errors.New("not installed") },
+		obscuraVersion: func(context.Context, string) (string, error) { return "", errors.New("not run") },
+		keys:           keys, keyEnv: "WANDERSIM_API_KEY", goos: "linux",
 	}
 }
 
@@ -174,7 +175,7 @@ func TestSetup(t *testing.T) {
 			cfg := config.Defaults()
 			cfg.Transport.Bootstrap.Enabled = !tc.disable
 			var out, errOut bytes.Buffer
-			code := runSetup(context.Background(), nil, IO{Out: &out, Err: &errOut}, cfg, tc.py.env(t, cfg))
+			code := runSetup(context.Background(), nil, IO{Out: &out, Err: &errOut}, cfg, tc.py.env(t, cfg), onPathBrowser(t))
 			all := out.String() + errOut.String()
 			if code != tc.code || !strings.Contains(all, tc.want) {
 				t.Fatalf("exit %d, want %d; output:\n%s", code, tc.code, all)

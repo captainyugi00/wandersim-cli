@@ -61,6 +61,9 @@ type stack struct {
 	// obscura is the one browser process every agent shares; it starts
 	// on the first browser call (docs/adr/0005).
 	obscura *obscura.Manager
+	// browsing says whether obscura is installed; while it is not, the
+	// browser tools are hidden.
+	browsing *browserState
 	// browser drives pages in obscura over CDP; pages carries what it
 	// shows to the live page view.
 	browser ports.Browser
@@ -106,6 +109,10 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	if err != nil {
 		return nil, err
 	}
+	bk, err := newBrowserKit(cfg.Browser, stateDir)
+	if err != nil {
+		return nil, err
+	}
 	clock, ids := ports.SystemClock{}, ports.RandomIDs{}
 	tr := &lazyTransport{cfg: cfg.Transport, stateDir: stateDir}
 	keys := newKeys(cfg, stateDir)
@@ -130,7 +137,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	live := liveness.New(liveness.OptionsFrom(cfg.Liveness, clock, events))
 	live.Follow(beats.C())
 	m := meter.New()
-	browserProc := obscura.New(obscura.FromConfig(cfg.Browser, m))
+	browserProc := obscura.New(bk.options(m))
 	// The journal keeps recent events for read_events, without the
 	// token-by-token stream.
 	recent, err := events.Subscribe(cfg.Bus.SubscriberBuffer, func(e domain.Event) bool {
@@ -166,6 +173,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		gov:        governor.New(ctx, cfg.Runtime, nil),
 		live:       live,
 		obscura:    browserProc,
+		browsing:   newBrowserState(bk),
 		procs:      newProcs(cfg.Processes, secrets, clock),
 		browser: cdp.New(obscuraSource{browserProc}, cdp.Options{
 			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,

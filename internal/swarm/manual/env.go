@@ -25,6 +25,15 @@ type Git struct {
 	Dirty bool
 }
 
+// Browser is what the environment says about browsing.
+type Browser struct {
+	// Available is set when obscura was found and the browser tools are
+	// offered.
+	Available bool
+	// Version is obscura's, when known.
+	Version string
+}
+
 // Facts are where an agent runs. The caller gathers them, so a test can
 // render any OS and shell without reading the host.
 type Facts struct {
@@ -36,6 +45,7 @@ type Facts struct {
 	Git                      Git
 	Today                    time.Time
 	Model                    domain.ModelID
+	Browser                  Browser
 }
 
 // Env is the parsed environment template.

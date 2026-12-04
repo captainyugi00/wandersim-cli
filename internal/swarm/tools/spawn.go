@@ -96,6 +96,37 @@ func Hide(t chat.Tools, hide func(domain.ToolName) bool) chat.Tools {
 	return hidden{inner: t, specs: specs, hide: hide}
 }
 
+// HideWhile is Hide while active reports true. It is asked on every
+// call, so the tools come back as soon as it turns false.
+func HideWhile(t chat.Tools, hide func(domain.ToolName) bool, active func() bool) chat.Tools {
+	return hiddenWhile{inner: t, hide: hide, active: active}
+}
+
+type hiddenWhile struct {
+	inner  chat.Tools
+	hide   func(domain.ToolName) bool
+	active func() bool
+}
+
+func (h hiddenWhile) Specs() []domain.ToolSpec {
+	if !h.active() {
+		return h.inner.Specs()
+	}
+	return slices.DeleteFunc(slices.Clone(h.inner.Specs()), func(s domain.ToolSpec) bool { return h.hide(s.Name) })
+}
+
+func (h hiddenWhile) Run(ctx context.Context, call domain.ToolCall) domain.ToolResult {
+	if h.active() && h.hide(call.Name) {
+		return unknownTool(call)
+	}
+	return h.inner.Run(ctx, call)
+}
+
+// unknownTool is the result of a call to a hidden tool.
+func unknownTool(call domain.ToolCall) domain.ToolResult {
+	return domain.ToolResult{CallID: call.ID, Content: ErrUnknown.Error() + ": " + string(call.Name), IsError: true}
+}
+
 type hidden struct {
 	inner chat.Tools
 	specs []domain.ToolSpec
@@ -106,7 +137,7 @@ func (h hidden) Specs() []domain.ToolSpec { return h.specs }
 
 func (h hidden) Run(ctx context.Context, call domain.ToolCall) domain.ToolResult {
 	if h.hide(call.Name) {
-		return domain.ToolResult{CallID: call.ID, Content: ErrUnknown.Error() + ": " + string(call.Name), IsError: true}
+		return unknownTool(call)
 	}
 	return h.inner.Run(ctx, call)
 }

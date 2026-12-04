@@ -23,8 +23,9 @@
   "wreq_missing": "%s is not importable · run wandersim setup",
   "sidecar_ok": "started and answered its handshake (wreq %s)",
   "sidecar_failed": "%v",
-  "obscura_ok": "%s",
-  "obscura_missing": "not found · browser tools are off until obscura is on PATH or browser.obscura names it",
+  "obscura_ok": "%s · %s",
+  "obscura_missing": "not found · browser tools are off; run wandersim setup (or put obscura on PATH, or set browser.obscura)",
+  "obscura_broken": "%s · does not run: %v · run wandersim setup",
   "key_ok": "%s",
   "key_missing": "not set · nothing runs without one: export %s or run /login (sign up at %s)",
   "key_failed": "%v",
@@ -42,5 +43,12 @@
   "setup_system": "sidecar ready: %s already has %s %s",
   "setup_disabled": "transport.bootstrap.enabled is off; the sidecar runs on %s as is",
   "setup_failed": "setup failed: %v",
-  "setup_cancelled": "setup cancelled; nothing was changed"
+  "setup_cancelled": "setup cancelled; nothing was changed",
+  "browser_download": "downloading obscura %s (%s) through the sidecar",
+  "browser_verify": "checking its SHA-256 against the pinned value",
+  "browser_unpack": "unpacking it into %s",
+  "browser_done": "browser ready: %s",
+  "browser_disabled": "browser.provision is off; browser tools stay off until obscura is on PATH or browser.obscura names it",
+  "browser_unsupported": "%v; browser tools stay off unless obscura is on PATH or browser.obscura names it",
+  "browser_failed": "browser setup failed: %v"
 }

@@ -81,7 +81,13 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 	case updateCommand:
 		return runUpdate(ctx, fs.Args()[1:], stdio, u)
 	case setupCommand:
-		return runSetup(ctx, fs.Args()[1:], stdio, cfg, newPyEnv(cfg.Transport, d.State))
+		env := newPyEnv(cfg.Transport, d.State)
+		step, err := newBrowserStep(cfg, d.State, env)
+		if err != nil {
+			_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
+			return ExitError
+		}
+		return runSetup(ctx, fs.Args()[1:], stdio, cfg, env, step)
 	case doctorCommand:
 		return runDoctor(ctx, fs.Args()[1:], stdio, cfg, d, u)
 	}

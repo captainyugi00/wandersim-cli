@@ -1,0 +1,40 @@
+{
+  "version": "v0.2.8",
+  "url": "https://github.com/h4ckf0r0day/obscura/releases/download/{version}/{asset}",
+  "asset": "obscura-{arch}-{os}{variant}.{format}",
+  "platforms": {
+    "linux/amd64": {"os": "linux", "arch": "x86_64", "format": "tar.gz", "binary": "obscura", "files": ["obscura", "obscura-worker"]},
+    "linux/arm64": {"os": "linux", "arch": "aarch64", "format": "tar.gz", "binary": "obscura", "files": ["obscura", "obscura-worker"]},
+    "darwin/amd64": {"os": "macos", "arch": "x86_64", "format": "tar.gz", "binary": "obscura", "files": ["obscura", "obscura-worker"]},
+    "darwin/arm64": {"os": "macos", "arch": "aarch64", "format": "tar.gz", "binary": "obscura", "files": ["obscura", "obscura-worker"]},
+    "windows/amd64": {"os": "windows", "arch": "x86_64", "format": "zip", "binary": "obscura.exe", "files": ["obscura.exe", "obscura-worker.exe", "vcruntime140.dll", "vcruntime140_1.dll"]}
+  },
+  "variants": {
+    "plain": "",
+    "no-render": "-no-render",
+    "stealth": "-stealth",
+    "no-render-stealth": "-no-render-stealth"
+  },
+  "sha256": {
+    "obscura-aarch64-linux-no-render-stealth.tar.gz": "a5ec390a9ec1b54e5b8b497c6a1b6609087a318c21b5cc3b4df9bb8276092cce",
+    "obscura-aarch64-linux-no-render.tar.gz": "b6118ee6bb285cb41752da5bb6c2d21e9d304a22f41b39908e5d9be069bbb66d",
+    "obscura-aarch64-linux-stealth.tar.gz": "667d7a11227ab740ade0cc8859cb0005bfd750b0c586212bed3fb9bca7518991",
+    "obscura-aarch64-linux.tar.gz": "8992da970524571f6d41973b66f0f868098db78078e9268118e2d903608a905f",
+    "obscura-aarch64-macos-no-render-stealth.tar.gz": "c37ffd5c8d357b3fbd471ae151fc94376d92abd3ed0f1ac314b8ee324f4e994b",
+    "obscura-aarch64-macos-no-render.tar.gz": "fc484881b2fb0ef7b05cfa27a47f93b9603e17e88bd657bbc6cb377f69ad7aa1",
+    "obscura-aarch64-macos-stealth.tar.gz": "4ca40ef7bf9aac3b24646bc10f4e27df942bf269a2e7918e8ecf3ec9c84ed64b",
+    "obscura-aarch64-macos.tar.gz": "399c1359e164a15818af3fc7b4d6831b2ad1ee9b43151e60f30881db96b03736",
+    "obscura-x86_64-linux-no-render-stealth.tar.gz": "0779a1ad44ba25b0ccc7ba5288a77411ccd21f38aa35dfa8c534a0767ac78ac2",
+    "obscura-x86_64-linux-no-render.tar.gz": "e83dbb78f09245b89cca32a06a238c801d6405901539ab6b6c57a0c08e9a13bf",
+    "obscura-x86_64-linux-stealth.tar.gz": "d0238212da6f6951928826c992071d0cf77f6fd6f7061899758799dbbd25c245",
+    "obscura-x86_64-linux.tar.gz": "f651a7f478affbc386d2b1a64b8583893b7d81760fb00de7b1ce75a7f8c244ec",
+    "obscura-x86_64-macos-no-render-stealth.tar.gz": "17e7d6ce3edb7cbfba8ae99b07f17a525edb53326823d423c9e8000e43531475",
+    "obscura-x86_64-macos-no-render.tar.gz": "b43d8800f71ed7b382a9cf494a1a2a3822536b9be8e77a2e147e45cd236ec46e",
+    "obscura-x86_64-macos-stealth.tar.gz": "2dd3e73023e6ecc94b5130834a0c06ee364c13ce8f46aea658ef325c3c8f3800",
+    "obscura-x86_64-macos.tar.gz": "f17d82c2f1389126e327f9eaf4b7952499fd28cf0e3000814eee025462323dbe",
+    "obscura-x86_64-windows-no-render-stealth.zip": "6e50a9cfca494f6720390edecc9648f51afafe7964a2eb8f62ab7002f3248378",
+    "obscura-x86_64-windows-no-render.zip": "0d9be793ef74ca094019bbe9c4cecf74b0365ba4abbc69b1f3cb9b2d76484b47",
+    "obscura-x86_64-windows-stealth.zip": "3943fb58ec44705a11049dc2366fec8b634edc4405b3a3970f060b45cd9137c7",
+    "obscura-x86_64-windows.zip": "467bce9ce8b3c8dbc5759b0da3aa22737b6d2ceba50c819bb602093768a54417"
+  }
+}

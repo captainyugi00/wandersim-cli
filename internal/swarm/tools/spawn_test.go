@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -67,6 +68,38 @@ func TestSpawnTools(t *testing.T) {
 	sp.err = errors.New("refused")
 	if res := tools.Run(context.Background(), domain.ToolCall{ID: "c", Name: SwarmTool, Args: []byte(`{"task":"x"}`)}); !res.IsError {
 		t.Fatalf("a spawner error must fail the call: %+v", res)
+	}
+}
+
+// TestHideBrowserWhileOff: while obscura is missing the browser tools
+// are neither offered nor run; once it is there they come back, on the
+// same toolset.
+func TestHideBrowserWhileOff(t *testing.T) {
+	dir, br := workspace(t, tree)
+	all := set(t, dir, br, config.Defaults().Tools).For("main")
+	var off atomic.Bool
+	off.Store(true)
+	tools := HideWhile(all, Browsing, off.Load)
+	browsers := 0
+	for _, s := range all.Specs() {
+		if Browsing(s.Name) {
+			browsers++
+		}
+	}
+	if browsers == 0 {
+		t.Fatal("the full set offers no browser tools")
+	}
+	if slices.ContainsFunc(tools.Specs(), func(s domain.ToolSpec) bool { return Browsing(s.Name) }) ||
+		len(tools.Specs()) != len(all.Specs())-browsers {
+		t.Fatalf("hidden specs %d of %d", len(tools.Specs()), len(all.Specs()))
+	}
+	res := tools.Run(context.Background(), domain.ToolCall{ID: "c", Name: "browser_navigate", Args: []byte(`{"url":"https://example.com"}`)})
+	if !res.IsError || !strings.Contains(res.Content, ErrUnknown.Error()) {
+		t.Fatalf("a hidden tool must fail as unknown: %+v", res)
+	}
+	off.Store(false)
+	if len(tools.Specs()) != len(all.Specs()) {
+		t.Fatalf("after install %d of %d specs", len(tools.Specs()), len(all.Specs()))
 	}
 }
 

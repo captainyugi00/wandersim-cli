@@ -26,6 +26,8 @@
   "status_commands": "cmds %d",
   "status_setup": "setting up the python sidecar · %s",
   "status_setup_failed": "python sidecar setup failed · run wandersim doctor",
+  "status_browser": "installing the obscura browser · %s",
+  "status_browser_failed": "obscura install failed · run wandersim setup",
   "mode_hint": "(%s to change)",
   "dock_main": "main",
   "dock_more": "+%d more",

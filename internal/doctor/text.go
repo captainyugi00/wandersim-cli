@@ -33,6 +33,7 @@ const (
 	MsgSidecarFailed  = "sidecar_failed"
 	MsgObscuraOK      = "obscura_ok"
 	MsgObscuraMissing = "obscura_missing"
+	MsgObscuraBroken  = "obscura_broken"
 	MsgKeyOK          = "key_ok"
 	MsgKeyMissing     = "key_missing"
 	MsgKeyFailed      = "key_failed"
@@ -45,6 +46,10 @@ const (
 	MsgSetupFailed    = "setup_failed"
 	MsgSetupCancelled = "setup_cancelled"
 
+	MsgBrowserDisabled    = "browser_disabled"
+	MsgBrowserUnsupported = "browser_unsupported"
+	MsgBrowserFailed      = "browser_failed"
+
 	// msgHintPrefix + GOOS is the per-OS hint for installing Python;
 	// hintDefault covers every other OS.
 	msgHintPrefix = "hint_python_"
@@ -55,6 +60,8 @@ const (
 	markPrefix  = "mark_"
 	labelPrefix = "check_"
 	setupPrefix = "setup_"
+	// browserPrefix + a domain.BrowserStage announces that stage.
+	browserPrefix = "browser_"
 )
 
 var requiredMessages = []string{
@@ -62,8 +69,9 @@ var requiredMessages = []string{
 	MsgVersionCurrent, MsgVersionNewer, MsgVersionDev, MsgVersionUnknown,
 	MsgPythonEnv, MsgPythonSystem, MsgPythonMissing,
 	MsgWreqOK, MsgWreqMismatch, MsgWreqMissing, MsgSidecarOK, MsgSidecarFailed,
-	MsgObscuraOK, MsgObscuraMissing, MsgKeyOK, MsgKeyMissing, MsgKeyFailed, MsgKeyMock, MsgDirOK, MsgDirFailed,
+	MsgObscuraOK, MsgObscuraMissing, MsgObscuraBroken, MsgKeyOK, MsgKeyMissing, MsgKeyFailed, MsgKeyMock, MsgDirOK, MsgDirFailed,
 	MsgSetupSystem, MsgSetupDisabled, MsgSetupFailed, MsgSetupCancelled,
+	MsgBrowserDisabled, MsgBrowserUnsupported, MsgBrowserFailed,
 	msgHintPrefix + hintDefault, msgHintPrefix + hintWindows, msgHintPrefix + hintDarwin,
 }
 
@@ -96,6 +104,11 @@ func (t Text) Stage(s domain.SetupStage, args ...any) string {
 	return t.Msg(setupPrefix+s.String(), args...)
 }
 
+// BrowserStage announces a stage of installing obscura.
+func (t Text) BrowserStage(s domain.BrowserStage, args ...any) string {
+	return t.Msg(browserPrefix+s.String(), args...)
+}
+
 // PythonHint tells the user how to get Python (or uv) on goos.
 func (t Text) PythonHint(goos, minPython string) string {
 	key := msgHintPrefix + goos
@@ -123,6 +136,9 @@ func LoadText(fsys fs.FS) (Text, error) {
 	}
 	for _, s := range domain.SetupStages() {
 		keys = append(keys, setupPrefix+s.String())
+	}
+	for _, s := range domain.BrowserStages() {
+		keys = append(keys, browserPrefix+s.String())
 	}
 	for _, k := range keys {
 		if t[k] == "" {
