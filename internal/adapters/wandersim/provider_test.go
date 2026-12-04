@@ -134,6 +134,12 @@ func TestStreamFixtures(t *testing.T) {
 			},
 			usage: domain.Usage{InputTokens: 300, OutputTokens: 40},
 		},
+		{
+			// Recorded from the live API: the final count arrives twice,
+			// the second time without the cached-token detail.
+			fixture: "repeated_usage.sse", text: "pong", stop: domain.StopEnd,
+			usage: domain.Usage{InputTokens: 142, CachedInputTokens: 40, OutputTokens: 3},
+		},
 	}
 	for _, tt := range tests {
 		t.Run(tt.fixture, func(t *testing.T) {
