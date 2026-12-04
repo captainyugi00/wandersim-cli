@@ -79,6 +79,7 @@ type Store interface {
 // Sender runs one conversation turn.
 type Sender interface {
 	Send(ctx context.Context, s chat.Settings, text string) iter.Seq2[domain.Chunk, error]
+	Wake(ctx context.Context, s chat.Settings) iter.Seq2[domain.Chunk, error]
 	Mark(ctx context.Context, s chat.Settings, mark domain.Mark, summary string) error
 	Aside(ctx context.Context, s chat.Settings, instruction string) iter.Seq2[domain.Chunk, error]
 	Transcript(ctx context.Context) ([]domain.Message, error)
@@ -278,6 +279,18 @@ func (c *Controller) ContextUsed() float64 {
 
 // Send runs a turn with the settings current when it starts.
 func (c *Controller) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
+	return c.turn(ctx, func(s chat.Settings) iter.Seq2[domain.Chunk, error] { return c.bound().Conv.Send(ctx, s, text) })
+}
+
+// Wake runs a turn on the letters waiting for the agent, such as a
+// finished run's report, with no message from the user.
+func (c *Controller) Wake(ctx context.Context) iter.Seq2[domain.Chunk, error] {
+	return c.turn(ctx, func(s chat.Settings) iter.Seq2[domain.Chunk, error] { return c.bound().Conv.Wake(ctx, s) })
+}
+
+// turn runs one of the conversation's turns under a model slot,
+// following its context use and compacting after it when that is due.
+func (c *Controller) turn(ctx context.Context, run func(chat.Settings) iter.Seq2[domain.Chunk, error]) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
 		c.busy.Add(1)
 		defer c.busy.Add(-1)
@@ -287,7 +300,7 @@ func (c *Controller) Send(ctx context.Context, text string) iter.Seq2[domain.Chu
 			return
 		}
 		defer release()
-		for ch, err := range c.bound().Conv.Send(ctx, c.Settings(), text) {
+		for ch, err := range run(c.Settings()) {
 			if u, ok := ch.(domain.UsageChunk); ok && u.Usage.InputTokens > 0 {
 				c.mu.Lock()
 				c.lastInput = u.Usage.InputTokens

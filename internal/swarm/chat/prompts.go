@@ -34,12 +34,18 @@ type Prompts struct {
 	// MailPeer frames a letter from another agent; %s is the sender,
 	// then the text.
 	MailPeer string `json:"mail_peer"`
+	// MailRun frames a run's report, which arrives when the run ends;
+	// %s is the report.
+	MailRun string `json:"mail_run"`
 }
 
 // letter frames l as the text the model reads.
 func (p Prompts) letter(l domain.Letter) string {
-	if l.From == domain.You {
+	switch l.From {
+	case domain.You:
 		return fmt.Sprintf(p.MailUser, l.Text)
+	case domain.Runs:
+		return fmt.Sprintf(p.MailRun, l.Text)
 	}
 	return fmt.Sprintf(p.MailPeer, l.From, l.Text)
 }
@@ -57,8 +63,8 @@ func LoadPrompts(fsys fs.FS) (Prompts, error) {
 	if err := dec.Decode(&p); err != nil {
 		return Prompts{}, fmt.Errorf("chat: %s: %w", PromptsFile, err)
 	}
-	if p.Compact == "" || p.Btw == "" || p.Goal == "" || p.MailUser == "" || p.MailPeer == "" {
-		return Prompts{}, fmt.Errorf("chat: %s: compact, btw, goal, mail_user and mail_peer are required", PromptsFile)
+	if p.Compact == "" || p.Btw == "" || p.Goal == "" || p.MailUser == "" || p.MailPeer == "" || p.MailRun == "" {
+		return Prompts{}, fmt.Errorf("chat: %s: compact, btw, goal, mail_user, mail_peer and mail_run are required", PromptsFile)
 	}
 	def, err := fs.ReadFile(fsys, DefaultFile)
 	if err != nil {

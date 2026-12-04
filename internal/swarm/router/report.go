@@ -21,7 +21,9 @@ type report struct {
 	Branch  string       `json:"branch,omitempty"`
 	Changed bool         `json:"changed,omitempty"`
 	// Next is what became of the branch: applied, kept or in review.
-	Next   string        `json:"next,omitempty"`
+	Next string `json:"next,omitempty"`
+	// Plan is a started run's shape, before any step has answered.
+	Plan   []planLayer   `json:"plan,omitempty"`
 	Layers []layerReport `json:"layers,omitempty"`
 	Usage  *domain.Usage `json:"usage,omitempty"`
 	Cost   string        `json:"cost,omitempty"`

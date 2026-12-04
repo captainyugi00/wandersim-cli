@@ -52,8 +52,11 @@ type shell struct {
 	// runner runs the shell's turns, as the prompt line does; runs are
 	// its swarms.
 	runner tui.Runner
-	runs   *runs.Manager
-	close  func()
+	// reports are the main agent's detached runs' reports; Wake runs
+	// its turn on them, as the shell does when it is idle.
+	reports tui.Reports
+	runs    *runs.Manager
+	close   func()
 	// browserReady offers browsing once setup installs obscura in the
 	// background: the main agent's manual is rendered again.
 	browserReady func()
@@ -244,7 +247,13 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	if err != nil {
 		return nil, err
 	}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, text.Working, unverified, land)
+	// /world, /workflows and the world panel above the prompt draw the
+	// same worlds.
+	worlds, err := newWorldHost(cfg, rt.events)
+	if err != nil {
+		return nil, err
+	}
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, text.Working, unverified, land, worlds)
 	if err != nil {
 		return nil, err
 	}
@@ -317,6 +326,8 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	cleanup = append(cleanup, stopDock)
 	m := tui.New(tui.Options{
 		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Outputs: outputs, Links: cfg.Auth.Links, KeyEnv: cfg.API.KeyEnv,
+		World:   &liveSwarms{h: &workflowsHost{worlds: worlds, live: rt.roster, events: rt.events, clock: rt.clock}},
+		Reports: route, WakeOnReport: cfg.Swarm.WakeOnReport,
 		Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
@@ -325,7 +336,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 			return wordmark.New(hero, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // visual noise, not a secret
 		},
 	})
-	return &shell{model: m, rt: rt, trees: trees, runner: route, runs: mgr, close: closeAll, browserReady: browserReady}, nil
+	return &shell{model: m, rt: rt, trees: trees, runner: route, reports: route, runs: mgr, close: closeAll, browserReady: browserReady}, nil
 }
 
 // newTools builds the coding toolset over a broker rooted at workspace
@@ -411,7 +422,7 @@ func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), er
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
 	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost, keys tui.Keymap, working kit.WorkingText,
-	unverified func() bool, merge commands.MergeHost,
+	unverified func() bool, merge commands.MergeHost, worlds *worldHost,
 ) (*commands.Set, error) {
 	swarmsKey := strings.Join(keys.ViewKeys(commands.ViewSwarms), "/")
 	cat, err := commands.LoadCatalogue(assets.FS())
@@ -423,10 +434,6 @@ func newCommands(
 		return nil, err
 	}
 	secrets, err := commands.LoadSecrets(assets.FS())
-	if err != nil {
-		return nil, err
-	}
-	worlds, err := newWorldHost(cfg, rt.events)
 	if err != nil {
 		return nil, err
 	}

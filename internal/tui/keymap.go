@@ -71,6 +71,9 @@ const (
 	// ActToggleOutput opens or folds a tool call's output: the
 	// selected command's, or the latest call's.
 	ActToggleOutput
+	// ActWorld shows or hides the running swarm's world above the
+	// prompt.
+	ActWorld
 )
 
 var actions = enum.New[Action]("action",
@@ -78,7 +81,7 @@ var actions = enum.New[Action]("action",
 	"word_left", "word_right", "home", "end", "backspace", "delete", "delete_word",
 	"clear", "scroll_up", "scroll_down", "page_up", "page_down", "top", "bottom",
 	"toggle_thinking", "retry", "complete", "toggle_page", "page_prev", "page_next", "agents",
-	"send_now", "unqueue", "clear_queue", "status", "background", "dock_kill", "permissions", "toggle_output")
+	"send_now", "unqueue", "clear_queue", "status", "background", "dock_kill", "permissions", "toggle_output", "world")
 
 func (a Action) String() string                { return actions.Name(a) }
 func (a *Action) UnmarshalText(b []byte) error { return actions.Unmarshal(a, b) }

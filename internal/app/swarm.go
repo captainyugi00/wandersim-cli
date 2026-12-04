@@ -240,6 +240,10 @@ func newRouter(
 		MaxAgents: cfg.Swarm.MaxAgents, Nesting: cfg.Swarm.Nesting, AnswerRunes: cfg.Swarm.AnswerRunes,
 		Deliver: sw.rt.mail.Post, MaxLetter: int(cfg.Mailbox.MaxLetter),
 		Land: land, Apply: cfg.Swarm.Apply, Offerer: offers,
+		// The main agent's runs go on beside the conversation; step
+		// agents allowed to spawn follow theirs.
+		Detach:      func(caller domain.AgentID) bool { return caller == mainAgent },
+		WaitTimeout: cfg.Swarm.WaitTimeout.Std(),
 	}, nil
 }
 
@@ -257,6 +261,15 @@ func (h *spawnHost) Spawn(ctx context.Context, req tools.SpawnRequest) (string, 
 		return "", errNoRouter
 	}
 	return r.Spawn(ctx, req)
+}
+
+// Wait implements tools.Spawner.
+func (h *spawnHost) Wait(ctx context.Context, req tools.WaitRequest) (string, error) {
+	r := h.r.Load()
+	if r == nil {
+		return "", errNoRouter
+	}
+	return r.Wait(ctx, req)
 }
 
 // MaySpawn reports whether agent may start agents (swarm.nesting).

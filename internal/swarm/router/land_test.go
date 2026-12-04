@@ -134,7 +134,8 @@ func TestFollowedRunsAreSettledBySwarmApply(t *testing.T) {
 }
 
 // TestNothingToSettle: a run that changed nothing offers nothing, and a
-// background run is remembered for /merge but never offered.
+// detached run is remembered for /merge when it ends and offered in
+// the turn that takes its report.
 func TestNothingToSettle(t *testing.T) {
 	r, _ := newRouter(t, nil, branchRun(false, false))
 	r.AskFirst = false
@@ -151,17 +152,23 @@ func TestNothingToSettle(t *testing.T) {
 	r, _ = newRouter(t, nil, branchRun(true, false))
 	r.AskFirst = false
 	r.Land, r.Offerer = land, card
-	req := swarmReq()
-	req.Background = true
-	if _, _, err := collect(t, turn(context.Background(), r, req)); err != nil {
+	r.Detach = mainOnly
+	if _, _, err := collect(t, turn(context.Background(), r, swarmReq())); err != nil {
 		t.Fatal(err)
 	}
 	for _, run := range r.Runs.Live() {
 		<-run.Done()
 	}
 	land.mu.Lock()
-	defer land.mu.Unlock()
 	if len(card.offers) != 0 || len(land.landed) != 1 {
-		t.Fatalf("background run: offers %d landed %d", len(card.offers), len(land.landed))
+		t.Fatalf("detached run: offers %d landed %d", len(card.offers), len(land.landed))
+	}
+	land.mu.Unlock()
+	// The turn that takes its report offers its branch.
+	if _, _, err := collect(t, r.Wake(context.Background())); err != nil {
+		t.Fatal(err)
+	}
+	if len(card.offers) != 1 {
+		t.Fatalf("the report's turn must offer the branch: offers %d", len(card.offers))
 	}
 }

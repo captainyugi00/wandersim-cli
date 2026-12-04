@@ -4,8 +4,12 @@
 // or agent tool, which land in Spawn: the task is planned (or, for one
 // sub-agent, made a one-step plan), put to the user when
 // swarm.ask_first is set, and run layer by layer under the run manager.
-// The tool's result is the run's report; a background run's report
-// arrives later as a letter in the caller's mailbox.
+// The main agent's runs go on beside the conversation: the tool
+// returns once the run has started, and when the run ends its report is
+// held for the main agent's next turn (Pending, Reports, Wake) and
+// posted to its mailbox then; wait_run waits for one on purpose. A step
+// agent allowed to spawn follows its run, and the tool's result is the
+// run's report.
 package router
 
 import (
@@ -15,6 +19,7 @@ import (
 	"io/fs"
 	"iter"
 	"sync"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -33,7 +38,7 @@ const TextFile = "router.json"
 
 // ErrText is returned when the router's copy is incomplete.
 var ErrText = errors.New("router: text needs finished, failed, branch, unchanged, declined, background, letter, " +
-	"applied, not_applied, reviewing and kept")
+	"applied, not_applied, reviewing, kept, waited and user_spoke")
 
 // ErrNesting refuses a spawn from an agent swarm.nesting keeps from
 // starting agents.
@@ -54,12 +59,16 @@ type Text struct {
 	Unchanged string `json:"unchanged"`
 	// Declined is the tool result when the user declined the card.
 	Declined string `json:"declined"`
-	// Background notes, in a background run's first report, where its
-	// final report will arrive.
+	// Background notes, in the first report of a run that goes on
+	// without its caller, where its final report will arrive.
 	Background string `json:"background"`
-	// Letter frames a background run's report in the caller's mailbox:
-	// it takes the run's label, then the report.
+	// Letter frames such a run's report in the caller's mailbox: it
+	// takes the run's label, then the report.
 	Letter string `json:"letter"`
+	// Waited notes that wait_run timed out with the run still going;
+	// UserSpoke that the user's message ended the wait.
+	Waited    string `json:"waited"`
+	UserSpoke string `json:"user_spoke"`
 	// Applied tells the model the user applied a followed run's branch:
 	// it takes what the apply said.
 	Applied string `json:"applied"`
@@ -80,15 +89,18 @@ func LoadText(fsys fs.FS) (Text, error) {
 	}
 	if t.Finished == "" || t.Failed == "" || t.Branch == "" || t.Unchanged == "" ||
 		t.Declined == "" || t.Background == "" || t.Letter == "" ||
-		t.Applied == "" || t.NotApplied == "" || t.Reviewing == "" || t.Kept == "" {
+		t.Applied == "" || t.NotApplied == "" || t.Reviewing == "" || t.Kept == "" ||
+		t.Waited == "" || t.UserSpoke == "" {
 		return Text{}, ErrText
 	}
 	return t, nil
 }
 
-// Single runs a prompt as the main agent's turn.
+// Single runs the main agent's turns: on a prompt, or on the letters
+// waiting for it.
 type Single interface {
 	Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error]
+	Wake(ctx context.Context) iter.Seq2[domain.Chunk, error]
 }
 
 // Publisher receives a swarm's events.
@@ -138,10 +150,26 @@ type Router struct {
 	// letter's bytes (mailbox.max_letter); 0 is no bound.
 	Deliver   func(from, to domain.AgentID, text string) error
 	MaxLetter int
+	// Detach, when set, says whose runs go on beside their turns: the
+	// spawn tools return once the run has started, and its report is
+	// held for the caller's next turn (the shell's main agent). Other
+	// callers follow their runs to the end.
+	Detach func(caller domain.AgentID) bool
+	// WaitTimeout caps wait_run (swarm.wait_timeout); 0 is no cap.
+	WaitTimeout time.Duration
 
 	mu sync.Mutex
 	// depths is each live run's depth: 1 for the main agent's runs.
 	depths map[domain.RunID]int
+	// detached are the runs that go on beside their caller's turns,
+	// oldest first, until their reports reach it.
+	detached []*job
+	// ready is signalled, coalesced, when a detached run ends.
+	ready chan struct{}
+	// spoke is closed when the user speaks to a waiting caller; waiters
+	// counts the waits listening for it.
+	spoke   chan struct{}
+	waiters int
 }
 
 var _ tools.Spawner = (*Router)(nil)
@@ -155,6 +183,10 @@ func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, 
 				yield(nil, err)
 				return
 			}
+		}
+		// Reports of runs that ended since the last turn join it first.
+		if !r.settle(ctx, yield) {
+			return
 		}
 		for c, err := range r.Single.Send(ctx, text) {
 			if !yield(c, err) {
@@ -288,7 +320,7 @@ func (r *Router) start(ctx context.Context, req tools.SpawnRequest, p plan.Plan,
 		session = r.Session()
 	}
 	tr := newTracker()
-	j := &job{}
+	j := &job{caller: req.Caller, tracker: tr}
 	// The run outlives the caller's turn: it must not reach the turn.
 	run, err := r.Runs.Start(chat.WithShow(ctx, nil), session, req.Task, tr, func(ctx context.Context, id domain.RunID, events runs.Publisher) (string, error) {
 		r.enter(id, depth)
@@ -296,17 +328,15 @@ func (r *Router) start(ctx context.Context, req tools.SpawnRequest, p plan.Plan,
 		res, err := r.Run(ctx, p, id, events)
 		r.land(id, r.label(id), res, err)
 		summary := r.summary(res, err)
-		if label, detached := j.finish(res); detached {
-			r.deliver(req.Caller, id, label, summary, res, err)
-		}
+		r.ended(ctx, j, id, summary, res, err)
 		return summary, err
 	})
 	if err != nil {
 		return "", err
 	}
 	show(domain.SwarmProgress{Call: req.Call, Label: run.Label})
-	if req.Background && j.detach(run.Label) {
-		return r.backgrounded(run), nil
+	if r.Detach != nil && r.Detach(req.Caller) && r.hold(j, run) {
+		return r.started(run, p), nil
 	}
 	for {
 		select {
@@ -327,7 +357,7 @@ func (r *Router) start(ctx context.Context, req tools.SpawnRequest, p plan.Plan,
 // background lets the run go on, any other end cancels and joins it.
 func (r *Router) stop(ctx context.Context, run *runs.Run, j *job) (string, error) {
 	if errors.Is(context.Cause(ctx), domain.ErrBackground) {
-		if j.detach(run.Label) {
+		if j.detach(run, false) {
 			return r.backgrounded(run), nil
 		}
 		return r.finished(ctx, run, j)
@@ -368,23 +398,20 @@ func (r *Router) backgrounded(run *runs.Run) string {
 	return encode(report{Run: run.ID, Label: run.Label, Status: run.Status().String(), Note: r.Text.Background})
 }
 
-// deliver posts a background run's report to the agent that started it,
-// shortening step answers until the letter fits.
-func (r *Router) deliver(to domain.AgentID, run domain.RunID, label, summary string, res executor.Result, err error) {
+// deliver posts the report of a run that went on without its caller to
+// the agent that started it, shortening step answers until the letter
+// fits. next says what became of the run's branch.
+func (r *Router) deliver(to domain.AgentID, run domain.RunID, label string, status domain.RunStatus, summary string, res executor.Result, next string) {
 	if r.Deliver == nil {
 		return
 	}
-	status := domain.RunDone
-	if err != nil {
-		status = domain.RunFailed
-	}
 	runes := r.AnswerRunes
 	for {
-		text := fmt.Sprintf(r.Text.Letter, label, r.report(run, label, status, summary, res, runes, ""))
+		text := fmt.Sprintf(r.Text.Letter, label, r.report(run, label, status, summary, res, runes, next))
 		if r.MaxLetter <= 0 || len(text) <= r.MaxLetter || runes == 0 {
 			// A letter that cannot be posted (the caller ended, its box
 			// is full) is lost; the run's summary is still on the bus.
-			_ = r.Deliver(domain.AgentID(run), to, truncateBytes(text, r.MaxLetter))
+			_ = r.Deliver(domain.Runs, to, truncateBytes(text, r.MaxLetter))
 			return
 		}
 		runes /= 2
@@ -422,34 +449,51 @@ func (r *Router) work(w executor.Work) string {
 }
 
 // job is what a spawn and its run share: whether the caller still
-// follows the run, and the run's result once it ends.
+// follows the run, whether its report waits for the caller's next turn,
+// and the run's outcome once it ends.
 type job struct {
+	caller  domain.AgentID
+	tracker *tracker
+
 	mu       sync.Mutex
 	done     bool
 	detached bool
-	label    string
+	held     bool
+	run      *runs.Run
+	status   domain.RunStatus
+	summary  string
 	res      executor.Result
+	err      error
 }
 
-// finish records the run's result. detached says the caller no longer
-// follows it, so its report must be delivered; label is the run's.
-func (j *job) finish(res executor.Result) (label string, detached bool) {
+// finish records the run's outcome. detached says the caller no longer
+// follows it; held that its report waits for the caller's next turn.
+func (j *job) finish(status domain.RunStatus, summary string, res executor.Result, err error) (detached, held bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
-	j.done, j.res = true, res
-	return j.label, j.detached
+	j.done, j.status, j.summary, j.res, j.err = true, status, summary, res, err
+	return j.detached, j.held
 }
 
-// detach lets the run go on without the caller. It reports false when
-// the run has already ended: then the caller reports it itself.
-func (j *job) detach(label string) bool {
+// detach lets the run go on without the caller; held keeps its report
+// for the caller's next turn rather than posting it at once. It reports
+// false when the run has already ended: then the caller reports it
+// itself.
+func (j *job) detach(run *runs.Run, held bool) bool {
 	j.mu.Lock()
 	defer j.mu.Unlock()
 	if j.done {
 		return false
 	}
-	j.detached, j.label = true, label
+	j.detached, j.held, j.run = true, held, run
 	return true
+}
+
+// ended reports whether the run has ended.
+func (j *job) ended() bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.done
 }
 
 func (j *job) result() executor.Result {

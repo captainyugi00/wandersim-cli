@@ -98,6 +98,10 @@ func (e *echo) Send(_ context.Context, s chat.Settings, _ string) iter.Seq2[doma
 	}
 }
 
+func (e *echo) Wake(ctx context.Context, s chat.Settings) iter.Seq2[domain.Chunk, error] {
+	return e.Send(ctx, s, "")
+}
+
 var models = []domain.Model{{ID: "a", ContextTokens: 1000}, {ID: "b", ContextTokens: 500}}
 
 func TestSettingsReachTurnsAndPersist(t *testing.T) {

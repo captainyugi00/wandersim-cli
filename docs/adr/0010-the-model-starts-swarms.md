@@ -29,7 +29,7 @@ has one.
   loads with a warning and is ignored.
 - The main agent has two tools, catalogued in `tools.json` and
   registered in `internal/app` like every tool: `swarm` (task, optional
-  size, background) and `agent` (one sub-agent of a category, no
+  size) and `agent` (one sub-agent of a category, no
   planning). Both go through `router.Router.Spawn`, which reuses the
   existing path: the backend's planner, the consent card when
   `swarm.ask_first` is set, the verifier suite, the run manager
@@ -37,9 +37,22 @@ has one.
   account-wide request gate and the meter. A declined card is a tool
   result, not an error; refusals (nesting, limits, a bad category) are
   tool errors.
-- The tool's result is the run's report as compact JSON. A background
-  run, asked for or sent there with `ctrl+g`, returns at once and posts
-  its report to the caller's mailbox when it ends.
+- The main agent's runs go on beside the conversation (amended by
+  #214): the tool returns once the run starts, with its id, label, plan
+  shape and a note, and the turn may end, so the user keeps talking to
+  the agent while it runs. The `background` argument is gone: every
+  main-agent run is in the background. When the run ends the router
+  holds its report (compact JSON, as before) and, at the main agent's
+  next turn, shows its outcome, offers its branch (the card from #210)
+  and posts the report to the mailbox. With `swarm.wake_on_report` an
+  idle shell starts that turn at once; a busy one starts it when the
+  turn ends. A step agent's runs still return their report when they
+  end, and `ctrl+g` still sends a followed run to the background.
+- `wait_run` (run id or label, optional seconds, capped by
+  `swarm.wait_timeout`) waits for a run on purpose and returns its
+  report, which is then not delivered again. When the user submits a
+  message meanwhile, the wait ends with a note ("user spoke; run still
+  going"), the turn ends and the message is answered next.
 - The runtime manual tells an agent that has these tools what they do,
   when they pay off, the limits from the config and that the work lands
   on a branch for review. It never tells the model it cannot spawn.

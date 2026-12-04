@@ -131,7 +131,7 @@ func TestShellDeclinesASwarm(t *testing.T) {
 	})
 	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}), nil)
 	screen := ansi.Strip(m.View().Content)
-	if !strings.Contains(screen, "declined: the agent carries on alone") || !strings.Contains(screen, "reported back") {
+	if !strings.Contains(screen, "declined: the agent carries on alone") || !strings.Contains(screen, "beside our conversation") {
 		t.Fatalf("declined consent not shown, or the turn did not go on:\n%s", screen)
 	}
 	if len(sh.rt.roster.Runs()) != 0 {

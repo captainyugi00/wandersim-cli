@@ -88,6 +88,7 @@ func (c Config) Validate() error {
 	v.positive("ui.output.max_lines", c.UI.Output.MaxLines)
 	v.positiveSize("ui.output.max_bytes", c.UI.Output.MaxBytes)
 	v.positive("ui.output.max_line_runes", c.UI.Output.MaxLineRunes)
+	v.positive("ui.world_panel.rows", c.UI.WorldPanel.Rows)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)
@@ -119,6 +120,7 @@ func (c Config) Validate() error {
 	v.positive("loop.max_runs", c.Loop.MaxRuns)
 	v.between("context.auto_compact_at", float64(c.Context.AutoCompactAt), minRatio, maxRatio)
 	v.notNegative("swarm.nesting", c.Swarm.Nesting)
+	v.positiveDur("swarm.wait_timeout", c.Swarm.WaitTimeout)
 	v.positive("swarm.answer_runes", c.Swarm.AnswerRunes)
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
 	v.positive("swarm.max_runs", c.Swarm.MaxRuns)

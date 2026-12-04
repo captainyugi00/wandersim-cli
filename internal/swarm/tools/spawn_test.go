@@ -8,6 +8,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -15,8 +16,9 @@ import (
 
 // fakeSpawner records requests and answers with a fixed report.
 type fakeSpawner struct {
-	got []SpawnRequest
-	err error
+	got   []SpawnRequest
+	waits []WaitRequest
+	err   error
 }
 
 func (f *fakeSpawner) Spawn(_ context.Context, r SpawnRequest) (string, error) {
@@ -24,11 +26,48 @@ func (f *fakeSpawner) Spawn(_ context.Context, r SpawnRequest) (string, error) {
 	return "report", f.err
 }
 
+func (f *fakeSpawner) Wait(_ context.Context, r WaitRequest) (string, error) {
+	f.waits = append(f.waits, r)
+	return "waited", f.err
+}
+
+// TestWaitRunTool: wait_run passes the run and the timeout it asks for;
+// a negative timeout is the default.
+func TestWaitRunTool(t *testing.T) {
+	sp := &fakeSpawner{}
+	set, err := NewSet(Catalogue{
+		SwarmTool: {Description: "s", Schema: []byte(`{}`)}, AgentTool: {Description: "a", Schema: []byte(`{}`)},
+		WaitRunTool: {Description: "w", Schema: []byte(`{}`)},
+	}, Spawn(sp)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := set.For("main")
+	for _, tc := range []struct {
+		args string
+		want WaitRequest
+	}{
+		{`{"run":"r1","seconds":30}`, WaitRequest{Caller: "main", Call: "c", Run: "r1", Timeout: 30 * time.Second}},
+		{`{"seconds":-4}`, WaitRequest{Caller: "main", Call: "c"}},
+		{``, WaitRequest{Caller: "main", Call: "c"}},
+	} {
+		sp.waits = nil
+		res := tools.Run(context.Background(), domain.ToolCall{ID: "c", Name: WaitRunTool, Args: []byte(tc.args)})
+		if res.IsError || res.Content != "waited" || len(sp.waits) != 1 || sp.waits[0] != tc.want {
+			t.Errorf("%s: %+v, got %+v", tc.args, res, sp.waits)
+		}
+	}
+	if res := tools.Run(context.Background(), domain.ToolCall{ID: "c", Name: WaitRunTool, Args: []byte(`{"background":true}`)}); !res.IsError {
+		t.Fatalf("an unknown argument must fail: %+v", res)
+	}
+}
+
 func TestSpawnTools(t *testing.T) {
 	sp := &fakeSpawner{}
 	set, err := NewSet(Catalogue{
-		SwarmTool: {Description: "s", Schema: []byte(`{}`)},
-		AgentTool: {Description: "a", Schema: []byte(`{}`)},
+		SwarmTool:   {Description: "s", Schema: []byte(`{}`)},
+		AgentTool:   {Description: "a", Schema: []byte(`{}`)},
+		WaitRunTool: {Description: "w", Schema: []byte(`{}`)},
 	}, Spawn(sp)...)
 	if err != nil {
 		t.Fatal(err)
@@ -41,9 +80,10 @@ func TestSpawnTools(t *testing.T) {
 		fail string
 	}{
 		{
-			name: SwarmTool, args: `{"task":"map the repo","agents":4,"background":true}`,
-			want: SpawnRequest{Caller: "main", Call: "c", Task: "map the repo", Agents: 4, Background: true},
+			name: SwarmTool, args: `{"task":"map the repo","agents":4}`,
+			want: SpawnRequest{Caller: "main", Call: "c", Task: "map the repo", Agents: 4},
 		},
+		{name: SwarmTool, args: `{"task":"x","background":true}`, fail: "background"},
 		{name: SwarmTool, args: `{"task":"x","agents":-3}`, want: SpawnRequest{Caller: "main", Call: "c", Task: "x"}},
 		{name: SwarmTool, args: `{}`, fail: "task is required"},
 		{
@@ -113,7 +153,7 @@ func TestHideSpawnTools(t *testing.T) {
 		t.Fatal("the full set offers the spawn tools")
 	}
 	if slices.ContainsFunc(hidden.Specs(), func(s domain.ToolSpec) bool { return Spawning(s.Name) }) ||
-		len(hidden.Specs()) != len(all.Specs())-2 {
+		len(hidden.Specs()) != len(all.Specs())-3 {
 		t.Fatalf("hidden specs %d of %d", len(hidden.Specs()), len(all.Specs()))
 	}
 	res := hidden.Run(context.Background(), domain.ToolCall{ID: "c", Name: SwarmTool, Args: []byte(`{"task":"x"}`)})

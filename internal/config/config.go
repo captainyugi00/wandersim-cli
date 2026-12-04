@@ -390,6 +390,8 @@ type UI struct {
 	Output Output `json:"output"`
 	// Working paces the working line shown while a turn runs.
 	Working Working `json:"working"`
+	// WorldPanel is the running swarm's world, shown above the prompt.
+	WorldPanel WorldPanel `json:"world_panel"`
 }
 
 // Working paces the working line above the prompt: its spinner, the
@@ -425,6 +427,15 @@ type Output struct {
 	MaxBytes ByteSize `json:"max_bytes"`
 	// MaxLineRunes cuts longer lines, ending them with an ellipsis.
 	MaxLineRunes int `json:"max_line_runes"`
+}
+
+// WorldPanel is the live world of a running swarm, shown between the
+// transcript and the prompt while a run is active. Show is whether it
+// shows by default (a key toggles it); Rows is its height. A terminal
+// too short to keep layout.min_transcript_rows with it hides it.
+type WorldPanel struct {
+	Show bool `json:"show"`
+	Rows int  `json:"rows"`
 }
 
 // Hero sizes the animated wordmark above the welcome lines. It spans the
@@ -688,6 +699,13 @@ type Swarm struct {
 	// CommitSubject caps the step brief in an agent commit's subject, in
 	// runes, cut on a word boundary; the body keeps the whole brief.
 	CommitSubject int `json:"commit_subject"`
+	// WakeOnReport gives the main agent a turn as soon as a run it
+	// started ends while it is idle, so it acts on the report; false
+	// holds the report for the user's next message.
+	WakeOnReport bool `json:"wake_on_report"`
+	// WaitTimeout caps how long wait_run blocks the model's turn on a
+	// run, and is its timeout when the model names none.
+	WaitTimeout Duration `json:"wait_timeout"`
 }
 
 // SwarmPlanner bounds how the model plans a swarm.

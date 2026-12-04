@@ -87,3 +87,16 @@ type SwarmProgress struct {
 }
 
 func (SwarmProgress) isChunk() {}
+
+// RunReported says a run the agent started without following it has
+// ended and its report joins the conversation now, for display: the
+// transcript keeps the run's outcome where it arrived. The Accumulator
+// ignores it.
+type RunReported struct {
+	Run     RunID
+	Label   string
+	Status  RunStatus
+	Summary string
+}
+
+func (RunReported) isChunk() {}

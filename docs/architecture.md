@@ -774,8 +774,8 @@ implemented in `internal/app` over `mw/worktree`):
    review in `/diff`, keep), `auto` applies at once when every step
    passed and `Manager.Dirty` finds nothing, else asks, and `never`
    keeps it. The report's `next` field tells the model which, and that
-   the user decides; the model has no tool to merge. A background run
-   is remembered but never offered.
+   the user decides; the model has no tool to merge. A detached run is
+   settled the same way in the turn that delivers its report.
 8. **Apply.** `Manager.Apply` merges the branch into the user's current
    branch (`/merge`, or apply now on the card): it refuses a dirty tree
    (`ErrDirty`, with the files) and a branch with nothing new
@@ -871,8 +871,8 @@ main agent's toolset (`tools.Spawn`, catalogued in `tools.json`):
 
 | tool | arguments | does |
 |---|---|---|
-| `swarm` | `task`, `agents` (0: the planner decides, capped by `swarm.max_agents`), `background` | plans the task with the backend's planner, then runs it |
-| `agent` | `brief`, `category`, `scope`, `background` | runs one step of that category, with no planning call; its verifiers are the category's |
+| `swarm` | `task`, `agents` (0: the planner decides, capped by `swarm.max_agents`) | plans the task with the backend's planner, then starts it |
+| `agent` | `brief`, `category`, `scope` | starts one step of that category, with no planning call; its verifiers are the category's |
 
 A call goes through the session's permission gate like any tool (both
 are `read`: their agents' own writes and commands are gated per agent,
@@ -906,14 +906,62 @@ and their work lands on a branch). Then:
    verifier verdicts and error, the branch, and the steps' tokens and
    cost. A failed run's call fails too, with its report.
 
-`background: true` returns at once with the run's ID, label and a note.
-The background key (`ctrl+g`, keymap action `background`) does the same
-for a run the turn follows: it ends the turn with `domain.ErrBackground`
-as its context's cause, and the tool returns the background report. A
-run that goes on without its caller posts its report, when it ends, as a
-letter to the caller's mailbox (`mw/mailbox`), cut to fit
-`mailbox.max_letter`; it joins the caller's next turn. Interrupting the
-turn (`esc`) cancels and joins a run it follows.
+#### Run lifecycle: beside the conversation, and the wake
+
+The main agent's runs do not hold its turn (`Router.Detach`, set in
+`internal/app` for the main agent). Step 5 then changes:
+
+1. **Start.** Once the run is under the manager the tool returns its
+   ID, label, plan shape (layers, steps, categories) and a note telling
+   the model to say it started and end the turn. The run's context is
+   detached from the turn (`runs.Manager` uses `WithoutCancel`), so the
+   turn ending does not cancel it. The user types freely: nothing
+   queues because a run is going, and several runs go on at once.
+2. **Hold.** When the run ends the router keeps the outcome (status,
+   summary, report) and signals `Router.Reports()`.
+3. **Wake.** The shell watches that channel. With
+   `swarm.wake_on_report` (default true), an idle shell starts a turn at
+   once through `Router.Wake`, which runs the main agent with no user
+   message (`chat.Conversation.Wake`); a busy shell starts it when the
+   running turn ends. With the flag off, or when the user types first,
+   the user's next turn does the same.
+4. **Settle.** Every main-agent turn begins by settling the held runs:
+   each shows its outcome on the transcript (`domain.RunReported`), a
+   run with changes gets the offer card from #210 (`swarm.apply`), and
+   its report goes to the mailbox as a letter from `domain.Runs`, cut to
+   `mailbox.max_letter` and framed by `prompts.json` `mail_run`. The
+   conversation delivers the letter before the model's first call.
+5. **Wait on purpose.** `wait_run` (`run`: ID or label, newest if
+   omitted; `seconds`, capped by `swarm.wait_timeout`) follows the
+   run's progress on the call's line and returns its report, which then
+   is not held again. On timeout it returns `router.json` `waited`.
+   When the user submits a message while a wait runs, the shell calls
+   `Router.Interject`: the wait returns `user_spoke` ("the run is still
+   going"), the turn ends and the message is sent first.
+
+A step agent's runs (with `swarm.nesting` above 0) still return their
+report when they end. The background key (`ctrl+g`, keymap action
+`background`) ends a turn that follows a run (one a step started, or a
+`wait_run`) with `domain.ErrBackground` as its context's cause, and that
+run's report then arrives as above. Interrupting the turn (`esc`)
+cancels and joins a run it follows; it never cancels a detached run
+(`/workflows` cancels those).
+
+#### The world panel (`tui/world.go`)
+
+While a run is active its world (the scene `/world` and `/workflows`
+draw, `world.Scene` via the app's `liveSwarms`) shows between the
+transcript and the prompt, `ui.world_panel.rows` tall: one head line
+(label, status chip, steps done, the hide key) and the scene. It shows
+the newest active run; while the dock has focus, the selected agent's
+or run's world. `alt+w` (keymap action `world`) hides and shows it;
+`ui.world_panel.show` sets where it starts. It hides when an open view
+takes the room above the prompt and when the terminal is too short to
+keep `ui.layout.min_transcript_rows` of transcript, and closes when no
+run is active; the transcript keeps the run's outcome line. The scene
+steps only on the shared animation tick, while it is visible and
+animating; otherwise the panel waits on the scene's wake channel, so
+ticks stop when nothing moves.
 
 Every agent with the spawn tools learns them from its runtime manual:
 what they do, when they pay off and when not, the limits from the

@@ -2,6 +2,12 @@
   "notes": [],
   "scenes": [
     {
+      "name": "report",
+      "match": ["ended"],
+      "thinking": "A swarm I started has ended and its report is in the message above. Sum up what the agents found and say where their work is.",
+      "text": "The swarm has reported back. Each step's answer, its checks and the branch with any merged work are in the report above; `/workflows` shows the run and `/agents` each agent's transcript.\n\nThe mock provider stops here; with a real model I would now sum up what the agents found."
+    },
+    {
       "name": "summary",
       "match": ["summarize"],
       "thinking": "I need notes that can stand in for the whole conversation: goals, decisions, files, open problems.",
@@ -20,7 +26,7 @@
       "tool_calls": [
         {"name": "swarm", "args": {"task": "Map this repository: what each top-level part does and how the parts fit together."}}
       ],
-      "after_tools": "The swarm has reported back. Each step's answer, its checks and the branch with any merged work are in the report above; `/workflows` shows the run and `/agents` each agent's transcript.\n\nThe mock provider stops here; with a real model I would now sum up what the agents found."
+      "after_tools": "The swarm is running beside our conversation: its world shows above the prompt and `/workflows` follows it. Keep talking to me meanwhile; its report reaches me when it ends."
     },
     {
       "name": "code",

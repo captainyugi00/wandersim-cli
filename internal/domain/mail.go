@@ -6,6 +6,10 @@ import "time"
 // agent when they join its conversation.
 const You AgentID = "you"
 
+// Runs is the sender of the letters that carry a swarm run's report to
+// the agent that started it.
+const Runs AgentID = "runs"
+
 // Letter is a message waiting in an agent's mailbox: from a peer
 // (send_message) or from the user (You).
 type Letter struct {

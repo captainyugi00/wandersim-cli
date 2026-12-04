@@ -150,6 +150,11 @@ type Text struct {
 	// background; Backgrounded ends a turn sent there.
 	SwarmBackground string `json:"swarm_background"`
 	Backgrounded    string `json:"backgrounded"`
+	// RunReported marks where a detached run's report joined the
+	// conversation: the run's label, its status, its summary.
+	RunReported string `json:"run_reported"`
+	// WorldHint follows the world panel's title: the key that hides it.
+	WorldHint string `json:"world_hint"`
 	// Commands.
 	PaletteTitle   string `json:"palette_title"`
 	PaletteHint    string `json:"palette_hint"`

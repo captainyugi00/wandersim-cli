@@ -502,6 +502,8 @@ func peer(id domain.AgentID, spec Spec) string {
 	switch id {
 	case domain.You:
 		return spec.Msg("you")
+	case domain.Runs:
+		// A run's report goes by its sender's ID.
 	case "":
 		return spec.Msg("everyone")
 	}

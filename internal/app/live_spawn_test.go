@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"iter"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -17,7 +18,8 @@ import (
 // TestLiveModelChoosesASwarm drives the main agent through the wired
 // shell's runner on the real wandersim API with the prompt that once
 // started nothing: the model must call the swarm tool on its own and get
-// the run's report back. It runs only with WANDERSIM_API_IT=1 and a key:
+// the run started; asked something else meanwhile it answers, and the
+// run's report wakes it. It runs only with WANDERSIM_API_IT=1 and a key:
 //
 //	WANDERSIM_API_IT=1 WANDERSIM_MODEL__DEFAULT=kimi-k2.7-code go test -run LiveModelChooses -v ./internal/app
 func TestLiveModelChoosesASwarm(t *testing.T) {
@@ -59,12 +61,60 @@ func TestLiveModelChoosesASwarm(t *testing.T) {
 	defer sh.close()
 
 	start := time.Now()
-	var (
-		calls  []domain.ToolCall
-		result *domain.ToolResult
-		answer strings.Builder
-	)
-	for c, err := range sh.runner.Send(ctx, spawnPrompt) {
+	calls, result, answer := liveTurn(t, sh.runner.Send(ctx, spawnPrompt))
+	snap := sh.rt.meter.Snapshot()
+	t.Logf("turn took %s; usage %+v; cost %s", time.Since(start).Round(time.Second), snap.Usage, snap.Cost)
+	for _, c := range calls {
+		t.Logf("tool call %s %s", c.Name, oneLine(string(c.Args)))
+	}
+	if result == nil {
+		t.Fatalf("the model never called a spawn tool; it answered:\n%s", answer)
+	}
+	t.Logf("started (error=%v):\n%s", result.IsError, result.Content)
+	t.Logf("answer:\n%s", answer)
+	swarmed := false
+	for _, c := range calls {
+		swarmed = swarmed || c.Name == tools.SwarmTool
+	}
+	if !swarmed {
+		t.Fatal("asked for a swarm, the model must call the swarm tool")
+	}
+	if result.IsError {
+		t.Fatalf("the swarm failed: %s", result.Content)
+	}
+
+	// The turn ended with the run going: the user talks meanwhile.
+	live := len(sh.runs.Live())
+	start = time.Now()
+	_, _, side := liveTurn(t, sh.runner.Send(ctx, "While that runs: what is 6 times 7? Answer in one line."))
+	t.Logf("mid-run answer after %s, %d run(s) live when asked:\n%s", time.Since(start).Round(time.Second), live, side)
+	if !strings.Contains(side, "42") {
+		t.Fatalf("the model must answer during the run: %q", side)
+	}
+
+	// The run's report wakes the model.
+	for !sh.reports.Pending() {
+		select {
+		case <-sh.reports.Reports():
+		case <-ctx.Done():
+			t.Fatal("the run never reported")
+		}
+	}
+	start = time.Now()
+	_, _, woken := liveTurn(t, sh.reports.Wake(ctx))
+	snap = sh.rt.meter.Snapshot()
+	t.Logf("woken turn took %s; total cost %s; it said:\n%s", time.Since(start).Round(time.Second), snap.Cost, woken)
+	if strings.TrimSpace(woken) == "" {
+		t.Fatal("the report must get an answer from the model")
+	}
+}
+
+// liveTurn collects a turn's tool calls, its spawn tool's result and
+// its answer.
+func liveTurn(t *testing.T, turn iter.Seq2[domain.Chunk, error]) (calls []domain.ToolCall, result *domain.ToolResult, answer string) {
+	t.Helper()
+	var text strings.Builder
+	for c, err := range turn {
 		if err != nil {
 			t.Fatalf("turn: %v", err)
 		}
@@ -78,28 +128,11 @@ func TestLiveModelChoosesASwarm(t *testing.T) {
 					result = &r
 				}
 			}
+		case domain.RunReported:
+			t.Logf("run %s %s: %s", c.Label, c.Status, c.Summary)
 		case domain.TextDelta:
-			answer.WriteString(c.Text)
+			text.WriteString(c.Text)
 		}
 	}
-	snap := sh.rt.meter.Snapshot()
-	t.Logf("turn took %s; usage %+v; cost %s", time.Since(start).Round(time.Second), snap.Usage, snap.Cost)
-	for _, c := range calls {
-		t.Logf("tool call %s %s", c.Name, oneLine(string(c.Args)))
-	}
-	if result == nil {
-		t.Fatalf("the model never called a spawn tool; it answered:\n%s", answer.String())
-	}
-	t.Logf("report (error=%v):\n%s", result.IsError, result.Content)
-	t.Logf("answer:\n%s", answer.String())
-	swarmed := false
-	for _, c := range calls {
-		swarmed = swarmed || c.Name == tools.SwarmTool
-	}
-	if !swarmed {
-		t.Fatal("asked for a swarm, the model must call the swarm tool")
-	}
-	if result.IsError {
-		t.Fatalf("the swarm failed: %s", result.Content)
-	}
+	return calls, result, text.String()
 }

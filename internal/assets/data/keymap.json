@@ -122,6 +122,9 @@
   "permissions": [
     "shift+tab"
   ],
+  "world": [
+    "alt+w"
+  ],
   "views": {
     "swarms": [
       "s"
