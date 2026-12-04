@@ -6,6 +6,7 @@
 
 
 
+
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
 ? commands (↑↓ · tab completes · enter runs · esc closes)
@@ -13,6 +14,5 @@
 › /resume · reopen a past session                               
 > /re 
 ----------------------------------------------------------------
-
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

@@ -366,6 +366,24 @@ type UI struct {
 	// Dock is the thread list under the mode line: the main thread, the
 	// agents of every listed swarm and the commands they started.
 	Dock Dock `json:"dock"`
+	// Layout is the screen's vertical rhythm.
+	Layout Layout `json:"layout"`
+}
+
+// Layout is the screen's vertical rhythm: the blank rows between its
+// blocks and between a turn's parts.
+type Layout struct {
+	// SectionGap is the blank rows between the transcript, the prompt,
+	// the mode line, the thread list and the status bar.
+	SectionGap int `json:"section_gap"`
+	// EntryGap is the blank rows between transcript entries.
+	EntryGap int `json:"entry_gap"`
+	// BlockGap is the blank rows between a turn's thinking, text and
+	// tool groups; consecutive tool lines stay together.
+	BlockGap int `json:"block_gap"`
+	// MinTranscriptRows is the transcript a short terminal keeps before
+	// the section gaps collapse: spacing goes before content does.
+	MinTranscriptRows int `json:"min_transcript_rows"`
 }
 
 // Workflows lays out /workflows: the selected swarm's world and the
@@ -390,10 +408,17 @@ type Dock struct {
 	// Refresh is how often the list rereads its sources while something
 	// runs, to move elapsed times and stale marks; idle, it waits.
 	Refresh Duration `json:"refresh"`
-	// Linger keeps ended swarms and commands listed this long.
+	// Linger keeps ended swarms and commands listed this long, dim and
+	// with their exit status, before they drop.
 	Linger Duration `json:"linger"`
+	// LingerFailed keeps failed or killed commands and failed swarms
+	// listed this long instead, in the error style.
+	LingerFailed Duration `json:"linger_failed"`
 	// TailRows is how many output lines an opened command shows.
 	TailRows int `json:"tail_rows"`
+	// CommandKeep is the least cells of a long command a list line
+	// keeps before its state and elapsed time give way.
+	CommandKeep int `json:"command_keep"`
 }
 
 // Queue configures the prompts queued while a turn runs. The queue is

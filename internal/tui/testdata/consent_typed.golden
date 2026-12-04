@@ -1,7 +1,5 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-
-
 // ready. type a prompt, or / for commands.
 
 > go
@@ -10,9 +8,11 @@
   › 1 swarm of 12 agents
     2 single agent
   ↑↓ choose · ←→ or type a number of agents · enter · esc single
+
 ----------------------------------------------------------------
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 ----------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

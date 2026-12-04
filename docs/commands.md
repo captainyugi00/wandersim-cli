@@ -361,15 +361,18 @@ Two lines show the session at a glance, and no item shows on both:
   change)`: `shift+tab` opens `/permissions`. After it come how many
   swarms, agents and commands are running, and on the right the thread
   list's hint. This is what changes while you work.
-- The **status bar**, the screen's last line, is the configuration:
-  the model, the provider (`api`; `no key` in the error color while no
-  key is set and nothing runs; `MOCK · scripted answers` in the error
-  color while `api.provider` is `mock`), the API key (redacted, as
-  `domain.APIKey` prints it), effort, the theme, the
-  workspace and its git branch, queued messages, cost, tokens, and the
-  context gauge at the right end.
+- The **status bar**, the screen's last line, is kept short: by
+  default the model, effort, queued messages, cost, the git branch,
+  and the context gauge at the right end. The provider shows only when
+  something is wrong: `no key` in the error color while no key is set
+  and nothing runs, `MOCK · scripted answers` in the error color while
+  `api.provider` is `mock`; the API answering normally needs no word.
 
-Items with nothing to say (no queue, nothing running) are hidden.
+Items with nothing to say (no queue, nothing running) are hidden. The
+API key (redacted, as `domain.APIKey` prints it), the theme, the
+workspace (`dir <name>`) and the token total are items too, left out of
+the defaults: `/status` and `/usage` show them, and listing them in
+`ui.status_bar` brings them back.
 
 `ui.status_bar` and `ui.mode_line` in the config list the items of each
 line in the order they show, each with a priority, from the same set
@@ -550,6 +553,25 @@ card in the conversation says what it means and what to do. The copy is
 Under the mode line, after a blank line, a plain list names every
 thread: no box, no headers.
 
+The screen's blocks breathe: `ui.layout.section_gap` blank rows (one by
+default) separate the transcript from the prompt's frame, the frame
+from the mode line, the mode line from the list, and the list from the
+status bar. Inside the transcript, `ui.layout.entry_gap` separates
+turns and `ui.layout.block_gap` a turn's thinking, text and group of
+tool lines, while consecutive tool lines stay together. On a terminal
+too short to keep `ui.layout.min_transcript_rows` of transcript with
+the section gaps, those gaps collapse before anything else is cut.
+
+Tool lines read as what they did. `report_status` and
+`report_progress` show their message with the state or `done/total` as
+a dim tag (`· working`, `· 3/5`); `text.json` `tool_lines` names such
+tools and their arguments. A permission granted for the session is a
+dim note, `↳ shell always allowed this session`, not a tool line.
+
+The prompt's hint sits dim after the caret and a space, never under
+it; while an answer runs it names the keys that queue, send now and
+stop.
+
 ```
 ────────────────────────────────────────────────────────────────
 > fix the flaky test
@@ -579,8 +601,14 @@ thread: no box, no headers.
   `long` past `processes.long_after`, its state or exit code, and its
   elapsed time.
 
-Finished swarms and commands stay for `ui.dock.linger`. With nothing
-running, the list is `● main` alone. It shows at most `ui.dock.max_rows`
+The list is for work that runs. A finished command stays for
+`ui.dock.linger` (a few seconds), dim with `done`; a failed or killed
+one stays for `ui.dock.linger_failed`, a little longer, with its exit
+code in the error style; then they drop. Swarms follow the same rule.
+A command is always one line: its whitespace folds, and a long one is
+cut with an ellipsis after at least `ui.dock.command_keep` cells, so
+its state and time stay in view. With nothing running, the list is
+`● main` alone. It shows at most `ui.dock.max_rows`
 lines; past that it shows the lines nearest the selection and a dim
 `+N more`. It never pushes the prompt or the transcript's last row off
 screen, and it is virtual: only the agents on screen are read.

@@ -1,7 +1,5 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-
-context compacted here; the summary stands in for what came
 before
 
 > now the docs
@@ -10,9 +8,11 @@ rewound here; the model no longer sees the turns since the
 prompt it returned to
 
 Docs updated.
+
 ----------------------------------------------------------------
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 ----------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

@@ -4,13 +4,13 @@
 
 
 
+
+
 // ready. type a prompt, or / for commands.
 --------------------------------------------------------------------------------
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 --------------------------------------------------------------------------------
-
 ⏵⏵ asks write/exec (shift+tab to change) · swarms 1 · agents 1    down to browse
-
   ● main
   ( ) general-purpose  Reading API stack construction tests    1m 38s · ↓ 136.7k
- WANDERSIM      MOCK · scripted answers · no key · effort medium        ctx 12% 
+ WANDERSIM       MOCK · scripted answers · glm-5.3-abliterated          ctx 12% 

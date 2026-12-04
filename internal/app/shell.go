@@ -260,7 +260,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
-	dock, stopDock := newDockSource(rt.roster, rt.procs, rt.clock, cfg.UI.Dock.Linger.Std())
+	dock, stopDock := newDockSource(rt.roster, rt.procs, rt.clock, cfg.UI.Dock)
 	cleanup = append(cleanup, stopDock)
 	m := tui.New(tui.Options{
 		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, KeyEnv: cfg.API.KeyEnv,

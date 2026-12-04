@@ -200,8 +200,9 @@ func (e *Editor) Render(k *kit.Kit, width int, v editorView) []string {
 	pw := kit.Width(v.prefix)
 	inner := max(1, width-pw)
 	if e.Empty() {
-		hint := k.Truncate(v.placeholder, max(0, inner-1))
-		return []string{v.prefix + k.CaretOver(" ", v.caretOn) + k.Paint(kit.ToneMuted, hint)}
+		// The hint sits dim after the caret and a space, never under it.
+		hint := k.Truncate(v.placeholder, max(0, inner-2))
+		return []string{v.prefix + k.CaretOver(" ", v.caretOn) + " " + k.Paint(kit.ToneDim, hint)}
 	}
 	rows := e.rows(inner)
 	caretRow := 0

@@ -2,6 +2,7 @@ package config
 
 import (
 	"errors"
+	"slices"
 	"testing"
 )
 
@@ -84,8 +85,16 @@ func TestTraceReadError(t *testing.T) {
 
 func TestStatusBarValidates(t *testing.T) {
 	c := Defaults()
-	if n := len(c.UI.StatusBar) + len(c.UI.ModeLine); n != statusItems.Len() {
-		t.Fatalf("defaults place %d of %d status items", n, statusItems.Len())
+	// The defaults keep the bar calm: these are left for users to add
+	// back, and /status and /usage show them anyway.
+	optIn := map[StatusItem]bool{StatusKey: true, StatusTheme: true, StatusWorkspace: true, StatusTokens: true}
+	for _, s := range append(slices.Clone(c.UI.StatusBar), c.UI.ModeLine...) {
+		if optIn[s.Item] {
+			t.Fatalf("%s is opt-in, yet the defaults place it", s.Item)
+		}
+	}
+	if n := len(c.UI.StatusBar) + len(c.UI.ModeLine) + len(optIn); n != statusItems.Len() {
+		t.Fatalf("defaults place or leave out %d of %d status items", n, statusItems.Len())
 	}
 	if err := c.Validate(); err != nil {
 		t.Fatal(err)

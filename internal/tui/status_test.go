@@ -11,6 +11,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
 )
@@ -41,8 +42,52 @@ func TestStatusBarWidths(t *testing.T) {
 		fmt.Fprintf(&b, "%3d |%s|\n", w, ansi.Strip(line))
 	}
 	golden.Assert(t, "status_bar_widths", b.String())
-	if s := b.String(); strings.Contains(s, "0123456789") || !strings.Contains(s, "key ws_…abcd") {
-		t.Fatalf("the key shows redacted only:\n%s", s)
+	s := b.String()
+	for _, gone := range []string{"key ", "theme", "tokens", "wandersim-cli", "api ·", "asks"} {
+		if strings.Contains(s, gone) {
+			t.Fatalf("the default bar leaves %q to /status:\n%s", gone, s)
+		}
+	}
+}
+
+// TestStatusBarItemsCanComeBack shows the items the defaults leave out
+// still render when a user lists them in ui.status_bar.
+func TestStatusBarItemsCanComeBack(t *testing.T) {
+	m := testModel(t, nil)
+	m.Update(busyInfo())
+	m.opts.UI.StatusBar = append(m.opts.UI.StatusBar,
+		config.StatusSlot{Item: config.StatusKey, Priority: 20}, config.StatusSlot{Item: config.StatusTheme, Priority: 21},
+		config.StatusSlot{Item: config.StatusWorkspace, Priority: 22}, config.StatusSlot{Item: config.StatusTokens, Priority: 23})
+	m.Update(tea.WindowSizeMsg{Width: 200, Height: testHeight})
+	s := ansi.Strip(m.status())
+	for _, want := range []string{"key ws_…abcd", "theme forest", "dir wandersim-cli", "12.3k tokens"} {
+		if !strings.Contains(s, want) {
+			t.Fatalf("%q shows when listed: %q", want, s)
+		}
+	}
+	if strings.Contains(s, "0123456789") {
+		t.Fatalf("the key shows redacted only: %q", s)
+	}
+}
+
+// TestStatusBarProviderOnlyWhenAbnormal shows the provider item stays
+// quiet on the API and speaks for no key and the mock.
+func TestStatusBarProviderOnlyWhenAbnormal(t *testing.T) {
+	m := testModel(t, nil)
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: testHeight})
+	for _, tt := range []struct {
+		info InfoMsg
+		want string
+	}{
+		{InfoMsg{Model: "m", Backend: BackendAPI, Key: "ws_live_0123456789abcd"}, ""},
+		{InfoMsg{Model: "m", Backend: BackendAPI, NoKey: true}, m.opts.Text.StatusNoKey},
+		{InfoMsg{Model: "m", Backend: BackendMock}, m.opts.Text.StatusMock},
+	} {
+		m.Update(tt.info)
+		text, _ := m.backendItem()
+		if text != tt.want {
+			t.Fatalf("%+v: provider %q, want %q", tt.info, text, tt.want)
+		}
 	}
 }
 
@@ -71,8 +116,8 @@ func TestStatusBarHidesWhatIsUnknown(t *testing.T) {
 			t.Fatalf("%s shows only when there is one: %q", gone, s)
 		}
 	}
-	if !strings.Contains(s, "asks nothing") || !strings.Contains(s, "no key") || !strings.Contains(s, "api") {
-		t.Fatalf("permissions, key and provider always show: %q", s)
+	if !strings.Contains(s, "asks nothing") {
+		t.Fatalf("permissions always show: %q", s)
 	}
 	if strings.Count(s, "asks") != 1 {
 		t.Fatalf("permissions show on the mode line only: %q", s)

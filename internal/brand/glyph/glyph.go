@@ -64,6 +64,9 @@ type Set struct {
 	Ellipsis string `json:"ellipsis"`
 	Check    string `json:"check"`
 	Cross    string `json:"cross"`
+	// Note leads a quiet note under a turn's work, such as a
+	// permission granted for the session.
+	Note string `json:"note"`
 	// Mask stands in for each character of a secret being typed.
 	Mask        string `json:"mask"`
 	ButtonOpen  string `json:"button_open"`

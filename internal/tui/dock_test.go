@@ -9,6 +9,7 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -326,6 +327,16 @@ func agentsSet(t *testing.T, got *[]string) *commands.Set {
 	return set
 }
 
+// dockLineWith is the first list line whose text contains s.
+func dockLineWith(m *Model, s string) string {
+	for _, l := range m.dockLines() {
+		if strings.Contains(ansi.Strip(l), s) {
+			return l
+		}
+	}
+	return ""
+}
+
 func TestDockEnterOpensAgentAndMain(t *testing.T) {
 	var got []string
 	m := dockModel(t, swarmDock(5), 80, 24)
@@ -334,11 +345,11 @@ func TestDockEnterOpensAgentAndMain(t *testing.T) {
 	if len(got) != 1 || got[0] != "r1/s01" || m.panel == nil || m.dock.focused {
 		t.Fatalf("enter on an agent opens its focus view: %v", got)
 	}
-	if m.dock.viewing != "r1/s01" || !strings.Contains(m.dockLines()[3], m.opts.Kit.Glyphs().Thread.On) {
+	if m.dock.viewing != "r1/s01" || !strings.Contains(dockLineWith(m, "explore"), m.opts.Kit.Glyphs().Thread.On) {
 		t.Fatalf("the viewed agent carries the filled mark: %q", m.dockLines())
 	}
 	press(m, "esc")
-	if m.panel != nil || m.dock.viewing != "" || !strings.Contains(m.dockLines()[1], m.opts.Kit.Glyphs().Thread.Current) {
+	if m.panel != nil || m.dock.viewing != "" || !strings.Contains(dockLineWith(m, m.opts.Text.DockMain), m.opts.Kit.Glyphs().Thread.Current) {
 		t.Fatalf("esc closes the view and main is viewed again: %q", m.dockLines())
 	}
 	m.scroll(3)
@@ -422,9 +433,14 @@ func TestDockWatches(t *testing.T) {
 	for i := range src.cmds {
 		src.cmds[i].State = domain.ProcessDone
 	}
+	_, cmd = m.Update(cmd())
+	if !m.dock.ticking || cmd == nil {
+		t.Fatal("ended commands linger, so the list ticks until its source drops them")
+	}
+	src.cmds = nil
 	m.Update(cmd())
 	if m.dock.ticking || !m.dock.waiting {
-		t.Fatal("once nothing runs, the list waits instead of ticking")
+		t.Fatal("once the list is empty, it waits instead of ticking")
 	}
 	_, next := m.Update(dockWake{more: false})
 	if next != nil || m.dock.waiting {

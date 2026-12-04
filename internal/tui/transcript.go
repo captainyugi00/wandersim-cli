@@ -36,10 +36,9 @@ type Transcript struct {
 	// offset is how many lines the view is scrolled up from the bottom;
 	// zero follows new output.
 	offset int
+	// gap is the blank rows between entries (ui.layout.entry_gap).
+	gap int
 }
-
-// gap is the blank rows between entries.
-const gap = 1
 
 // Append adds an entry at the bottom.
 func (t *Transcript) Append(e Entry) { t.items = append(t.items, cached{entry: e}) }
@@ -88,10 +87,10 @@ func (t *Transcript) Hit(k *kit.Kit, width, height, row int) (Entry, int, bool) 
 		}
 		n += len(block)
 		if i > 0 {
-			if fromBottom < n+gap {
+			if fromBottom < n+t.gap {
 				return nil, 0, false
 			}
-			n += gap
+			n += t.gap
 		}
 	}
 	return nil, 0, false
@@ -112,7 +111,7 @@ func (t *Transcript) count(k *kit.Kit, width, limit int) int {
 	for i := len(t.items) - 1; i >= 0; i-- {
 		n += len(t.items[i].render(k, width))
 		if i > 0 {
-			n += gap
+			n += t.gap
 		}
 		if limit >= 0 && n >= limit {
 			return n
@@ -132,7 +131,7 @@ func (t *Transcript) View(k *kit.Kit, width, height int) (lines []string, below 
 		for j := len(block) - 1; j >= 0 && len(rev) < need; j-- {
 			rev = append(rev, block[j])
 		}
-		if i > 0 && len(rev) < need {
+		for g := 0; i > 0 && g < t.gap && len(rev) < need; g++ {
 			rev = append(rev, "")
 		}
 	}

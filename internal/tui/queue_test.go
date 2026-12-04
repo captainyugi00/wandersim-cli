@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 
+	tea "charm.land/bubbletea/v2"
+
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -146,6 +148,8 @@ func TestSendNow(t *testing.T) {
 			if !slices.Equal(r.sent, []string{"first", "urgent", "later"}) {
 				t.Fatalf("send-now interrupts and goes ahead of the queue: %q", r.sent)
 			}
+			// A tall screen, so the whole exchange shows.
+			m.Update(tea.WindowSizeMsg{Width: testWidth, Height: 2 * testHeight})
 			if !strings.Contains(screen(m), "answer to first") {
 				t.Fatalf("the interrupted answer stays in the transcript:\n%s", screen(m))
 			}

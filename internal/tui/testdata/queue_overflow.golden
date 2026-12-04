@@ -1,5 +1,6 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
+// ready. type a prompt, or / for commands.
 
 > first
 
@@ -11,8 +12,7 @@
    3 message c
    4 message d
   +16 more
->  enter queues · ctrl+enter sends now · esc stops the answer
+>   enter queues · ctrl+enter sends now · esc stops the answer
 ----------------------------------------------------------------
-
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM  api · no key · effort medium · 20 queued    ctx 12% 
+ WANDERSIM      glm-5.3-abliterated · 20 queued         ctx 12% 

@@ -1,18 +1,18 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
 
-
-
 // ready. type a prompt, or / for commands.
 
 > rename Session.Close to Shutdown everywhere
 
 On it. I will survey the packages that call Close, then edit
 each one in a small agent and run the tests.
+
 ----------------------------------------------------------------
 > first line
   second 
 ----------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

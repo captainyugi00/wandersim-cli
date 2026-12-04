@@ -11,7 +11,6 @@
   "status_context": "ctx %d%%",
   "status_update": "%s available · /update installs it",
   "status_updated": "%s installed · restart to use it",
-  "status_api": "api",
   "status_mock": "MOCK · scripted answers",
   "status_key": "key %s",
   "status_no_key": "no key",
@@ -19,7 +18,7 @@
   "status_asks_none": "asks nothing",
   "status_list_sep": "/",
   "status_theme": "theme %s",
-  "status_workspace": "%s",
+  "status_workspace": "dir %s",
   "status_branch": "git:%s",
   "status_queue": "%d queued",
   "status_swarms": "swarms %d",
@@ -51,6 +50,11 @@
   "failed": "%s · %s to retry",
   "interrupted": "interrupted",
   "tool_running": "running",
+  "tool_tag": "· %s",
+  "tool_lines": {
+    "report_status": {"message": "note", "tag": ["status"]},
+    "report_progress": {"message": "note", "tag": ["done", "total"]}
+  },
   "status_loop": "loop %d/%d · next run at %s · /loop stop ends it",
   "status_loop_running": "loop %d/%d · running · /loop stop ends it",
   "loop_time_format": "15:04:05",

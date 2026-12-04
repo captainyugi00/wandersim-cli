@@ -7,8 +7,9 @@
 
 
 // ready. type a prompt, or / for commands.
+
 ------------------------------------------------------------------------------------------------------------------------
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 ------------------------------------------------------------------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change) · swarms 2 · agents 3002                                         down to browse
@@ -18,7 +19,6 @@
     ( ) general-purpose  edit_file pkg00/a.go                                                         done · 1m · ↓ 1.5k
     ( ) explore  tests failed                                                                    failed · 1m 1s · ↓ 3.0k
     ( ) verifier  edit_file pkg02/a.go                                                            stale · 1m 2s · ↓ 4.5k
-    ( ) editor  edit_file pkg03/a.go                                                                      1m 3s · ↓ 6.0k
-    ( ) general-purpose  edit_file pkg04/a.go                                                             1m 4s · ↓ 7.5k
-  +3001 more
- WANDERSIM            glm-5.3-abliterated · api · key ws_…abcd · effort medium · 0 tokens · $0.00               ctx 12% 
+  +3003 more
+
+ WANDERSIM                            glm-5.3-abliterated · effort medium · $0.00                               ctx 12% 

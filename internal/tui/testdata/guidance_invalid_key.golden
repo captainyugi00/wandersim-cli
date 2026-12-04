@@ -1,8 +1,6 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
 
-> hi
-
 Let me
 wandersim api · 401 invalid_api_key · ctrl+r to retry
 
@@ -10,9 +8,11 @@ wandersim api · 401 invalid_api_key · ctrl+r to retry
 │ The API key was refused: it is invalid, or it was re-rolled on
 │ the dashboard and the old one stopped working. Run /login with
 │ the key from https://wandersim.lol/dashboard.
+
 ----------------------------------------------------------------
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 ----------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

@@ -254,9 +254,10 @@ func (m *Model) running() (swarms, agents, cmds int) {
 	return m.info.Swarms, m.info.Agents, m.info.Commands
 }
 
-// backendItem names the provider: "no key" in the error style while
-// the API should answer but cannot, and the MOCK marker, in the same
-// style, while the scripted mock answers.
+// backendItem names the provider only when something is wrong: "no
+// key" in the error style while the API should answer but cannot, and
+// the MOCK marker, in the same style, while the scripted mock answers.
+// The API answering normally needs no word.
 func (m *Model) backendItem() (string, kit.Tone) {
 	t := m.opts.Text
 	switch m.info.Backend {
@@ -264,7 +265,7 @@ func (m *Model) backendItem() (string, kit.Tone) {
 		if m.info.NoKey {
 			return t.StatusNoKey, kit.ToneDanger
 		}
-		return t.StatusAPI, kit.ToneMuted
+		return "", kit.ToneMuted
 	case BackendMock:
 		return t.StatusMock, kit.ToneDanger
 	default:

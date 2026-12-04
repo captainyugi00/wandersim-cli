@@ -2,17 +2,17 @@
 ----------------------------------------------------------------
 
 
-
-
 // ready. type a prompt, or / for commands.
 
 > check the build
 
 all green
+
 ----------------------------------------------------------------
 // loop 1/5 · next run at 14:05:00 · /loop stop ends it
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 ----------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

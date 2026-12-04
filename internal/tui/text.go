@@ -29,7 +29,6 @@ type Text struct {
 	StatusUpdate    string `json:"status_update"`
 	StatusUpdated   string `json:"status_updated"`
 	// Status bar items; see config.StatusItem.
-	StatusAPI       string `json:"status_api"`
 	StatusMock      string `json:"status_mock"`
 	StatusKey       string `json:"status_key"`
 	StatusNoKey     string `json:"status_no_key"`
@@ -74,8 +73,12 @@ type Text struct {
 	Failed         string `json:"failed"`
 	Interrupted    string `json:"interrupted"`
 	ToolRunning    string `json:"tool_running"`
-	Compacted      string `json:"compacted"`
-	AutoCompacted  string `json:"auto_compacted"`
+	// ToolLines are the tools whose line shows a message, by tool name;
+	// ToolTag sets off the message's tag, such as a reported state.
+	ToolTag       string              `json:"tool_tag"`
+	ToolLines     map[string]ToolLine `json:"tool_lines"`
+	Compacted     string              `json:"compacted"`
+	AutoCompacted string              `json:"auto_compacted"`
 	// Loops.
 	StatusLoop        string `json:"status_loop"`
 	StatusLoopRunning string `json:"status_loop_running"`
@@ -166,18 +169,47 @@ func LoadText(fsys fs.FS) (Text, error) {
 func nonEmpty(v reflect.Value, path string) error {
 	for i := range v.NumField() {
 		name := path + v.Type().Field(i).Tag.Get("json")
-		f := v.Field(i)
-		if f.Kind() == reflect.Struct {
-			if err := nonEmpty(f, name+"."); err != nil {
-				return err
-			}
-			continue
-		}
-		if f.String() == "" {
-			return fmt.Errorf("tui: %s: %q is empty", TextFile, name)
+		if err := nonEmptyValue(v.Field(i), name); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+// nonEmptyValue fails on an empty string in f: a string, a struct, or
+// a map or list of them.
+func nonEmptyValue(f reflect.Value, name string) error {
+	switch f.Kind() {
+	case reflect.Struct:
+		return nonEmpty(f, name+".")
+	case reflect.Map:
+		for _, key := range f.MapKeys() {
+			if err := nonEmptyValue(f.MapIndex(key), name+"."+key.String()); err != nil {
+				return err
+			}
+		}
+		return nil
+	case reflect.Slice:
+		for j := range f.Len() {
+			if err := nonEmptyValue(f.Index(j), fmt.Sprintf("%s[%d]", name, j)); err != nil {
+				return err
+			}
+		}
+		return nil
+	default:
+		if f.String() == "" {
+			return fmt.Errorf("tui: %s: %q is empty", TextFile, name)
+		}
+		return nil
+	}
+}
+
+// ToolLine says how a tool's transcript line reads, for tools whose
+// arguments are a message rather than a target: the argument that is
+// the message, and those that make its dim tag, joined.
+type ToolLine struct {
+	Message string   `json:"message"`
+	Tag     []string `json:"tag"`
 }
 
 func decodeStrict(fsys fs.FS, name string, v any) error {
