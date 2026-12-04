@@ -68,7 +68,7 @@ func TestJoinAStepAgentThroughTheRoster(t *testing.T) {
 	host := agentsHost{Roster: rig.rt.roster, mail: rig.rt.mail}
 	done := make(chan error, 1)
 	go func() {
-		_, err := rig.sw.executor("main-session", nil).Run(context.Background(), rig.plan(t, "fix the parser", 1))
+		_, err := rig.sw.executor("main-session", "", nil).Run(context.Background(), rig.plan(t, "fix the parser", 1))
 		done <- err
 	}()
 	var agent domain.AgentID

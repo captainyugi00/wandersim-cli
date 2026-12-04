@@ -107,7 +107,11 @@ type Roster struct {
 	History ByteSize `json:"history"`
 	// MaxAgents caps the agents kept; finished ones are forgotten first.
 	MaxAgents int `json:"max_agents"`
-	// PreviewRunes caps a tool call's argument preview.
+	// MaxRuns caps the swarm runs kept; ended ones are forgotten first,
+	// with their agents.
+	MaxRuns int `json:"max_runs"`
+	// PreviewRunes caps a tool call's argument preview, and an agent's
+	// current activity line.
 	PreviewRunes int `json:"preview_runes"`
 }
 
@@ -507,7 +511,11 @@ type Swarm struct {
 	AskFirst        bool  `json:"ask_first"`
 	IntentThreshold Ratio `json:"intent_threshold"`
 	// MaxAgents caps agents per swarm; 0 means unlimited.
-	MaxAgents   int `json:"max_agents"`
+	MaxAgents int `json:"max_agents"`
+	// MaxRuns caps swarm runs live at once in a session, each with its
+	// own plan, agents and worktrees. worktree.max_active must exceed
+	// it: every run holds one worktree for its merged work.
+	MaxRuns     int `json:"max_runs"`
 	RetryBudget int `json:"retry_budget"`
 	// MaxSteps caps model calls in one agent turn (each tool round trip
 	// is a step), so a looping model cannot run forever.

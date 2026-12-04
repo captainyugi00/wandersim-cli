@@ -102,7 +102,8 @@ func (m *Model) drains(state turnState) bool {
 	case config.DrainAlways:
 		return true
 	case config.DrainSuccess:
-		return state == stateDone
+		// A swarm sent to the background ended its turn as planned.
+		return state == stateDone || state == stateBackground
 	}
 	return false
 }

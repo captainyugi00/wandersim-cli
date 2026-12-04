@@ -28,7 +28,7 @@ func TestSwarmGivesWritersWorktrees(t *testing.T) {
 	}
 	defer sub.Close()
 	p := r.plan(t, "fix the parser", 8)
-	res, err := r.sw.executor("main-session", nil).Run(context.Background(), p)
+	res, err := r.sw.executor("main-session", "", nil).Run(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
 	}

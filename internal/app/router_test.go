@@ -34,7 +34,12 @@ func TestRouterRunsTheSwarm(t *testing.T) {
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	r := newSwarmRig(t, cfg, false)
 	single := &chatOnly{}
-	route, err := newRouter(cfg.Swarm, r.sw, func() domain.SessionID { return "main-session" }, single, agree(6))
+	mgr, err := newRuns(cfg.Swarm, r.rt)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(mgr.Close)
+	route, err := newRouter(cfg.Swarm, r.sw, mgr, func() domain.SessionID { return "main-session" }, single, agree(6))
 	if err != nil {
 		t.Fatal(err)
 	}

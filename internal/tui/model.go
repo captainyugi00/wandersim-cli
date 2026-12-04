@@ -378,6 +378,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openCommand(commands.AgentsName)
 	case ActStatus:
 		return m.openCommand(commands.StatusName)
+	case ActBackground:
+		return m.background()
 	case ActPagePrev:
 		m.page.step(-1)
 		return nil

@@ -87,6 +87,9 @@ type Options struct {
 	Text       Text
 	// Session is the session the swarm runs for; events carry it.
 	Session domain.SessionID
+	// Run names the run; events carry it in Meta.Run and agent IDs
+	// start with it. Empty mints one from IDs.
+	Run domain.RunID
 	// RetryBudget is how many times a step retries after failing
 	// verification (config swarm.retry_budget).
 	RetryBudget int
@@ -176,7 +179,7 @@ type Result struct {
 	Work Work
 }
 
-// Executor runs plans.
+// Executor runs plans: one run each, since its events carry the run.
 type Executor struct {
 	o Options
 }
@@ -221,7 +224,13 @@ func Progress(p plan.Plan, run string) []domain.LayerProgress {
 // With Workspaces, each layer builds on the work earlier layers merged
 // into the run's checkout, which Run closes before it returns.
 func (e *Executor) Run(ctx context.Context, p plan.Plan) (res Result, err error) {
-	run := e.o.IDs.NewID()
+	if e.o.Run == "" {
+		// Each run of an unnamed executor gets its own ID.
+		o := e.o
+		o.Run = domain.RunID(e.o.IDs.NewID())
+		return (&Executor{o: o}).Run(ctx, p)
+	}
+	run := string(e.o.Run)
 	rs, err := e.openSpace(ctx, run)
 	if err != nil {
 		return res, err
@@ -391,7 +400,7 @@ func (lr *layerRun) start() bool {
 }
 
 func (e *Executor) meta(agent domain.AgentID) domain.Meta {
-	return domain.Meta{At: e.o.Clock.Now(), Session: e.o.Session, Agent: agent}
+	return domain.Meta{At: e.o.Clock.Now(), Session: e.o.Session, Agent: agent, Run: e.o.Run}
 }
 
 func (e *Executor) publish(ev domain.Event) {

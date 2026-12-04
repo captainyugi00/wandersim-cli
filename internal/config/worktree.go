@@ -19,8 +19,9 @@ type Worktree struct {
 	// GitTimeout bounds one git command.
 	GitTimeout Duration `json:"git_timeout"`
 	// MaxActive caps worktrees alive at once. A swarm queues writing
-	// agents for a free one rather than failing. It must be at least 2:
-	// a swarm run keeps one worktree for its merged work while it runs.
+	// agents for a free one rather than failing. It must exceed
+	// swarm.max_runs (and be at least 2): every swarm run keeps one
+	// worktree for its merged work while it runs.
 	MaxActive int `json:"max_active"`
 	// AuthorName and AuthorEmail sign the commits agents' work is
 	// merged back with, on the manager's own branches.

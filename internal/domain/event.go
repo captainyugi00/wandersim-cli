@@ -1,12 +1,20 @@
 package domain
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // Meta is carried by every event.
 type Meta struct {
 	At      time.Time
 	Session SessionID
 	Agent   AgentID
+	// Run is the swarm run the event belongs to; empty outside a swarm.
+	// The executor sets it on everything it publishes, so consumers can
+	// group a run's agents; an agent's own stream (chat, tools) does not
+	// carry it and is attributed through the agent.
+	Run RunID
 }
 
 // Event is something that happened in the runtime, published on the bus
@@ -174,3 +182,20 @@ type StepProgress struct {
 	// Note is the agent's latest status note or verdict.
 	Note string
 }
+
+// RunChanged reports a swarm run starting, moving between phases or
+// ending. Meta.Run names it; Label is its short human name, Task the
+// prompt it runs, and Note, when it ends, its one-line summary.
+type RunChanged struct {
+	Meta
+	Label  string
+	Task   string
+	Status RunStatus
+	Note   string
+}
+
+func (RunChanged) isEvent() {}
+
+// ErrBackground is the cause a turn's context ends with when the user
+// sends its swarm to the background: the turn ends, the run goes on.
+var ErrBackground = errors.New("sent to the background")

@@ -61,12 +61,20 @@ func TestValidationReportsEveryField(t *testing.T) {
 
 func TestWorktreeMaxActiveFloor(t *testing.T) {
 	for _, tc := range []struct {
-		n  int
-		ok bool
-	}{{0, false}, {1, false}, {minActiveWorktrees, true}} {
-		_, err := Load(Bytes{Label: "x", Data: fmt.Appendf(nil, `{"worktree":{"max_active":%d}}`, tc.n)})
+		n, runs int
+		ok      bool
+	}{
+		{0, 1, false},
+		{1, 1, false},
+		{minActiveWorktrees, 1, true},
+		// Every run holds a worktree: the limit must leave one over.
+		{4, 4, false},
+		{5, 4, true},
+	} {
+		data := fmt.Appendf(nil, `{"worktree":{"max_active":%d},"swarm":{"max_runs":%d}}`, tc.n, tc.runs)
+		_, err := Load(Bytes{Label: "x", Data: data})
 		if (err == nil) != tc.ok {
-			t.Fatalf("max_active=%d: err = %v, want ok=%v", tc.n, err, tc.ok)
+			t.Fatalf("max_active=%d max_runs=%d: err = %v, want ok=%v", tc.n, tc.runs, err, tc.ok)
 		}
 		if err != nil && (!containsPath(err, "worktree.max_active") || !strings.Contains(err.Error(), "merged work")) {
 			t.Fatalf("max_active=%d: %v must say why the floor exists", tc.n, err)

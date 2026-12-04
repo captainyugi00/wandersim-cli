@@ -1,0 +1,13 @@
+{
+  "words": 4,
+  "runes": 32,
+  "fallback": "swarm",
+  "duplicate": "%s #%d",
+  "skip": [
+    "a", "an", "the", "and", "or", "of", "to", "in", "on", "for", "with",
+    "into", "from", "by", "at", "as", "is", "are", "be", "it", "its", "this",
+    "that", "these", "those", "please", "can", "could", "would", "you", "we",
+    "i", "me", "my", "our", "us", "let", "lets", "let's", "some", "all", "so",
+    "then", "also", "just", "now"
+  ]
+}

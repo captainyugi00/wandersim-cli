@@ -23,6 +23,8 @@ const (
 	stateDone
 	stateFailed
 	stateInterrupted
+	// stateBackground: the turn ended, its swarm runs on.
+	stateBackground
 )
 
 // toolStatus is a tool card's state.
@@ -93,6 +95,9 @@ type LiveEntry struct {
 	headers []int
 	// swarmRows caps the steps listed per swarm layer (ui.swarm_rows).
 	swarmRows int
+	// backgroundKey sends a running swarm to the background; the
+	// progress shows it as a hint.
+	backgroundKey string
 	// render renders answer text as markdown.
 	render *markdown.Renderer
 }
@@ -285,6 +290,10 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, e.consentLines(k, b.consent, width, len(out))...)
 		case blockSwarm:
 			out = append(out, e.swarmLines(k, b.swarm, width, e.swarmRows)...)
+			if e.state == stateStreaming && e.backgroundKey != "" {
+				hint := fmt.Sprintf(e.text.SwarmBackground, e.backgroundKey)
+				out = append(out, k.Truncate("  "+k.Paint(kit.ToneDim, hint), width))
+			}
 		case blockNote:
 			out = append(out, k.Truncate(k.Paint(kit.TonePrimary, k.Glyphs().Section)+" "+k.Paint(kit.ToneMuted, b.text.String()), width))
 		}
@@ -331,9 +340,17 @@ func (e *LiveEntry) statusLine(k *kit.Kit) string {
 		return k.Paint(kit.ToneMuted, e.failure)
 	case stateInterrupted:
 		return k.Paint(kit.ToneDim, k.Glyphs().Section+" "+e.text.Interrupted)
+	case stateBackground:
+		return k.Paint(kit.ToneMuted, k.Glyphs().Section+" "+e.text.Backgrounded)
 	case stateDone:
 	}
 	return ""
+}
+
+// swarming reports whether the turn is running a swarm it can send to
+// the background.
+func (e *LiveEntry) swarming() bool {
+	return e.state == stateStreaming && slices.ContainsFunc(e.blocks, func(b *block) bool { return b.kind == blockSwarm })
 }
 
 // argPreviewRunes bounds the argument preview on a tool card.

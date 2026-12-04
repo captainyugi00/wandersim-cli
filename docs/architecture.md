@@ -200,6 +200,23 @@ that wakes on `Changed()`: it costs nothing while no agent acts. The
 world hands over to it: `enter` on a selected agent in the live `/world`
 opens `/agents <agent>`.
 
+The roster also groups agents by swarm run. An event's `Meta.Run`
+puts its agent in that run (the agent's own stream, which carries no
+run, follows the agent), and `RunChanged` gives the run its label,
+task, status and closing note. Every `Summary` carries its run, plan
+step, current activity (its latest tool call, or the tail of what it
+is saying, cut to `roster.preview_runes` on one line), tokens and cost
+(from `UsageRecorded`), and when it started and ended.
+
+| call | does |
+|---|---|
+| `Runs()` | every run, oldest first, with agent counts (active, done, failed, stale), tokens and cost: one pass over the runs' agents |
+| `GetRun(id)` | one run, the same way |
+| `RunAgents(id, offset, limit)` | one window of a run's agents in the order they joined, and how many it has: a view of thousands copies only the rows it shows |
+
+At most `roster.max_runs` runs are kept; past that the oldest ended run
+is forgotten with its agents (the oldest run when none has ended).
+
 ## Worktrees
 
 `mw/worktree.Manager` gives each coding agent an isolated checkout, so
@@ -591,6 +608,7 @@ view follow:
 | `LayerChanged{Meta.Agent, Layer, Done, Total}` | a step's agent joins its layer, just before it appears; the world moves it into the layer's room |
 | `LayerChanged{Status: done}` | every step of the layer passed |
 | `LayerChanged{Status: failed}` | the layer halted, or the run was cancelled |
+| `RunChanged{Label, Task, Status, Note}` | the run's manager: the run was accepted (`planning`), its plan started (`running`), every active agent is checking (`verifying`), or it ended (`done`, `failed`, `cancelled`, with its summary in `Note`) |
 | `AgentStatusChanged{Status: idle, Note: brief}` | a step's agent appears, before it is spawned |
 | `AgentStatusChanged{Status: working}` | each attempt's turn starts |
 | `AgentStatusChanged{Status: verifying}` | the turn ended and the checks run |
@@ -599,8 +617,8 @@ view follow:
 | `AgentStatusChanged{Status: failed, Note}` | the step failed or was halted |
 | `MailDelivered{From, Text}` | a letter from a peer or the user joined the agent's turn (see Mailboxes) |
 
-Every event carries the swarm's session in `Meta.Session`; agent events
-carry the step agent's ID in `Meta.Agent`. Between `working` and
+Every event carries the swarm's session in `Meta.Session` and its run
+in `Meta.Run`; agent events carry the step agent's ID in `Meta.Agent`. Between `working` and
 `verifying` the agent's conversation publishes its own `AgentStreamed`
 chunks (thinking, text, tool calls and results), plus `ToolStarted` and
 `ToolFinished` around every tool call (any conversation does), under the same agent
@@ -655,13 +673,47 @@ uncommitted changes in the user's checkout are not visible to them.
 Outside a repository, or without git, a run shares the workspace as
 before.
 
-`worktree.max_active` must be at least 2, and the config is rejected
-below that. The limit is not accidental: a run holds its own worktree
-from Open to Close, and every writing agent needs a second one branched
-from it. With a limit of 1 the first writing step would queue behind
-the run's worktree, which is only released when the run ends, so the
-run could never finish. The worktree middleware itself works with 1;
-the floor is the swarm's.
+`worktree.max_active` must be at least `swarm.max_runs + 1` (and never
+below 2), and the config is rejected below that. The limit is not
+accidental: a run holds its own worktree from Open to Close, and every
+writing agent needs another one branched from it. With `swarm.max_runs`
+runs live, their own worktrees take `swarm.max_runs` of the limit; if
+that were all of it, every writing step of every run would queue behind
+run worktrees that are only released when their runs end, so no run
+could finish. One worktree over the runs' own is enough for progress
+(writing agents then take turns), and the defaults (4 runs, 32
+worktrees) leave 28 for writing agents across all runs. The worktree
+middleware itself works with 1; the floor is the swarm's.
+
+### Concurrent runs (`swarm/runs`)
+
+A session can run several swarms at once, each with its own plan,
+agents and worktrees. `runs.Manager` (one per shell) owns them:
+
+- `Start` gives a run a `domain.RunID`, a short label and the status
+  `planning`, and runs it on a goroutine of its own. At
+  `swarm.max_runs` live runs it fails with `runs.ErrLimit` instead of
+  queueing, and the turn shows why.
+- The label comes from the prompt by the rules in
+  `assets/data/runs.json`: its first `words` words that are not in
+  `skip`, lowercased and cut to `runes`; `fallback` when none is left,
+  and `duplicate` (`fix parser #2`) when a live run has it already.
+- The run's status follows its own events: `running` once `PlanReady`
+  is out, `verifying` while every active agent runs its checks, then
+  `done`, `failed` or `cancelled`. Each change is published as
+  `RunChanged{Meta.Run, Label, Task, Status, Note}`; the last carries
+  the run's one-line summary.
+- The executor stamps `Meta.Run` on everything it publishes, and step
+  agents' IDs start with the run's ID (`<run>/<step>`).
+- A run lives under the manager, not under the turn that started it.
+  Interrupting the turn (`esc`) cancels and joins the run as before.
+  The background key (`ctrl+g`, keymap action `background`) ends the
+  turn instead with `domain.ErrBackground` as its context's cause; the
+  router sees that cause and lets the run go on, so the user can start
+  another. A background run's permission questions appear in whichever
+  turn runs next (their agent's liveness clock is held meanwhile).
+- `Close`, when the shell exits, cancels every live run and waits for
+  it, before the swarm, the worktrees and the stack close.
 
 ### Intent and consent (`swarm/intent`, `swarm/router`)
 
