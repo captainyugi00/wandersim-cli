@@ -68,6 +68,14 @@ type SetupMsg struct {
 	Failed bool
 }
 
+// BrowserSetupMsg reports the background install of obscura: each stage
+// as it starts, or that it failed. The status bar follows it until it
+// is done.
+type BrowserSetupMsg struct {
+	Stage  domain.BrowserStage
+	Failed bool
+}
+
 // AppendMsg adds an entry to the transcript.
 type AppendMsg struct{ Entry Entry }
 
@@ -148,7 +156,9 @@ type Model struct {
 	// update is the newer release the status bar points at, if any.
 	update UpdateMsg
 	// setup is the sidecar provisioning in progress, nil when none is.
-	setup   *SetupMsg
+	setup *SetupMsg
+	// browser is the obscura install in progress, nil when none is.
+	browser *BrowserSetupMsg
 	history []string
 	// recall is the history index shown in the prompt; len(history)
 	// means the live draft.
@@ -293,6 +303,11 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.setup = &msg
 		if msg.Stage == domain.SetupDone && !msg.Failed {
 			m.setup = nil
+		}
+	case BrowserSetupMsg:
+		m.browser = &msg
+		if msg.Stage == domain.BrowserDone && !msg.Failed {
+			m.browser = nil
 		}
 	case AppendMsg:
 		m.transcript.Append(msg.Entry)

@@ -145,9 +145,22 @@ type Liveness struct {
 
 // Browser configures browsing through obscura (docs/adr/0005).
 type Browser struct {
-	// Obscura is the path to the obscura binary; empty searches PATH. The
-	// CLI never downloads it.
+	// Obscura is the path to the obscura binary; empty searches PATH,
+	// then the release `wandersim setup` installed.
 	Obscura string `json:"obscura"`
+	// Provision lets `wandersim setup`, and the shell in the background,
+	// install the pinned obscura release when none is found. The CLI
+	// never fetches a browser at call time.
+	Provision bool `json:"provision"`
+	// Variant is the obscura build setup installs.
+	Variant domain.BrowserVariant `json:"variant"`
+	// InstallDir is where installed releases go: relative to the state
+	// directory, or "~"-based.
+	InstallDir string `json:"install_dir"`
+	// DownloadTimeout bounds downloading and unpacking a release;
+	// MaxDownload caps the archive and each file in it.
+	DownloadTimeout Duration `json:"download_timeout"`
+	MaxDownload     ByteSize `json:"max_download"`
 	// Ports bounds the loopback ports obscura may listen on.
 	Ports PortRange `json:"ports"`
 	// Stealth starts obscura with --stealth (anti-fingerprinting and

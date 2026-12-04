@@ -44,6 +44,20 @@ without `python3-venv`, a system Python that refuses `pip install`).
 - `transport.bootstrap.enabled: false` turns all of this off; the sidecar
   then runs on `transport.python` as is.
 
+### Setup also installs obscura (amended for #208)
+
+Once the sidecar works, `wandersim setup` (and the shell's background
+provisioning, after the Python step) installs the browser the same way
+(ADR 0005): one pinned obscura release, whose asset names and SHA-256
+are data (`internal/assets/data/obscura.json`), downloaded through the
+sidecar, verified before it is unpacked, and renamed into
+`<state>/bin/obscura-<version>-<variant>/` once complete. It runs only
+when neither `browser.obscura` nor `PATH` has obscura, never at call
+time, and `browser.provision: false` turns it off. Unlike the Python
+step it is not an exception to ADR 0002: the sidecar is up by then, so
+the download goes through it. `wandersim doctor` reports obscura's
+version and path, with `run wandersim setup` as the fix.
+
 ## The exception to ADR 0002
 
 Provisioning runs `uv` or `pip` as child processes, and they download

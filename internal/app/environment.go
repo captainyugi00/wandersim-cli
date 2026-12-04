@@ -20,7 +20,8 @@ const detachedHead = "HEAD"
 
 // environment renders the environment block of every agent's system
 // prompt: the OS, the shell the shell tool runs, the directory the
-// agent works in, its git state, today's date and the model. A
+// agent works in, its git state, today's date, the model and whether it
+// can browse. A
 // conversation reads it once per turn. Nothing here runs git: the
 // branch and status come from the diff tracker, which keeps them
 // current as files change, so a turn costs a lock and a template.
@@ -32,6 +33,8 @@ type environment struct {
 	clock     ports.Clock
 	trees     *agentTrees
 	workspace string
+	// browser says whether obscura is installed; nil means it is not.
+	browser func() manual.Browser
 	// notRepo remembers that the workspace is outside a repository, so
 	// later turns do not ask git again.
 	notRepo atomic.Bool
@@ -47,6 +50,9 @@ func newEnvironment(ctx context.Context, rt *stack, trees *agentTrees, workspace
 	e := &environment{
 		tmpl: tmpl, host: rt.host, goos: runtime.GOOS, arch: runtime.GOARCH,
 		clock: rt.clock, trees: trees, workspace: workspace,
+	}
+	if rt.browsing != nil {
+		e.browser = rt.browsing.facts
 	}
 	// Render once now, so a broken template fails at startup, not in a
 	// turn.
@@ -72,11 +78,15 @@ func (e *environment) facts(ctx context.Context, dir string, model domain.ModelI
 	if dir == "" {
 		dir = e.workspace
 	}
-	return manual.Facts{
+	f := manual.Facts{
 		OS: e.goos, Arch: e.arch,
 		Shell: e.host.Line(), ShellName: e.host.Family.Name, Syntax: e.host.Family.Syntax,
 		Workspace: dir, Git: e.git(ctx, dir), Today: e.clock.Now(), Model: model,
 	}
+	if e.browser != nil {
+		f.Browser = e.browser()
+	}
+	return f
 }
 
 // git describes the checkout dir is in: an agent's worktree when dir is

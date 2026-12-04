@@ -6,7 +6,7 @@
 #   -Version vX.Y.Z   $env:INSTALL_WANDERSIM_VERSION   release to install (default: latest)
 #   -Dir DIR          $env:INSTALL_WANDERSIM_DIR       install directory
 #                                                      (default: %LOCALAPPDATA%\Programs\wandersim)
-#   -NoSetup          $env:INSTALL_WANDERSIM_NO_SETUP=1  skip `wandersim setup`
+#   -NoSetup          $env:INSTALL_WANDERSIM_NO_SETUP=1  skip `wandersim setup` (sidecar Python, obscura)
 #   -NoPath           $env:INSTALL_WANDERSIM_NO_PATH=1   leave the user PATH alone
 #
 # The variables are not prefixed WANDERSIM_: that prefix is reserved for

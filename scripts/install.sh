@@ -6,7 +6,7 @@
 # Options (flags after `sh -s --`, or environment variables):
 #   --version vX.Y.Z   INSTALL_WANDERSIM_VERSION   release to install (default: latest)
 #   --dir DIR          INSTALL_WANDERSIM_DIR       install directory (default: ~/.local/bin)
-#   --no-setup         INSTALL_WANDERSIM_NO_SETUP=1  skip `wandersim setup`
+#   --no-setup         INSTALL_WANDERSIM_NO_SETUP=1  skip `wandersim setup` (sidecar Python, obscura)
 #
 # The variables are not prefixed WANDERSIM_: that prefix is reserved for
 # the CLI's own configuration overrides.

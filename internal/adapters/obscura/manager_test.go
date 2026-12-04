@@ -182,7 +182,7 @@ const minTokenLen = 32
 
 func TestFromConfig(t *testing.T) {
 	cfg := config.Defaults().Browser
-	o := FromConfig(cfg, nil)
+	o := FromConfig(cfg, "", nil)
 	if o.FirstPort != cfg.Ports.First || o.LastPort != cfg.Ports.Last || o.IdleTimeout != cfg.IdleTimeout.Std() || o.Binary != cfg.Obscura {
 		t.Fatalf("options = %+v", o)
 	}
@@ -347,7 +347,7 @@ func TestLocate(t *testing.T) {
 	m2 := New(Options{Binary: "/nowhere/obscura", LookPath: found})
 	defer m2.Close()
 	_, err := m2.Locate()
-	if !errors.Is(err, ErrNotInstalled) || !strings.Contains(err.Error(), "browser.obscura") || !strings.Contains(err.Error(), "never downloads") {
+	if !errors.Is(err, ErrNotInstalled) || !strings.Contains(err.Error(), "browser.obscura") || !strings.Contains(err.Error(), "wandersim setup") {
 		t.Fatalf("configured path error = %v", err)
 	}
 }

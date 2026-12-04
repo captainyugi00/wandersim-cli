@@ -3,7 +3,8 @@ usage: wandersim [flags] [command]
 commands:
   (none)    start the interactive shell
   setup     provision the Python environment the network sidecar runs in
-            (--force builds it even if Python already has wreq)
+            (--force builds it even if Python already has wreq), then
+            install the pinned obscura browser if none is found
   doctor    check the installation and say what to fix
   update    install the newest release (--check, --rollback)
 

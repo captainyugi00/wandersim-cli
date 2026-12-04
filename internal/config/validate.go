@@ -177,6 +177,12 @@ func (c Config) Validate() error {
 		v.fail("browser.ports", "last must not be below first")
 	}
 	v.positiveDur("browser.start_timeout", c.Browser.StartTimeout)
+	v.nonEmpty("browser.install_dir", c.Browser.InstallDir)
+	v.positiveDur("browser.download_timeout", c.Browser.DownloadTimeout)
+	v.positiveSize("browser.max_download", c.Browser.MaxDownload)
+	if !c.Browser.Variant.Valid() {
+		v.fail("browser.variant", "unknown variant")
+	}
 	v.positiveDur("browser.ready_poll", c.Browser.ReadyPoll)
 	v.positiveDur("browser.idle_timeout", c.Browser.IdleTimeout)
 	v.positiveSize("browser.max_message", c.Browser.MaxMessage)

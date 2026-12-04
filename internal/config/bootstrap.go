@@ -4,6 +4,12 @@ package config
 // to stateDir, "~" expands against home.
 func (b Bootstrap) ResolveDir(home, stateDir string) string { return underState(b.Dir, home, stateDir) }
 
+// ResolveInstallDir returns where installed obscura releases go: a
+// relative path is joined to stateDir, "~" expands against home.
+func (b Browser) ResolveInstallDir(home, stateDir string) string {
+	return underState(b.InstallDir, home, stateDir)
+}
+
 func (b Bootstrap) validate(v *validator) {
 	v.nonEmpty("transport.bootstrap.dir", b.Dir)
 	v.nonEmpty("transport.bootstrap.min_python", b.MinPython)

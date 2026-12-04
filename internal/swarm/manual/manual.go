@@ -33,6 +33,9 @@ type Data struct {
 	Config   config.Config
 	// Spawn is set when the agent has the spawn tools (swarm, agent).
 	Spawn bool
+	// Browser is set when the agent has the browser tools: obscura is
+	// installed.
+	Browser bool
 }
 
 // Manual is a parsed manual template.

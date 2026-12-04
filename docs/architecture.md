@@ -434,9 +434,27 @@ Agents browse through [obscura](https://github.com/h4ckf0r0day/obscura)
 only (ADR 0005). `adapters/obscura` runs one shared `obscura serve`
 process for every agent:
 
-- The binary comes from `browser.obscura`, or `obscura` on `PATH`. If
-  neither exists, the error explains how to install it. The CLI never
-  downloads it.
+- The binary comes from `browser.obscura`, else `obscura` on `PATH`,
+  else the pinned release `wandersim setup` installed under
+  `browser.install_dir` (`obscura-<version>-<variant>/`). Nothing is
+  downloaded at call time.
+- `obscura.Installer` installs that release (ADR 0005, amended): the
+  build for this GOOS/GOARCH and `browser.variant` comes from
+  `assets/data/obscura.json` (version, asset names, SHA-256 from the
+  release's `SHA256SUMS`); the archive comes through the wreq sidecar
+  (`github.Releases.Open`), is checked against the pinned hash before
+  it is unpacked, and only the listed files are unpacked, refusing
+  any entry that could escape. A build directory is renamed into place
+  once complete, so re-runs are idempotent. `wandersim setup` runs it in
+  the foreground; the shell runs it in the background after the sidecar
+  step (`tui.BrowserSetupMsg` on the status bar). `browser.provision:
+  false` turns it off.
+- `app.browserState` decides at session start, from the file system,
+  whether obscura is there, and again when the background install
+  finishes. While it is not, `tools.HideWhile(…, tools.Browsing, …)`
+  removes the `browser_*` tools from every agent, the runtime manual
+  drops its browsing section for a line on `wandersim setup`, and the
+  environment block says `Browser: not installed`.
 - It starts on the first browser call, on the first free loopback port
   in `browser.ports`, with a fresh `OBSCURA_CDP_TOKEN`. The call waits
   until the CDP port accepts connections (`browser.start_timeout`).

@@ -2,9 +2,10 @@
 // (docs/adr/0005). The process starts on the first acquire, serves CDP on
 // a free loopback port from the configured range, exits after an idle
 // timeout, restarts on the next acquire if it crashed, and is killed on
-// Close. The binary is never downloaded: it is found at the configured
-// path or on PATH, and a missing binary is a typed error with install
-// guidance.
+// Close. The binary is found at the configured path, else on PATH, else
+// where `wandersim setup` installed the pinned release (install.go); a
+// missing binary is a typed error with install guidance. Nothing is
+// downloaded at call time.
 package obscura
 
 import (
@@ -13,8 +14,10 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"os"
 	"os/exec"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -32,9 +35,9 @@ const (
 	argQuiet        = "--quiet"
 	argStealth      = "--stealth"
 	argPrivateNet   = "--allow-private-network"
-	installGuidance = "install obscura from https://github.com/h4ckf0r0day/obscura/releases " +
-		"(or `scoop install` its manifest, or `nix-env -iA nixpkgs.obscura`), then put it on PATH " +
-		"or set browser.obscura to its path; wandersim never downloads it"
+	argVersion      = "--version"
+	installGuidance = "run `wandersim setup` to install the pinned obscura release, " +
+		"or put obscura on PATH, or set browser.obscura to its path"
 )
 
 // Errors.
@@ -79,6 +82,9 @@ type Handles interface{ Handle() func() }
 type Options struct {
 	// Binary is the configured path; empty searches PATH.
 	Binary string
+	// Installed is where setup installs the pinned release; it is used
+	// when neither Binary nor PATH has obscura and it exists.
+	Installed string
 	// FirstPort and LastPort bound the ports obscura may listen on.
 	FirstPort, LastPort int
 	Stealth             bool
@@ -93,10 +99,11 @@ type Options struct {
 	Handles  Handles
 }
 
-// FromConfig builds options from the browser config section.
-func FromConfig(cfg config.Browser, handles Handles) Options {
+// FromConfig builds options from the browser config section;
+// installed is the release setup installs, or "" when none can be.
+func FromConfig(cfg config.Browser, installed string, handles Handles) Options {
 	return Options{
-		Binary: cfg.Obscura, FirstPort: cfg.Ports.First, LastPort: cfg.Ports.Last,
+		Binary: cfg.Obscura, Installed: installed, FirstPort: cfg.Ports.First, LastPort: cfg.Ports.Last,
 		Stealth: cfg.Stealth, AllowPrivateNetwork: cfg.AllowPrivateNetwork,
 		StartTimeout: cfg.StartTimeout.Std(), ReadyPoll: cfg.ReadyPoll.Std(), IdleTimeout: cfg.IdleTimeout.Std(),
 		Handles: handles,
@@ -184,20 +191,43 @@ func (m *Manager) Acquire(ctx context.Context) (Endpoint, func(), error) {
 	return r.ep, func() { once.Do(func() { m.release(r) }) }, nil
 }
 
-// Locate returns the obscura binary: the configured path, else PATH.
-func (m *Manager) Locate() (string, error) {
-	if m.opts.Binary != "" {
-		path, err := m.opts.LookPath(m.opts.Binary)
+// Locate returns the obscura binary: the configured path, else PATH,
+// else the installed release. It only looks at the file system.
+func (m *Manager) Locate() (string, error) { return Locate(m.opts) }
+
+// Locate finds the binary opts name: browser.obscura, else obscura on
+// PATH, else the release setup installed.
+func Locate(opts Options) (string, error) {
+	look := opts.LookPath
+	if look == nil {
+		look = exec.LookPath
+	}
+	if opts.Binary != "" {
+		path, err := look(opts.Binary)
 		if err != nil {
-			return "", fmt.Errorf("%w at browser.obscura %q: %v; %s", ErrNotInstalled, m.opts.Binary, err, installGuidance) //nolint:errorlint // the lookup error is detail
+			return "", fmt.Errorf("%w at browser.obscura %q: %v; %s", ErrNotInstalled, opts.Binary, err, installGuidance) //nolint:errorlint // the lookup error is detail
 		}
 		return path, nil
 	}
-	path, err := m.opts.LookPath(defaultBinary)
-	if err != nil {
-		return "", fmt.Errorf("%w: %s", ErrNotInstalled, installGuidance)
+	if path, err := look(defaultBinary); err == nil {
+		return path, nil
 	}
-	return path, nil
+	if opts.Installed != "" {
+		if st, err := os.Stat(opts.Installed); err == nil && st.Mode().IsRegular() {
+			return opts.Installed, nil
+		}
+	}
+	return "", fmt.Errorf("%w: %s", ErrNotInstalled, installGuidance)
+}
+
+// Version runs `obscura --version` and returns what it prints, such as
+// "obscura 0.2.8", trimmed.
+func Version(ctx context.Context, path string) (string, error) {
+	out, err := exec.CommandContext(ctx, path, argVersion).Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
 }
 
 // start runs a new process and waits for its endpoint. Called with mu

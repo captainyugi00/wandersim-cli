@@ -41,7 +41,8 @@ func testEnvironment(t *testing.T, goos, workspace string) *environment {
 
 // TestSystemPromptPerOS renders what a model reads before the user's
 // prompt and the manual: the built-in prompt, then the environment,
-// for Windows with PowerShell and for Linux with sh.
+// for Windows with PowerShell and obscura installed, and for Linux with
+// sh and no browser.
 func TestSystemPromptPerOS(t *testing.T) {
 	builtin, err := chat.LoadPrompts(assets.FS())
 	if err != nil {
@@ -50,14 +51,15 @@ func TestSystemPromptPerOS(t *testing.T) {
 	tests := []struct {
 		goos, workspace string
 		git             manual.Git
+		browser         manual.Browser
 	}{
-		{"windows", `C:\Users\me\project`, manual.Git{Repo: true, Branch: "main", Known: true, Dirty: true}},
-		{"linux", "/home/me/project", manual.Git{Repo: true, Branch: "main", Known: true}},
+		{"windows", `C:\Users\me\project`, manual.Git{Repo: true, Branch: "main", Known: true, Dirty: true}, manual.Browser{Available: true, Version: "v0.2.8"}},
+		{"linux", "/home/me/project", manual.Git{Repo: true, Branch: "main", Known: true}, manual.Browser{}},
 	}
 	for _, tt := range tests {
 		e := testEnvironment(t, tt.goos, tt.workspace)
 		f := e.facts(context.Background(), "", "kimi-k2.7-code")
-		f.Git = tt.git
+		f.Git, f.Browser = tt.git, tt.browser
 		env, err := e.tmpl.Render(f)
 		if err != nil {
 			t.Fatal(err)

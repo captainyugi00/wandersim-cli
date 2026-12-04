@@ -179,6 +179,11 @@
   },
   "browser": {
     "obscura": "",
+    "provision": true,
+    "variant": "plain",
+    "install_dir": "bin",
+    "download_timeout": "15m",
+    "max_download": "256MiB",
     "ports": {"first": 9300, "last": 9399},
     "stealth": false,
     "allow_private_network": false,

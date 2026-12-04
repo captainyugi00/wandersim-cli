@@ -44,17 +44,23 @@ type doctorRig struct {
 	// sidecar starts the sidecar once and returns the wreq version its
 	// handshake reported.
 	sidecar func(ctx context.Context) (string, error)
-	// obscura finds the obscura binary.
-	obscura func() (string, error)
-	keys    ports.KeySource
+	// obscura finds the obscura binary; obscuraVersion asks it its
+	// version.
+	obscura        func() (string, error)
+	obscuraVersion func(ctx context.Context, path string) (string, error)
+	keys           ports.KeySource
 	// keyEnv is the variable that holds the API key, for the hint.
 	keyEnv string
 	goos   string
 }
 
 // newDoctorRig wires the real checks.
-func newDoctorRig(cfg config.Config, d dirs, u updates, text doctor.Text) doctorRig {
+func newDoctorRig(cfg config.Config, d dirs, u updates, text doctor.Text) (doctorRig, error) {
 	env := newPyEnv(cfg.Transport, d.State)
+	bk, err := newBrowserKit(cfg.Browser, d.State)
+	if err != nil {
+		return doctorRig{}, err
+	}
 	return doctorRig{
 		cfg: cfg, stateDir: d.State, text: text, updates: u, env: env,
 		sidecar: func(context.Context) (string, error) {
@@ -65,9 +71,9 @@ func newDoctorRig(cfg config.Config, d dirs, u updates, text doctor.Text) doctor
 			defer func() { _ = tr.Close() }()
 			return tr.Start()
 		},
-		obscura: obscura.New(obscura.FromConfig(cfg.Browser, nil)).Locate,
-		keys:    newKeys(cfg, d.State), keyEnv: cfg.API.KeyEnv, goos: runtime.GOOS,
-	}
+		obscura: bk.locate, obscuraVersion: obscura.Version,
+		keys: newKeys(cfg, d.State), keyEnv: cfg.API.KeyEnv, goos: runtime.GOOS,
+	}, nil
 }
 
 // suite registers the checks in the order they print.
@@ -152,12 +158,20 @@ func (r doctorRig) sidecarCheck(ctx context.Context) doctor.Result {
 	return doctor.OK(r.text.Msg(doctor.MsgSidecarOK, v))
 }
 
-func (r doctorRig) obscuraCheck(context.Context) doctor.Result {
+// obscuraCheck finds obscura as the shell would (browser.obscura, PATH,
+// the release setup installed) and runs it once for its version.
+func (r doctorRig) obscuraCheck(ctx context.Context) doctor.Result {
 	path, err := r.obscura()
 	if err != nil {
 		return doctor.Warn(r.text.Msg(doctor.MsgObscuraMissing))
 	}
-	return doctor.OK(r.text.Msg(doctor.MsgObscuraOK, path))
+	ctx, cancel := context.WithTimeout(ctx, r.cfg.Browser.StartTimeout.Std())
+	defer cancel()
+	v, err := r.obscuraVersion(ctx, path)
+	if err != nil {
+		return doctor.Warn(r.text.Msg(doctor.MsgObscuraBroken, path, err))
+	}
+	return doctor.OK(r.text.Msg(doctor.MsgObscuraOK, v, path))
 }
 
 // apiKey reports the key in its redacted form only: domain.APIKey
@@ -222,7 +236,12 @@ func runDoctor(ctx context.Context, args []string, stdio IO, cfg config.Config, 
 		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
 		return ExitError
 	}
-	return newDoctorRig(cfg, d, u, text).run(ctx, stdio)
+	rig, err := newDoctorRig(cfg, d, u, text)
+	if err != nil {
+		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
+		return ExitError
+	}
+	return rig.run(ctx, stdio)
 }
 
 // run runs the checks and prints the report.

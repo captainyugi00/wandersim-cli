@@ -150,15 +150,25 @@ func (m *Model) statusParts() []statusPart {
 		}
 		parts = append(parts, statusPart{priority: updatePriority, text: k.Paint(kit.TonePrimary, fmt.Sprintf(hint, m.update.Version))})
 	}
-	// Until the sidecar works its setup matters as much as an update.
+	// Until the sidecar and the browser work their setup matters as much
+	// as an update.
 	if m.setup != nil {
-		hint := k.Paint(kit.TonePrimary, fmt.Sprintf(t.StatusSetup, m.setup.Stage))
-		if m.setup.Failed {
-			hint = k.Paint(kit.ToneDanger, t.StatusSetupFailed)
-		}
-		parts = append(parts, statusPart{priority: updatePriority, text: hint})
+		parts = append(parts, m.setupPart(t.StatusSetup, t.StatusSetupFailed, m.setup.Stage, m.setup.Failed))
+	}
+	if m.browser != nil {
+		parts = append(parts, m.setupPart(t.StatusBrowser, t.StatusBrowserFailed, m.browser.Stage, m.browser.Failed))
 	}
 	return append(parts, m.slotParts(m.opts.UI.StatusBar, false)...)
+}
+
+// setupPart is the hint for background setup at stage, or its failure.
+func (m *Model) setupPart(running, failure string, stage fmt.Stringer, failed bool) statusPart {
+	k := m.opts.Kit
+	hint := k.Paint(kit.TonePrimary, fmt.Sprintf(running, stage))
+	if failed {
+		hint = k.Paint(kit.ToneDanger, failure)
+	}
+	return statusPart{priority: updatePriority, text: hint}
 }
 
 // slotParts renders the slots that have something to say. On the mode
