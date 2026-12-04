@@ -141,35 +141,53 @@ GoReleaser snapshot on every PR and checks the stamped version. To rebuild
 the assets of an existing tag, run the `release` workflow by hand with
 that tag.
 
-### CI on the release PR
+### CI on the release PR (`RELEASE_PLEASE_TOKEN`)
 
-GitHub does not run workflows for pull requests opened or updated with
-the workflow's own `GITHUB_TOKEN`, so a release PR made that way shows no
-real checks (they stay pending or `action_required`). The `release`
-workflow therefore passes release-please
-`secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN`: with the secret
-set, the release PR is opened by another identity and gets the full CI.
-Either works:
+`main` is protected: it takes PRs only, and they need the required checks
+green on a head that is up to date with `main`. GitHub does not run
+workflows for pull requests opened or updated with a workflow's own
+`GITHUB_TOKEN`, so a release PR made that way never gets its checks and
+**cannot be merged**. The `release` workflow therefore gives
+release-please `secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN`:
+with the secret set, the release PR is opened and updated by another
+identity, and CI runs on it like on any PR. Releases need that secret.
 
-- **Fine-grained personal access token**, scoped to this repository only,
-  with Contents: read and write, Pull requests: read and write and
-  Issues: read and write (release-please labels its PR). Simple, but tied
-  to one account and it expires.
-- **GitHub App** installed on this repository with the same permissions,
-  its token minted per run by `actions/create-github-app-token` (would
-  need the app ID and private key as secrets and a step before
-  release-please). Not tied to a person; more setup.
+**Create the token (fine-grained personal access token):**
 
-Store it as the repository secret `RELEASE_PLEASE_TOKEN`. Without it,
-release-please still works, and the checks can be run on the release PR
-by pushing an empty commit to its branch with your own credentials.
+1. GitHub → *Settings* → *Developer settings* → *Personal access
+   tokens* → *Fine-grained tokens* → *Generate new token*.
+2. Name it, for example `wandersim release-please`, and pick an
+   expiration (note the date: releases stop when it expires).
+3. *Resource owner*: the account that owns
+   `captainyugi00/wandersim-cli`. *Repository access*: *Only select
+   repositories* → `captainyugi00/wandersim-cli`.
+4. *Repository permissions*: **Contents: Read and write**, **Pull
+   requests: Read and write**, and **Issues: Read and write**
+   (release-please labels its PR with `autorelease: pending`).
+   Metadata: Read-only is added automatically. Nothing else.
+5. *Generate token* and copy it.
 
-The workflow uses only the default `GITHUB_TOKEN`. For release-please to
-open its PR, the repository setting *Actions → General → Allow GitHub
-Actions to create and approve pull requests* must be on. PRs opened with
-`GITHUB_TOKEN` do not trigger CI; close and reopen the release PR (or push
-to it) to run checks before merging. The flow check skips
-`release-please--*` branches.
+**Store it:** repository → *Settings* → *Secrets and variables* →
+*Actions* → *New repository secret*, name `RELEASE_PLEASE_TOKEN`, value
+the token. Or, from a shell: `gh secret set RELEASE_PLEASE_TOKEN -R
+captainyugi00/wandersim-cli` and paste it.
+
+**Or a GitHub App** (not tied to a person, does not expire): create an
+app with the same three repository permissions, install it on this
+repository only, store its app ID and private key as secrets, and add an
+`actions/create-github-app-token` step before release-please in
+`release.yml` whose output feeds `RELEASE_PLEASE_TOKEN`'s place. That
+needs a workflow change; the PAT does not.
+
+**Then:** the next push to `main` lets release-please update its PR
+with the token, and CI runs on it. A release PR that already exists from
+`GITHUB_TOKEN` picks this up on its next update. To trigger it at once,
+close and reopen it, or push an empty commit to its branch with your own
+credentials.
+
+Also keep *Settings* → *Actions* → *General* → *Allow GitHub Actions to
+create and approve pull requests* on, for runs without the secret. The
+flow check skips `release-please--*` branches.
 
 ## Reporting security issues
 

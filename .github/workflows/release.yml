@@ -10,8 +10,9 @@ name: release
 #
 # release-please uses the RELEASE_PLEASE_TOKEN secret when it exists (a
 # fine-grained PAT or GitHub App token), else GITHUB_TOKEN. Pull requests
-# opened with GITHUB_TOKEN do not trigger workflows, so the release PR only
-# gets real CI once that secret is set (CONTRIBUTING.md, "Releases").
+# opened with GITHUB_TOKEN do not trigger workflows, and main requires
+# checks, so the release PR can only merge once that secret is set
+# (CONTRIBUTING.md, "CI on the release PR").
 #
 # workflow_dispatch rebuilds the assets of an existing tag, for example
 # after a failed GoReleaser run.
