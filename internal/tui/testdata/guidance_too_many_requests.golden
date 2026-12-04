@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+
+// ready. type a prompt, or / for commands.
+
+> hi
+
+Let me
+wandersim api · 429 too_many_requests · ctrl+r to retry
+
+│ ✗ wandersim api · 429 too_many_requests
+│ Still too many requests after retrying. An account runs at
+│ most 8 requests at once, across every session and agent: wait
+│ for some to finish, or run fewer agents.
+----------------------------------------------------------------
+>  ask anything · / for commands · shift+enter for a new line
+ WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 

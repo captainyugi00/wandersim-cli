@@ -32,9 +32,10 @@ tool calls too and does not cover every path to the API.
   first-byte watchdog starts and released when the try ends, so queueing
   never counts as a stall and no slot is held while backing off. A
   waiting agent holds its liveness lease. The mock is not gated.
-- Until #156 lands, `internal/app` reads the key from the environment
-  variable named by `api.key_env`. The config's environment layer skips
-  that variable, so the key never becomes configuration.
+- The key comes from `adapters/keystore` (#156): the environment
+  variable named by `api.key_env` first, then the key file `/login`
+  saves. The config's environment layer skips that variable, so the key
+  never becomes configuration.
 
 ## Consequences
 

@@ -16,8 +16,10 @@ slice a task into small, self-verified steps.
 
 ## API key
 
-Create a key on [wandersim.lol](https://wandersim.lol) and put it in the
-environment:
+Create a key on [wandersim.lol](https://wandersim.lol), then run
+`/login` in the CLI and paste it: the key is checked with the API and
+saved to `~/.wandersim/api_key`, readable by you only. `/logout`
+forgets it. Or put it in the environment, which wins over a saved key:
 
 ```sh
 export WANDERSIM_API_KEY=ws_...         # macOS, Linux
@@ -25,7 +27,7 @@ $env:WANDERSIM_API_KEY = "ws_..."       # Windows PowerShell
 ```
 
 The key is read on every model call, never logged and never stored in
-the config. Without it the CLI runs on the mock provider. Settings
+the config. Without one the CLI runs on the mock provider. Settings
 (`WANDERSIM_API__<KEY>` or `api` in `~/.wandersim/config.json`):
 `api.provider` is `auto` (default: the API when a key is set, else the
 mock), `wandersim` or `mock`; `api.max_concurrent` (default 8, the

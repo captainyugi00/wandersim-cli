@@ -72,3 +72,23 @@ func TestAPIErrorCodes(t *testing.T) {
 		t.Fatal(e.Error())
 	}
 }
+
+func TestAPIKeyShaped(t *testing.T) {
+	tests := []struct {
+		key  APIKey
+		want bool
+	}{
+		{"ws_abc123", true},
+		{"ws_", false},
+		{"", false},
+		{"sk_abc123", false},
+		{"ws_abc 123", false},
+		{"ws_abc\t123", false},
+		{"ws_abc\x7f", false},
+	}
+	for _, tt := range tests {
+		if got := tt.key.Shaped("ws_"); got != tt.want {
+			t.Errorf("%q: shaped %v, want %v", tt.key.Reveal(), got, tt.want)
+		}
+	}
+}

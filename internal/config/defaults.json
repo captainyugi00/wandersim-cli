@@ -237,5 +237,16 @@
     "cleanup": "if_clean",
     "diff_debounce": "25ms",
     "diff_max_size": "512KiB"
+  },
+  "auth": {
+    "key_file": "api_key",
+    "key_prefix": "ws_",
+    "check_timeout": "15s",
+    "links": {
+      "dashboard": "https://wandersim.lol/dashboard",
+      "billing": "https://wandersim.lol/dashboard/billing",
+      "support": "https://wandersim.lol/support",
+      "sign_up": "https://wandersim.lol/login?mode=sign-up"
+    }
   }
 }

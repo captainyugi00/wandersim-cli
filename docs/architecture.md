@@ -109,10 +109,11 @@ are dropped.
 `api.provider` is `auto` (default), `wandersim` or `mock`. In `auto`,
 `upstream.Switch` asks the `ports.KeySource` on every call, and
 `Models` too: with a key the API answers, without one the mock does, so
-a key saved mid-session takes effect on the next call. The key is read
-from the variable named by `api.key_env` (`WANDERSIM_API_KEY`); the
-config's environment layer skips that variable, so the key never
-enters the config.
+a key saved mid-session takes effect on the next call. The key source is
+`adapters/keystore`: the variable named by `api.key_env`
+(`WANDERSIM_API_KEY`) first, else the key file `/login` saved
+(`auth.key_file`, user-only). The config's environment layer skips that
+variable, so the key never enters the config.
 
 **Account-wide limit.** The API allows 8 concurrent requests per
 account. One `upstream.Gate` of `api.max_concurrent` slots serves every

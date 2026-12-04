@@ -26,6 +26,8 @@
 | `/update` | install the newest release, with live progress | #69 |
 | `/diff` | every worktree's changes, live, like a pull request | #74 |
 | `/agents` | every agent, live: watch one work and talk to it | #76 |
+| `/login` | sign in with your wandersim API key | #156 |
+| `/logout` | forget the saved API key | #156 |
 
 ## The palette
 
@@ -350,3 +352,50 @@ What connects: nothing yet. `/mcp` manages the definitions and checks
 only what it can without starting a server. Running stdio servers and
 giving their tools to the agent is later work; a remote server will
 connect through the wreq sidecar (`ports.Transport`), never `net/http`.
+
+## Signing in
+
+The CLI talks to [wandersim.lol](https://wandersim.lol) with your
+account's API key, the `ws_` key shown once at sign-up and re-rolled on
+the dashboard. Until a key is set, the mock provider answers (with
+`api.provider` auto, the default): the welcome says so, and a banner
+above the prompt points at `/login`.
+
+`/login` opens a masked entry. Paste or type the key: it shows as
+bullets, never as text, and it never reaches the prompt or its history.
+`enter` checks the shape (`auth.key_prefix`), then asks the API for its
+models with the key. Only a key the API accepts is saved, and the
+notice shows it redacted (`ws_…1234`) with the number of models it can
+use. Running `/login` with a key set replaces it. `/logout` forgets the
+saved key.
+
+Where the key lives, first wins:
+
+1. the environment variable `WANDERSIM_API_KEY` (`api.key_env`), as
+   the wandersim docs recommend. `/login` warns that it wins over a
+   saved key, and `/logout` that it stays until you unset it.
+2. the key file `~/.wandersim/api_key` (`auth.key_file`, under the state
+   directory), written atomically and readable by you only: mode `0600`
+   on Unix, an access list with only your account on Windows.
+
+The key is read on every request, so `/login` and `/logout` apply at
+once. It is a `domain.APIKey`, which prints and encodes only redacted:
+no log, event, journal entry, transcript or error carries it.
+
+### API errors
+
+When a turn, or a `/login` check, fails with an error from the API, a
+card in the conversation says what it means and what to do. The copy is
+`api` in `internal/assets/data/text.json`, and the links are
+`auth.links`.
+
+| code | the card says |
+|---|---|
+| 401 `invalid_api_key` | the key is invalid or was re-rolled; `/login` with the key from the dashboard |
+| 402 `insufficient_balance` | credit for the prompt plus `max_tokens` is held first; top up, or lower `max_tokens` |
+| 403 `account_suspended` | contact support |
+| 404 `model_not_found` | `/model` picks a model the API serves |
+| 429 `too_many_requests` | retried quietly first; then explains the account's 8 concurrent requests |
+| 502 `upstream_unavailable` | retried quietly first; then says the upstream did not answer |
+| 503 `model_unavailable` | retried quietly first; then `/model` picks another |
+| `model_error` | the model's own message, passed through |

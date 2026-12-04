@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"io"
 	"iter"
 	"net/http"
@@ -20,20 +19,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
-
-func TestEnvKeys(t *testing.T) {
-	env := map[string]string{"KEY": "  ws_from_env_1234  ", "BLANK": "  "}
-	get := func(k string) string { return env[k] }
-	key, err := envKeys{name: "KEY", getenv: get}.APIKey(context.Background())
-	if err != nil || key.Reveal() != "ws_from_env_1234" {
-		t.Fatalf("%v %v", key, err)
-	}
-	for _, name := range []string{"BLANK", "MISSING"} {
-		if _, err := (envKeys{name: name, getenv: get}).APIKey(context.Background()); !errors.Is(err, ports.ErrNoAPIKey) {
-			t.Fatalf("%s: %v", name, err)
-		}
-	}
-}
 
 func TestDefaultModelIsInTheCatalogue(t *testing.T) {
 	models, _, err := mock.Load(assets.FS())

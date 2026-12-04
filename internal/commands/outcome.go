@@ -83,6 +83,19 @@ type Edit struct {
 	Then func(ctx context.Context, err error) Outcome
 }
 
+// Task runs Run off the update loop, for work that waits on the
+// network, and applies the outcome it returns. ctx ends when the shell
+// does.
+type Task struct {
+	Run func(ctx context.Context) Outcome
+}
+
+// Failure shows Err in the transcript. An error from the wandersim API
+// gets the shell's guidance card for its code, as a failed turn does.
+type Failure struct{ Err error }
+
+func (Task) isOutcome()     {}
+func (Failure) isOutcome()  {}
 func (Notice) isOutcome()   {}
 func (Listing) isOutcome()  {}
 func (Submit) isOutcome()   {}

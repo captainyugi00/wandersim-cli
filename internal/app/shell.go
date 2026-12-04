@@ -182,7 +182,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		set := ctl.Settings()
 		return tui.Info{
 			Model: string(set.Model.ID), Session: ctl.Name(), Goal: set.Goal, Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
-			Context: ctl.ContextUsed(), NoPrompt: set.Warn,
+			Context: ctl.ContextUsed(), NoPrompt: set.Warn, NoKey: noKey(ctx, cfg.API.Provider, rt.keys),
 		}
 	}
 	rew.ctl = ctl
@@ -221,7 +221,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	m := tui.New(tui.Options{
-		Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
+		Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
 		Warnings: d.Warnings,
@@ -354,6 +354,8 @@ func newCommands(
 			Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows,
 		}),
 		commands.Update(up, panel),
+		commands.Login(rt.keys, rt.keyCheck(), account(cfg)),
+		commands.Logout(rt.keys, account(cfg)),
 	)
 	worlds.focus = func(ctx context.Context, id domain.AgentID) commands.Outcome { return commands.Focus(ctx, set, id) }
 	return set, err

@@ -60,5 +60,20 @@
   "command_usage": "%v · usage: %s",
   "busy": "an answer is still running",
   "no_editor": "no editor is set · set $EDITOR or prompts.editor",
-  "no_prompt": "%s has no system prompt · /prompts sets one or dismisses this"
+  "no_prompt": "%s has no system prompt · /prompts sets one or dismisses this",
+  "no_key": "no wandersim API key · the mock answers · /login signs in",
+  "welcome_login": "// no API key yet: /login signs in to wandersim. until then, a mock answers.",
+  "api": {
+    "title": "wandersim api · %d %s",
+    "invalid_key": "The API key was refused: it is invalid, or it was re-rolled on the dashboard and the old one stopped working. Run /login with the key from %s.",
+    "insufficient_balance": "Not enough credit. Credit for the prompt plus max_tokens is held before each request. Top up at %s, or lower max_tokens.",
+    "account_suspended": "This account is suspended. Contact support at %s.",
+    "model_not_found": "The API does not know this model. /model picks one it serves.",
+    "too_many_requests": "Still too many requests after retrying. An account runs at most 8 requests at once, across every session and agent: wait for some to finish, or run fewer agents.",
+    "upstream_unavailable": "The model's upstream did not answer, even after retrying. Try again in a moment.",
+    "model_unavailable": "This model is unavailable right now, even after retrying. /model picks another.",
+    "model_error": "The model returned an error: %s",
+    "invalid_request": "The API refused the request: %s",
+    "unknown": "The API returned an error: %s"
+  }
 }

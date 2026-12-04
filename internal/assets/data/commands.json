@@ -170,6 +170,31 @@
       "resumed": "resumed · %s"
     }
   },
+  "login": {
+    "description": "sign in with your wandersim API key",
+    "messages": {
+      "title": "sign in to wandersim",
+      "hint": "paste your key · enter checks it · esc cancels",
+      "new": "no key yet? sign up at %s",
+      "replace": "replaces the key in use, %s",
+      "field": "api key",
+      "placeholder": "%s…",
+      "legend": "your key is on %s · never shown or logged",
+      "need_key": "paste your key first",
+      "bad_shape": "that is not a wandersim key · keys start with %s",
+      "checking": "checking %s with wandersim…",
+      "signed_in": "signed in · %s · %d models available",
+      "env_wins": "saved, but $%s is set and wins · unset it to use the saved key (now using %s)"
+    }
+  },
+  "logout": {
+    "description": "forget the saved API key",
+    "messages": {
+      "signed_out": "signed out · %s forgotten · the mock answers until /login",
+      "none": "no key is saved · /login signs in",
+      "env_stays": "saved key forgotten, but %s still comes from $%s · unset it to sign out"
+    }
+  },
   "loop": {
     "description": "run a prompt on an interval, or self-paced",
     "args": [

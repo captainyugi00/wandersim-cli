@@ -48,6 +48,30 @@ type Config struct {
 	Update   Update   `json:"update"`
 	Prompts  Prompts  `json:"prompts"`
 	MCP      MCP      `json:"mcp"`
+	// Auth is where /login keeps the API key.
+	Auth Auth `json:"auth"`
+}
+
+// Auth says where /login keeps the wandersim API key and where the
+// sign-in copy points. The environment variable api.key_env wins over
+// the key file. The key itself is never part of the configuration.
+type Auth struct {
+	// KeyFile is the file /login saves the key to, relative to the state
+	// directory.
+	KeyFile string `json:"key_file"`
+	// KeyPrefix starts every key; /login refuses anything else.
+	KeyPrefix string `json:"key_prefix"`
+	// CheckTimeout bounds the request /login checks a key with.
+	CheckTimeout Duration `json:"check_timeout"`
+	Links        Links    `json:"links"`
+}
+
+// Links are the wandersim pages the sign-in and error copy point at.
+type Links struct {
+	Dashboard string `json:"dashboard"`
+	Billing   string `json:"billing"`
+	Support   string `json:"support"`
+	SignUp    string `json:"sign_up"`
 }
 
 // MCP lists the Model Context Protocol servers /mcp manages, by name.
