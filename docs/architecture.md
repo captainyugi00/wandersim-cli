@@ -568,6 +568,9 @@ implemented in `internal/app` over `mw/worktree`):
 6. **Close.** When the run ends its own worktree is finished: removed if
    nothing was merged, otherwise kept, so the swarm's result is a branch
    to review in `/diff` and merge, never an edit to the user's checkout.
+   `RunSpace.Close` returns that branch and whether agents changed
+   anything on it, and the run's summary names it (or says no files
+   changed).
 
 Agent commits and merges are authored as `worktree.author_name` and
 `worktree.author_email`, unsigned and without hooks; they only ever land
@@ -608,7 +611,11 @@ While the swarm runs, the turn streams `SwarmProgress` chunks: every
 layer and step with its status and latest note, built from the
 executor's events and coalesced to one per redraw. The shell draws them
 as a tree, at most `ui.swarm_rows` steps per layer. The turn ends with
-a one-line summary (`assets/data/router.json`). Stopping the turn
+a one-line summary (`assets/data/router.json`), followed, when the run
+had a worktree, by the branch that holds its merged work
+(`<worktree.branch_prefix>/<session>/<run>`) or a note that no files
+changed. A failed run names the branch too, since earlier layers' work
+is kept on it. Stopping the turn
 cancels the swarm, and nothing of it outlives the turn.
 
 Step agents share one permission gate per session, so an "always"

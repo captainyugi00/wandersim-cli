@@ -32,6 +32,9 @@ func TestSwarmGivesWritersWorktrees(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if res.Work.Changed || res.Work.Branch == "" {
+		t.Fatalf("nothing written: the summary says no files changed: %+v", res.Work)
+	}
 	writers := map[domain.AgentID]bool{}
 	for _, l := range res.Layers {
 		for _, s := range l.Steps {
@@ -135,8 +138,15 @@ func TestRunSpacesMergeBack(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := rs.Close(ctx); err != nil {
+	work, err := rs.Close(ctx)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if !work.Changed || !strings.HasPrefix(work.Branch, config.Defaults().Worktree.BranchPrefix+"/") {
+		t.Fatalf("the run's work is on its branch: %+v", work)
+	}
+	if out := runGit(t, r.workspace, "branch", "--list", work.Branch); strings.TrimSpace(out) == "" {
+		t.Fatalf("branch %s named in the summary must exist", work.Branch)
 	}
 	// Merged agents' worktrees are gone; the conflicting one and the
 	// run's, which holds work to review, stay.

@@ -29,8 +29,19 @@ type RunSpace interface {
 	// merged work. At the active-worktree limit it waits for a free
 	// one; it returns when ctx ends.
 	Checkout(ctx context.Context, agent domain.AgentID) (Checkout, error)
-	// Close ends the run and applies the cleanup policy to its checkout.
-	Close(ctx context.Context) error
+	// Close ends the run, applies the cleanup policy to its checkout and
+	// says where the run's work is.
+	Close(ctx context.Context) (Work, error)
+}
+
+// Work is where a run's result is, for its summary.
+type Work struct {
+	// Branch holds the run's merged work; empty when the run shared the
+	// workspace.
+	Branch string
+	// Changed reports that agents merged changes onto Branch. Without
+	// them there is nothing to review, and the branch may be gone.
+	Changed bool
 }
 
 // Checkout is one writing agent's checkout.

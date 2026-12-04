@@ -69,9 +69,12 @@ func (r *runSpace) Checkout(ctx context.Context, agent domain.AgentID) (Checkout
 	return &checkout{s: r.s, agent: agent}, nil
 }
 
-func (r *runSpace) Close(context.Context) error {
+func (r *runSpace) Close(context.Context) (Work, error) {
 	r.s.closed.Add(1)
-	return nil
+	r.s.mu.Lock()
+	defer r.s.mu.Unlock()
+	changed := slices.ContainsFunc(r.s.log, func(e string) bool { return strings.HasPrefix(e, "merge:") })
+	return Work{Branch: "branch/" + r.dir, Changed: changed}, nil
 }
 
 type checkout struct {
@@ -123,8 +126,12 @@ func TestWritersGetCheckoutsAndMergeBack(t *testing.T) {
 	sp := newSpaces(4)
 	rec := &recorder{}
 	p := buildPlan(t, categorized("look", plan.Explore), step("b", "look"), step("c", "look"), categorized("check", plan.Verify, "b", "c"))
-	if _, err := spaceRig(t, w, sp, rec).Run(context.Background(), p); err != nil {
+	res, err := spaceRig(t, w, sp, rec).Run(context.Background(), p)
+	if err != nil {
 		t.Fatal(err)
+	}
+	if res.Work != (Work{Branch: "branch/trees/run1", Changed: true}) {
+		t.Fatalf("the result names the run's branch: %+v", res.Work)
 	}
 	want := map[domain.StepID]string{"look": "trees/run1", "b": "trees/run1/b", "c": "trees/run1/c", "check": "trees/run1"}
 	for s, dir := range want {
@@ -243,8 +250,12 @@ func TestNoRepositorySharesTheWorkspace(t *testing.T) {
 	w.dirs = map[domain.StepID]string{}
 	sp := newSpaces(1)
 	sp.none = true
-	if _, err := spaceRig(t, w, sp, &recorder{}).Run(context.Background(), buildPlan(t, step("a"))); err != nil {
+	res, err := spaceRig(t, w, sp, &recorder{}).Run(context.Background(), buildPlan(t, step("a")))
+	if err != nil {
 		t.Fatal(err)
+	}
+	if res.Work != (Work{}) {
+		t.Fatalf("a shared workspace has no branch: %+v", res.Work)
 	}
 	if d, ok := w.dirs["a"]; !ok || d != "" {
 		t.Fatalf("dir %q, want the shared workspace", d)

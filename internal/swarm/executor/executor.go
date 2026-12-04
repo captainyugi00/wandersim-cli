@@ -169,9 +169,11 @@ func (l LayerResult) Failed() []StepResult {
 	return out
 }
 
-// Result is every layer that ran.
+// Result is every layer that ran, and where their work is.
 type Result struct {
 	Layers []LayerResult
+	// Work is the run's branch; zero when the run shared the workspace.
+	Work Work
 }
 
 // Executor runs plans.
@@ -226,7 +228,9 @@ func (e *Executor) Run(ctx context.Context, p plan.Plan) (res Result, err error)
 	}
 	if rs != nil {
 		defer func() {
-			if cerr := rs.Close(context.WithoutCancel(ctx)); cerr != nil && err == nil {
+			work, cerr := rs.Close(context.WithoutCancel(ctx))
+			res.Work = work
+			if cerr != nil && err == nil {
 				err = fmt.Errorf("executor: workspace: %w", cerr)
 			}
 		}()

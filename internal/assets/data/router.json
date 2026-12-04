@@ -1,4 +1,6 @@
 {
   "finished": "Swarm finished: %d agents verified across %d layers.",
-  "failed": "Swarm stopped in %s: %v"
+  "failed": "Swarm stopped in %s: %v",
+  "branch": "\n\nThe merged work is on branch `%s`: review it in /diff, then merge it.",
+  "unchanged": "\n\nNo files changed."
 }

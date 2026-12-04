@@ -23,7 +23,7 @@ import (
 const TextFile = "router.json"
 
 // ErrText is returned when the router's copy is incomplete.
-var ErrText = errors.New("router: text needs finished and failed")
+var ErrText = errors.New("router: text needs finished, failed, branch and unchanged")
 
 // Text is the summary a swarm turn ends with.
 type Text struct {
@@ -31,6 +31,12 @@ type Text struct {
 	Finished string `json:"finished"`
 	// Failed takes the layer that stopped and the error.
 	Failed string `json:"failed"`
+	// Branch follows either when agents merged work: it takes the
+	// branch that holds it.
+	Branch string `json:"branch"`
+	// Unchanged follows either when the run had a branch but no agent
+	// changed a file.
+	Unchanged string `json:"unchanged"`
 }
 
 // LoadText reads the router's copy from fsys.
@@ -39,7 +45,7 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := assets.Decode(fsys, TextFile, &t); err != nil {
 		return Text{}, fmt.Errorf("router: %w", err)
 	}
-	if t.Finished == "" || t.Failed == "" {
+	if t.Finished == "" || t.Failed == "" || t.Branch == "" || t.Unchanged == "" {
 		return Text{}, ErrText
 	}
 	return t, nil
@@ -175,14 +181,28 @@ func (r *Router) finish(ctx context.Context, o outcome, yield func(domain.Chunk,
 		if n := len(o.res.Layers); n > 0 {
 			layer = o.res.Layers[n-1].Layer
 		}
-		yield(domain.TextDelta{Text: fmt.Sprintf(r.Text.Failed, layer, o.err)}, nil)
+		yield(domain.TextDelta{Text: fmt.Sprintf(r.Text.Failed, layer, o.err) + r.work(o.res.Work)}, nil)
 		return
 	}
 	agents := 0
 	for _, l := range o.res.Layers {
 		agents += len(l.Steps)
 	}
-	yield(domain.TextDelta{Text: fmt.Sprintf(r.Text.Finished, agents, len(o.res.Layers))}, nil)
+	yield(domain.TextDelta{Text: fmt.Sprintf(r.Text.Finished, agents, len(o.res.Layers)) + r.work(o.res.Work)}, nil)
+}
+
+// work says where a run's result is: the branch holding the agents'
+// merged work, that no file changed, or nothing when the run shared the
+// workspace.
+func (r *Router) work(w executor.Work) string {
+	switch {
+	case w.Branch == "":
+		return ""
+	case w.Changed:
+		return fmt.Sprintf(r.Text.Branch, w.Branch)
+	default:
+		return r.Text.Unchanged
+	}
 }
 
 // tracker folds a run's events into its progress. It signals changed,
