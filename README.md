@@ -74,6 +74,16 @@ curl -fsSL https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/sc
 Every release also carries the installers it shipped with
 (`https://github.com/captainyugi00/wandersim-cli/releases/download/vX.Y.Z/install.sh`).
 
+### Package managers
+
+Homebrew (`brew install captainyugi00/tap/wandersim`), Scoop
+(`scoop bucket add wandersim https://github.com/captainyugi00/scoop-bucket`,
+then `scoop install wandersim`) and winget
+(`winget install captainyugi00.wandersim`) are wired into the release
+and go live once their repositories exist; [docs/releasing.md](docs/releasing.md)
+tracks them. Until then use the one-liners above. After a package
+manager install, run `wandersim setup` once.
+
 ### Manual download
 
 Download the archive for your OS and architecture from
@@ -222,7 +232,7 @@ More packages land with their issues; see the epics on the
 
 - [AGENTS.md](AGENTS.md): working rules for agents and humans
 - [CONTRIBUTING.md](CONTRIBUTING.md): GitHub flow and coding standards
-- [docs/](docs/README.md): architecture, brand, performance, commands, ADRs
+- [docs/](docs/README.md): architecture, brand, performance, commands, releasing, ADRs
 - [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## License

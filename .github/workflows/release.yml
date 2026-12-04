@@ -81,6 +81,11 @@ jobs:
           args: release --clean
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # Package manager repositories (docs/releasing.md). An unset
+          # secret is empty, and GoReleaser skips that upload.
+          HOMEBREW_TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          SCOOP_BUCKET_TOKEN: ${{ secrets.SCOOP_BUCKET_TOKEN }}
+          WINGET_PKGS_TOKEN: ${{ secrets.WINGET_PKGS_TOKEN }}
       - uses: actions/attest-build-provenance@v2
         with:
           subject-checksums: dist/checksums.txt
