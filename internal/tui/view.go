@@ -17,6 +17,16 @@ var navFor = map[Action]commands.Nav{
 	ActBackspace: commands.NavErase,
 }
 
+// pageFor maps shell actions to paging, for views that page.
+var pageFor = map[Action]commands.Page{
+	ActPageUp:   commands.PageUp,
+	ActPageDown: commands.PageDown,
+	ActHome:     commands.PageTop,
+	ActEnd:      commands.PageBottom,
+	ActTop:      commands.PageTop,
+	ActBottom:   commands.PageBottom,
+}
+
 // viewKey sends a key to the open view. Every key belongs to the view
 // while it is open, except quitting.
 func (m *Model) viewKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, bool) {
@@ -29,6 +39,12 @@ func (m *Model) viewKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, b
 			return m.closeView(out, done), true
 		}
 		return m.preview(), true
+	}
+	if p, ok := m.panel.(commands.Pager); ok && bound {
+		if pg, ok := pageFor[act]; ok {
+			p.Page(pg)
+			return m.preview(), true
+		}
 	}
 	if !bound && msg.Text != "" {
 		m.panel.Type(msg.Text)
@@ -123,18 +139,38 @@ func (m *Model) viewLines() []string {
 	return m.panel.Lines(m.opts.Kit, m.width)
 }
 
+// viewLine is the open view's line at a screen row, if the row is on
+// the view.
+func (m *Model) viewLine(row int) (int, bool) {
+	line := row - (transcriptTop + m.transcriptHeight() + 1)
+	return line, line >= 0 && line < len(m.viewLines())
+}
+
 // clickView passes a click to the open view; row is the screen row.
 func (m *Model) clickView(row int) (tea.Cmd, bool) {
 	c, ok := m.panel.(commands.Clicker)
 	if !ok {
 		return nil, false
 	}
-	line := row - (transcriptTop + m.transcriptHeight() + 1)
-	if line < 0 || line >= len(m.viewLines()) {
+	line, on := m.viewLine(row)
+	if !on {
 		return nil, false
 	}
 	out, done := c.Click(m.opts.context(), line)
 	return m.closeView(out, done), true
+}
+
+// wheelView scrolls the open view when the wheel turns over it; lines
+// are positive downward.
+func (m *Model) wheelView(row, lines int) bool {
+	s, ok := m.panel.(commands.Scroller)
+	if !ok {
+		return false
+	}
+	if _, on := m.viewLine(row); !on {
+		return false
+	}
+	return s.Scroll(lines)
 }
 
 // refreshInfo rereads the header and status information.

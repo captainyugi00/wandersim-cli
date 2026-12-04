@@ -244,13 +244,19 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m, nil
 }
 
+// wheel scrolls the open view under the pointer, if it scrolls, and
+// the transcript otherwise.
 func (m *Model) wheel(ev tea.Mouse) {
 	step := m.opts.UI.ScrollStep
 	switch ev.Button {
 	case tea.MouseWheelUp:
-		m.scroll(step)
+		if !m.wheelView(ev.Y, -step) {
+			m.scroll(step)
+		}
 	case tea.MouseWheelDown:
-		m.scroll(-step)
+		if !m.wheelView(ev.Y, step) {
+			m.scroll(-step)
+		}
 	default:
 	}
 }

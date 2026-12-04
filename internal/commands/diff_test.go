@@ -3,6 +3,7 @@ package commands
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -182,6 +183,80 @@ func TestDiffViewerClicksAndOrphans(t *testing.T) {
 	nav(v, NavUp, NavErase)
 	if len(h.reaped) != 1 {
 		t.Fatal("backspace on a live worktree removes nothing")
+	}
+}
+
+// longDiff is a new file of n added lines, longer than a page.
+func longDiff(n int) domain.FileDiff {
+	lines := make([]domain.DiffLine, n)
+	for i := range lines {
+		lines[i] = domain.DiffLine{Kind: domain.LineAdded, New: i + 1, Text: fmt.Sprintf("line %d", i+1)}
+	}
+	return domain.FileDiff{
+		FileStat: domain.FileStat{Path: "long.go", Change: domain.FileAdded, Added: n},
+		Hunks:    []domain.Hunk{{OldStart: 0, OldLines: 0, NewStart: 1, NewLines: n, Lines: lines}},
+	}
+}
+
+func TestDiffViewerPaging(t *testing.T) {
+	h := fakeTrees()
+	long := longDiff(19) // with its hunk header: 20 rows
+	h.targets[0].Stat.Files = []domain.FileStat{long.FileStat}
+	h.diffs[long.Path] = long
+	v := openDiff(t, h) // diff_rows 5
+	nav(v, NavSelect, NavSelect)
+	p, ok := v.(Pager)
+	if !ok {
+		t.Fatal("the diff viewer pages")
+	}
+	steps := []struct {
+		page Page
+		want string
+	}{
+		{PageDown, "lines 6–10 of 20"},
+		{PageDown, "lines 11–15 of 20"},
+		{PageUp, "lines 6–10 of 20"},
+		{PageBottom, "lines 16–20 of 20"},
+		{PageDown, "lines 16–20 of 20"},
+		{PageTop, "lines 1–5 of 20"},
+		{PageUp, "lines 1–5 of 20"},
+	}
+	for _, s := range steps {
+		p.Page(s.page)
+		if out := render(t, v); !strings.Contains(out, s.want) {
+			t.Fatalf("after %s want %q:\n%s", s.page, s.want, out)
+		}
+	}
+	// A shorter shell shows fewer rows, and a page is what shows.
+	v.(Sizer).Resize(72, fileChrome+3)
+	p.Page(PageDown)
+	golden.Assert(t, "diff_file_paged", render(t, v))
+	if out := render(t, v); !strings.Contains(out, "lines 4–6 of 20") {
+		t.Fatalf("a page is the visible rows:\n%s", out)
+	}
+	// The wheel scrolls the file, and nothing in the lists.
+	s, ok := v.(Scroller)
+	if !ok || !s.Scroll(2) || !strings.Contains(render(t, v), "lines 6–8 of 20") {
+		t.Fatalf("the wheel scrolls the diff:\n%s", render(t, v))
+	}
+	nav(v, NavCancel)
+	if s.Scroll(1) {
+		t.Fatal("the wheel leaves the file list to the shell")
+	}
+}
+
+func TestDiffViewerListPaging(t *testing.T) {
+	v := openDiff(t, fakeTrees())
+	p := v.(Pager)
+	p.Page(PageBottom)
+	nav(v, NavSelect)
+	if out := render(t, v); !strings.Contains(out, "wandersim/s0/tester was left behind") {
+		t.Fatalf("end selects the last worktree:\n%s", out)
+	}
+	p.Page(PageTop)
+	nav(v, NavSelect)
+	if !strings.Contains(render(t, v), "logo.png") {
+		t.Fatalf("home selects the first worktree:\n%s", render(t, v))
 	}
 }
 

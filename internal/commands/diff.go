@@ -97,6 +97,8 @@ type diffView struct {
 	rows   []diffRow
 	seen   time.Time
 	scroll int
+	// height is the rows the shell gives the view; zero until sized.
+	height int
 	status string
 	tone   kit.Tone
 }
@@ -154,14 +156,66 @@ func (v *diffView) Type(text string) {
 	case keyPrev:
 		v.openFile(v.ctx, (v.files.sel+v.files.n-1)%max(1, v.files.n), true)
 	case keyPageDown:
-		v.scrollBy(v.lay.DiffRows)
+		v.Page(PageDown)
 	case keyPageUp:
-		v.scrollBy(-v.lay.DiffRows)
+		v.Page(PageUp)
 	}
 }
 
 func (v *diffView) scrollBy(n int) {
-	v.scroll = max(0, min(v.scroll+n, len(v.rows)-v.lay.DiffRows))
+	v.scroll = max(0, min(v.scroll+n, len(v.rows)-v.visible()))
+}
+
+// fileChrome is the rows the file view draws around the diff body: the
+// window's top, title, rule and bottom, the position line and a status
+// line.
+const fileChrome = 6
+
+// visible is how many diff rows show: diff_rows, or fewer when the
+// shell has less room. A page is this many rows.
+func (v *diffView) visible() int {
+	if v.height <= 0 {
+		return max(1, v.lay.DiffRows)
+	}
+	return max(1, min(v.lay.DiffRows, v.height-fileChrome))
+}
+
+// Resize implements Sizer: the diff body fits the rows the shell gives.
+func (v *diffView) Resize(_, height int) {
+	v.height = height
+	v.scrollBy(0)
+}
+
+// Page implements Pager: in a file, page by the rows that show or jump
+// to its top or bottom; in a list, move the cursor the same way.
+func (v *diffView) Page(p Page) {
+	switch v.mode {
+	case modeFile:
+		switch p {
+		case PageUp:
+			v.scrollBy(-v.visible())
+		case PageDown:
+			v.scrollBy(v.visible())
+		case PageTop:
+			v.scroll = 0
+		case PageBottom:
+			v.scrollBy(len(v.rows))
+		}
+	case modeFiles:
+		v.files.page(p)
+	case modeTrees:
+		v.trees.page(p)
+		v.status = ""
+	}
+}
+
+// Scroll implements Scroller: the wheel scrolls an open file's diff.
+func (v *diffView) Scroll(lines int) bool {
+	if v.mode != modeFile {
+		return false
+	}
+	v.scrollBy(lines)
+	return true
 }
 
 func (v *diffView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
@@ -175,7 +229,7 @@ func (v *diffView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 		case NavDown:
 			v.scrollBy(1)
 		case NavSelect:
-			v.scrollBy(v.lay.DiffRows)
+			v.Page(PageDown)
 		}
 	case modeFiles:
 		switch n {
@@ -491,7 +545,7 @@ func (v *diffView) diffLines(k *kit.Kit, width int) []string {
 		body = v.body(k, inner)
 	}
 	out := strings.Split(k.Window(title, strings.Join(body, "\n"), width), "\n")
-	pos := v.spec.Msg("position", v.files.sel+1, v.files.n, v.scroll+1, min(len(v.rows), v.scroll+v.lay.DiffRows), len(v.rows))
+	pos := v.spec.Msg("position", v.files.sel+1, v.files.n, v.scroll+1, min(len(v.rows), v.scroll+v.visible()), len(v.rows))
 	return append(out, k.Truncate(k.Paint(kit.ToneMuted, "  "+pos+" · "+v.spec.Msg("file_hint")), width))
 }
 
@@ -505,7 +559,7 @@ func (v *diffView) body(k *kit.Kit, inner int) []string {
 		numW = max(numW, len(strconv.Itoa(max(r.line.Old, r.line.New))))
 	}
 	marks := k.Glyphs().Diff
-	end := min(len(v.rows), v.scroll+v.lay.DiffRows)
+	end := min(len(v.rows), v.scroll+v.visible())
 	out := make([]string, 0, end-v.scroll)
 	for _, r := range v.rows[v.scroll:end] {
 		if r.header != "" {

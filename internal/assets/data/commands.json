@@ -349,7 +349,7 @@
       "title": "worktrees",
       "hint": "enter opens · backspace removes an orphan · esc closes",
       "files_hint": "enter opens a file · esc back",
-      "file_hint": "↑↓ scroll · space b page · n p file · esc back",
+      "file_hint": "↑↓ pgup pgdn home end scroll · n p file · esc back",
       "workspace": "workspace",
       "files": "%d changed",
       "summary": "%d changed against %s",

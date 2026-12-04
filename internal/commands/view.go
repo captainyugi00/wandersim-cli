@@ -75,6 +75,34 @@ type Sizer interface {
 	Resize(width, height int)
 }
 
+// Page is a paging input to a view longer than it shows. The shell maps
+// its keys to these, like [Nav].
+type Page uint8
+
+// Paging inputs.
+const (
+	PageUp Page = iota
+	PageDown
+	PageTop
+	PageBottom
+)
+
+var pages = enum.New[Page]("page", "up", "down", "top", "bottom")
+
+func (p Page) String() string { return pages.Name(p) }
+
+// Pager is a view that pages: up and down by the rows it shows, or to
+// its top and bottom.
+type Pager interface {
+	Page(p Page)
+}
+
+// Scroller is a view that scrolls under the mouse wheel. Scroll moves
+// by lines, down when positive, and reports whether the view used it.
+type Scroller interface {
+	Scroll(lines int) bool
+}
+
 // Clicker is a view that reacts to a click on one of its lines.
 type Clicker interface {
 	Click(ctx context.Context, line int) (out Outcome, done bool)
@@ -99,6 +127,28 @@ func (l *list) move(n Nav) {
 	case NavDown:
 		l.sel = (l.sel + 1) % l.n
 	case NavSelect, NavCancel, NavErase:
+	}
+}
+
+// page moves the cursor by the rows the list shows, or to an end,
+// stopping at the ends rather than wrapping.
+func (l *list) page(p Page) {
+	if l.n == 0 {
+		return
+	}
+	step := l.rows
+	if step <= 0 {
+		step = l.n
+	}
+	switch p {
+	case PageUp:
+		l.sel = max(0, l.sel-step)
+	case PageDown:
+		l.sel = min(l.n-1, l.sel+step)
+	case PageTop:
+		l.sel = 0
+	case PageBottom:
+		l.sel = l.n - 1
 	}
 }
 
