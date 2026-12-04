@@ -21,7 +21,14 @@ if [[ "${BRANCH}" == dependabot/* ]]; then
   dependabot=1
 fi
 
-if [[ ! "${TITLE}" =~ ^(${TYPES})(\([a-z0-9/-]+\))?!?:\ [a-z].+ ]]; then
+# Dependabot capitalises its subjects ("Bump ..."); everyone else writes
+# them in lowercase.
+subject='[a-z]'
+if [[ "${dependabot}" == 1 ]]; then
+  subject='[A-Za-z]'
+fi
+
+if [[ ! "${TITLE}" =~ ^(${TYPES})(\([a-z0-9/-]+\))?!?:\ ${subject}.+ ]]; then
   echo "::error::PR title must follow Conventional Commits: '<type>(<scope>): <lowercase subject>' (got: ${TITLE})"
   fail=1
 fi
