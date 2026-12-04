@@ -22,6 +22,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -292,9 +293,10 @@ func atLeast(version []int, minimum string) bool {
 // FindPython returns the first interpreter, the configured one then the
 // candidates, that runs and is recent enough.
 func (e *Env) FindPython(ctx context.Context) (Info, error) {
-	tried := make([]string, 0, len(e.opts.Bootstrap.Candidates)+1)
-	for _, name := range append([]string{e.opts.Python}, e.opts.Bootstrap.Candidates...) {
-		if name == "" || containsString(tried, name) {
+	names := append([]string{e.opts.Python}, e.opts.Bootstrap.Candidates...)
+	var tried []string
+	for _, name := range names {
+		if name == "" || slices.Contains(tried, name) {
 			continue
 		}
 		tried = append(tried, name)
@@ -315,15 +317,6 @@ func (e *Env) FindPython(ctx context.Context) (Info, error) {
 	}
 	return Info{}, fmt.Errorf("%w: tried %s (need Python %s or newer, or uv)",
 		ErrNoPython, strings.Join(tried, ", "), e.opts.Bootstrap.MinPython)
-}
-
-func containsString(list []string, s string) bool {
-	for _, x := range list {
-		if x == s {
-			return true
-		}
-	}
-	return false
 }
 
 // UV returns the path of uv, or "" when it is disabled or not on PATH.
