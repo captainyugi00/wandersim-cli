@@ -11,14 +11,14 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
 
-// dockSource feeds the dock from the roster's runs and the registry of
+// dockSource feeds the thread list from the roster's runs and the registry of
 // commands: what runs, and what ended within linger.
 type dockSource struct {
 	roster *roster.Roster
 	procs  *procs.Registry
 	clock  ports.Clock
 	linger time.Duration
-	// watch wakes the dock when the roster changes, beside /agents.
+	// watch wakes the thread list when the roster changes, beside /agents.
 	watch <-chan struct{}
 }
 
@@ -63,8 +63,8 @@ func (s *dockSource) Agents(run domain.RunID, offset, limit int) ([]tui.DockAgen
 	out := make([]tui.DockAgent, len(list))
 	for i, a := range list {
 		out[i] = tui.DockAgent{
-			ID: a.Agent, Status: a.Status, Liveness: a.Liveness, Layer: a.Layer, Step: a.Step,
-			Activity: a.Activity, Elapsed: a.Elapsed(now),
+			ID: a.Agent, Status: a.Status, Liveness: a.Liveness, Layer: a.Layer, Step: a.Step, Role: a.Category,
+			Activity: a.Activity, Elapsed: a.Elapsed(now), Tokens: a.Tokens,
 		}
 	}
 	return out, total

@@ -48,7 +48,7 @@ type stack struct {
 	backend modeBackend
 	// transport is the one wreq sidecar transport every API call shares.
 	transport ports.Transport
-	// procs registers every command the agents start, for the dock.
+	// procs registers every command the agents start, for the thread list.
 	procs  *procs.Registry
 	store  *diskstore.Store
 	events *bus.Bus[domain.Event]

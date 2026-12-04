@@ -25,7 +25,8 @@
     "diff": { "added": "+", "removed": "-", "context": " " },
     "ramp_dense": "@#$%&8",
     "ramp_light": "*+=-:.",
-    "half_block": "▀"
+    "half_block": "▀",
+    "thread": { "current": "●", "other": "○", "on": "(●)", "off": "( )", "mode": "⏵⏵", "tokens": "↓" }
   },
   "ascii": {
     "caret": "_",
@@ -53,6 +54,7 @@
     "diff": { "added": "+", "removed": "-", "context": " " },
     "ramp_dense": "@#$%&8",
     "ramp_light": "*+=-:.",
-    "half_block": " "
+    "half_block": " ",
+    "thread": { "current": "*", "other": "o", "on": "(*)", "off": "( )", "mode": ">>", "tokens": "v" }
   }
 }

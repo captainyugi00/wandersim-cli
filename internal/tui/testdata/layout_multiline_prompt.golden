@@ -3,9 +3,6 @@
 
 
 
-
-
-
 // ready. type a prompt, or / for commands.
 
 > rename Session.Close to Shutdown everywhere
@@ -15,4 +12,7 @@ each one in a small agent and run the tests.
 ----------------------------------------------------------------
 > first line
   second 
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

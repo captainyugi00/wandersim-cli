@@ -1,8 +1,5 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-// ready. type a prompt, or / for commands.
-
-> go
 
 ✓ running as a swarm of 12 agents
 ✓ layer-1 1/1
@@ -15,4 +12,7 @@
 swarm=true agents=12
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

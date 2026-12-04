@@ -104,7 +104,7 @@ type Options struct {
 	Pages *PageFeed
 	// Editor is the command line that edits a file, which is appended.
 	Editor []string
-	// Dock lists swarms and commands under the status bar; nil hides it.
+	// Dock feeds the thread list under the mode line; nil hides it.
 	Dock DockSource
 	// Warnings are shown once, under the welcome line.
 	Warnings []string
@@ -176,7 +176,7 @@ type Model struct {
 	animated []*LiveEntry
 	ticking  bool
 	animGen  int
-	// dock is the list of swarms and commands under the status bar.
+	// dock is the thread list under the mode line.
 	dock dock
 	// page is the live page view.
 	page pageView
@@ -400,13 +400,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openCommand(commands.StatusName)
 	case ActBackground:
 		return m.background()
-	case ActDock:
-		m.toggleDock()
-		return nil
-	case ActDockCollapse:
-		m.dock.collapsed = !m.dock.collapsed
-		m.dock.focused = false
-		return nil
+	case ActPermissions:
+		return m.openCommand(commands.PermissionsName)
 	case ActDockKill:
 		return nil
 	case ActPagePrev:
@@ -460,7 +455,9 @@ func (m *Model) edit(act Action) {
 			m.recallHistory(-1)
 		}
 	case ActDown:
-		if !e.Down() {
+		// Past the prompt's last line, down walks back through the
+		// history to the draft, then moves into the thread list.
+		if !e.Down() && (m.recall < len(m.history) || !m.focusDock()) {
 			m.recallHistory(1)
 		}
 	case ActLeft:
@@ -578,8 +575,12 @@ func (m *Model) footerLines() []string {
 }
 
 func (m *Model) transcriptHeight() int {
-	return max(0, m.height-chromeRows-len(m.footerLines())-len(m.dockLines()))
+	return max(0, m.height-chromeRows-len(m.footerLines())-m.belowRows())
 }
+
+// belowRows are the rows under the prompt but the status bar: the
+// prompt's bottom rule, the mode line and the thread list.
+func (m *Model) belowRows() int { return len(m.modeLines()) + len(m.dockLines()) }
 
 // paneWidth is the live page view's width beside the transcript: none
 // until a page shows, or when the terminal is too narrow.
@@ -639,8 +640,9 @@ func (m *Model) render() string {
 	lines = append(lines, body...)
 	lines = append(lines, rule)
 	lines = append(lines, prompt...)
-	lines = append(lines, m.status())
+	lines = append(lines, m.modeLines()...)
 	lines = append(lines, m.dockLines()...)
+	lines = append(lines, m.status())
 	if len(lines) > m.height {
 		lines = lines[len(lines)-m.height:]
 	}

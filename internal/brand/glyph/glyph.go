@@ -82,6 +82,22 @@ type Set struct {
 	// pixels per cell with. A space means the terminal cannot show it:
 	// each cell then shows its upper pixel only.
 	HalfBlock string `json:"half_block"`
+	Thread    Thread `json:"thread"`
+}
+
+// Thread holds the marks of the thread list under the prompt.
+type Thread struct {
+	// Current marks the main thread while it is viewed or selected;
+	// Other marks it otherwise.
+	Current string `json:"current"`
+	Other   string `json:"other"`
+	// On marks the agent or command viewed or selected; Off the rest.
+	On  string `json:"on"`
+	Off string `json:"off"`
+	// Mode leads the permission mode line.
+	Mode string `json:"mode"`
+	// Tokens leads an agent's token count.
+	Tokens string `json:"tokens"`
 }
 
 // Sets holds the Unicode set and its ASCII fallback.

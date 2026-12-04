@@ -2,9 +2,6 @@
 ----------------------------------------------------------------
 
 
-
-
-
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
 ? commands (↑↓ · tab completes · enter runs · esc closes)
@@ -15,4 +12,7 @@
   /rename <name> · rename the session
   /resume · reopen a past session
 > / 
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

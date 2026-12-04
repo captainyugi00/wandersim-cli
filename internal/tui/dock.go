@@ -7,14 +7,13 @@ import (
 	"time"
 
 	tea "charm.land/bubbletea/v2"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
-// DockRun is one swarm run as the dock lists it.
+// DockRun is one swarm run as the thread list groups its agents.
 type DockRun struct {
 	ID     domain.RunID
 	Label  string
@@ -25,16 +24,20 @@ type DockRun struct {
 	Elapsed                             time.Duration
 }
 
-// DockAgent is one agent of an opened run.
+// DockAgent is one agent of a listed run.
 type DockAgent struct {
 	ID       domain.AgentID
 	Status   domain.AgentStatus
 	Liveness domain.Liveness
 	Layer    domain.LayerID
 	Step     domain.StepID
+	// Role is the step's kind of work; the list names the agent by it.
+	Role string
 	// Activity is what it does now, on one line.
 	Activity string
 	Elapsed  time.Duration
+	// Tokens adds up its model calls.
+	Tokens int64
 }
 
 // DockCommand is one command our agents started.
@@ -52,9 +55,9 @@ type DockCommand struct {
 	Tail string
 }
 
-// DockSource feeds the dock: swarm runs, a window of one run's agents,
-// and the commands the agents started, already filtered to what is
-// running or ended recently.
+// DockSource feeds the thread list: swarm runs, a window of one run's
+// agents, and the commands the agents started, already filtered to
+// what is running or ended recently.
 type DockSource interface {
 	Runs() []DockRun
 	// Agents returns at most limit of run's agents from offset on, and
@@ -67,18 +70,36 @@ type DockSource interface {
 	Kill(id domain.ProcessID) error
 }
 
-// rowKind is what one dock row shows.
+// rowKind is what one line of the thread list shows.
 type rowKind uint8
 
 const (
-	rowRun rowKind = iota
+	// rowNone is past the end of the list.
+	rowNone rowKind = iota
+	// rowMain is the main conversation.
+	rowMain
+	// rowRun is a swarm's label, shown when several swarms are listed.
+	rowRun
 	rowAgent
 	rowCommand
+	// rowTail is a line of an opened command's output.
 	rowTail
 )
 
-// dockRow is one resolved row: its kind, the run or command it belongs
-// to, and its index within that run's agents or that command's tail.
+// selectable reports whether the selection can rest on the line.
+func (k rowKind) selectable() bool {
+	switch k {
+	case rowMain, rowAgent, rowCommand:
+		return true
+	case rowNone, rowRun, rowTail:
+		return false
+	}
+	return false
+}
+
+// dockRow is one resolved line: its kind, the run or command it
+// belongs to, and its index within that run's agents or that command's
+// tail.
 type dockRow struct {
 	kind  rowKind
 	run   int
@@ -86,17 +107,19 @@ type dockRow struct {
 	index int
 }
 
-// dock is the list of swarms and commands under the status bar.
+// dock is the thread list under the mode line: the main thread, the
+// agents of every listed swarm, and the commands they started.
 type dock struct {
 	runs []DockRun
 	cmds []DockCommand
-	// opened runs list their agents; opened commands their output tail.
-	opened map[domain.RunID]bool
-	tails  map[domain.ProcessID]bool
-	// sel is the selected row, top the first row shown.
-	sel, top  int
-	focused   bool
-	collapsed bool
+	// tails are the commands whose output is opened.
+	tails map[domain.ProcessID]bool
+	// sel is the selected line, top the first line shown.
+	sel, top int
+	focused  bool
+	// viewing is the agent whose focus view the list opened; empty
+	// while the conversation shows.
+	viewing domain.AgentID
 	// confirm is the command a second kill key stops.
 	confirm domain.ProcessID
 	// note is a one-line result, such as a failed kill.
@@ -109,13 +132,13 @@ type dock struct {
 	gen              int
 }
 
-// dockTick refreshes the dock while something in it runs.
+// dockTick refreshes the list while something in it runs.
 type dockTick struct{ gen int }
 
-// dockWake reports news from the dock's source.
+// dockWake reports news from the list's source.
 type dockWake struct{ more bool }
 
-// visible reports whether the dock has anything to list.
+// visible reports whether anything beside the main thread is listed.
 func (d *dock) visible() bool { return len(d.runs)+len(d.cmds) > 0 }
 
 // busy reports whether anything listed still runs, so elapsed times
@@ -134,58 +157,77 @@ func (d *dock) busy() bool {
 	return false
 }
 
-// segment is the rows of one run or command: its own row and, when it
-// is opened, its agents or tail lines.
-func (m *Model) segments() []int {
-	d := &m.dock
-	out := make([]int, 0, len(d.runs)+len(d.cmds))
-	for _, r := range d.runs {
-		n := 1
-		if d.opened[r.ID] {
-			n += r.Agents
-		}
-		out = append(out, n)
+// grouped reports whether the agents show under their swarm's label:
+// only when more than one swarm is listed.
+func (d *dock) grouped() bool { return len(d.runs) > 1 }
+
+// labelRows is the label line each run takes.
+func (d *dock) labelRows() int {
+	if d.grouped() {
+		return 1
 	}
-	for _, c := range d.cmds {
-		n := 1
-		if d.tails[c.ID] {
-			n += len(tailLines(c.Tail, m.opts.UI.Dock.TailRows))
-		}
-		out = append(out, n)
-	}
-	return out
+	return 0
 }
 
-// rowCount is how many rows the dock lists.
+// tailRows is how many output lines command c shows.
+func (m *Model) tailRows(c DockCommand) int {
+	if !m.dock.tails[c.ID] {
+		return 0
+	}
+	return len(tailLines(c.Tail, m.opts.UI.Dock.TailRows))
+}
+
+// rowCount is how many lines the list has, the main thread's included.
 func (m *Model) rowCount() int {
-	n := 0
-	for _, s := range m.segments() {
-		n += s
+	d := &m.dock
+	n := 1
+	for _, r := range d.runs {
+		n += d.labelRows() + r.Agents
+	}
+	for _, c := range d.cmds {
+		n += 1 + m.tailRows(c)
 	}
 	return n
 }
 
-// row resolves row i.
+// threadCount is how many lines the selection can rest on.
+func (m *Model) threadCount() int {
+	n := 1 + len(m.dock.cmds)
+	for _, r := range m.dock.runs {
+		n += r.Agents
+	}
+	return n
+}
+
+// row resolves line i.
 func (m *Model) row(i int) dockRow {
-	segs := m.segments()
-	runs := len(m.dock.runs)
-	for s, n := range segs {
-		if i >= n {
+	d := &m.dock
+	if i == 0 {
+		return dockRow{kind: rowMain}
+	}
+	i--
+	label := d.labelRows()
+	for s, r := range d.runs {
+		if n := label + r.Agents; i >= n {
 			i -= n
 			continue
 		}
-		switch {
-		case s < runs && i == 0:
+		if i < label {
 			return dockRow{kind: rowRun, run: s}
-		case s < runs:
-			return dockRow{kind: rowAgent, run: s, index: i - 1}
-		case i == 0:
-			return dockRow{kind: rowCommand, cmd: s - runs}
-		default:
-			return dockRow{kind: rowTail, cmd: s - runs, index: i - 1}
 		}
+		return dockRow{kind: rowAgent, run: s, index: i - label}
 	}
-	return dockRow{kind: rowRun, run: -1}
+	for c, cmd := range d.cmds {
+		if n := 1 + m.tailRows(cmd); i >= n {
+			i -= n
+			continue
+		}
+		if i == 0 {
+			return dockRow{kind: rowCommand, cmd: c}
+		}
+		return dockRow{kind: rowTail, cmd: c, index: i - 1}
+	}
+	return dockRow{kind: rowNone}
 }
 
 // tailLines are the last n lines of a command's output.
@@ -205,17 +247,29 @@ func (m *Model) refreshDock() {
 	}
 	d := &m.dock
 	d.runs, d.cmds = src.Runs(), src.Commands()
-	if d.opened == nil {
-		d.opened, d.tails = map[domain.RunID]bool{}, map[domain.ProcessID]bool{}
+	if d.tails == nil {
+		d.tails = map[domain.ProcessID]bool{}
 	}
-	d.sel = min(d.sel, max(0, m.rowCount()-1))
-	if !d.visible() {
-		d.focused = false
-	}
+	d.sel = m.settle(min(d.sel, m.rowCount()-1), -1)
 }
 
-// watchDock refreshes the dock, then ticks while something runs and
-// waits for news otherwise: an idle dock costs nothing.
+// settle moves line i to the nearest line the selection can rest on,
+// looking in direction dir first; the main thread always can.
+func (m *Model) settle(i, dir int) int {
+	n := m.rowCount()
+	i = max(0, min(i, n-1))
+	for _, step := range []int{dir, -dir} {
+		for j := i; j >= 0 && j < n; j += step {
+			if m.row(j).kind.selectable() {
+				return j
+			}
+		}
+	}
+	return 0
+}
+
+// watchDock refreshes the list, then ticks while something runs and
+// waits for news otherwise: an idle list costs nothing.
 func (m *Model) watchDock() tea.Cmd {
 	src := m.opts.Dock
 	if src == nil {
@@ -258,109 +312,132 @@ func (m *Model) onDockWake(msg dockWake) tea.Cmd {
 	return m.watchDock()
 }
 
-// dockRows is how many list rows the dock shows: none collapsed, and
-// never so many that the transcript loses its last row.
+// modeRows are the lines from the prompt's bottom rule to the mode
+// line: the rule, then a blank line and the mode line when it has
+// something to say.
+func (m *Model) modeLines() []string {
+	lines := []string{m.opts.Kit.Rule(m.width)}
+	if mode := m.modeLine(); mode != "" {
+		lines = append(lines, "", mode)
+	}
+	return lines
+}
+
+// dockRows is how many list lines show: at most ui.dock.max_rows, and
+// never so many that the prompt or the transcript's last row is pushed
+// off screen. The blank line above the list is not counted.
 func (m *Model) dockRows() int {
-	d := &m.dock
-	if !d.visible() || d.collapsed {
+	if m.opts.Dock == nil {
 		return 0
 	}
-	room := m.height - chromeRows - len(m.footerLines()) - minTranscriptRows - 1
+	room := m.height - chromeRows - len(m.footerLines()) - len(m.modeLines()) - minTranscriptRows - 1
 	return max(0, min(m.rowCount(), m.opts.UI.Dock.MaxRows, room))
 }
 
-// dockLines is the rendered dock: its title line, then its rows.
+// dockLines is the rendered list, after a blank line.
 func (m *Model) dockLines() []string {
-	if !m.dock.visible() || m.opts.Dock == nil {
+	if m.opts.Dock == nil {
 		return nil
 	}
 	return m.dock.lines
 }
 
-// layoutDock renders the dock for the current size and selection. It
-// runs after every update, reading only the rows it shows.
+// layoutDock renders the list for the current size and selection. It
+// runs after every update, reading only the agents it shows.
 func (m *Model) layoutDock() {
 	d := &m.dock
-	if m.opts.Dock == nil || !d.visible() || m.width <= 0 {
-		d.lines = nil
-		return
+	d.lines = nil
+	if m.panel == nil {
+		d.viewing = ""
 	}
 	rows := m.dockRows()
+	if rows <= 0 || m.width <= 0 {
+		return
+	}
+	total := m.rowCount()
+	shown := rows
+	if total > rows {
+		// The last row says how many more there are.
+		shown = rows - 1
+	}
+	if !d.focused {
+		d.top = 0
+	}
 	if d.sel < d.top {
 		d.top = d.sel
 	}
-	if rows > 0 && d.sel >= d.top+rows {
-		d.top = d.sel - rows + 1
+	if shown > 0 && d.sel >= d.top+shown {
+		d.top = d.sel - shown + 1
 	}
-	d.top = max(0, min(d.top, m.rowCount()-rows))
+	d.top = max(0, min(d.top, total-shown))
 	lines := make([]string, 0, rows+1)
-	lines = append(lines, m.dockTitle())
+	lines = append(lines, "")
 	windows := map[int]agentWindow{}
-	for i := d.top; i < d.top+rows; i++ {
+	threads := 0
+	for i := d.top; i < d.top+shown; i++ {
 		r := m.row(i)
+		if r.kind.selectable() {
+			threads++
+		}
 		if r.kind != rowAgent {
-			lines = append(lines, m.dockLine(i, m.rowText(r)))
+			lines = append(lines, m.dockLine(m.rowText(i, r)))
 			continue
 		}
 		w, ok := windows[r.run]
 		if !ok {
-			// One read per opened run: only the agents this view shows.
+			// One read per listed run: only the agents this view shows.
 			w.base = r.index
-			w.agents, _ = m.opts.Dock.Agents(d.runs[r.run].ID, r.index, d.top+rows-i)
+			w.agents, _ = m.opts.Dock.Agents(d.runs[r.run].ID, r.index, d.top+shown-i)
 			windows[r.run] = w
 		}
 		text := ""
 		if k := r.index - w.base; k < len(w.agents) {
-			text = m.agentRow(w.agents[k])
+			text = m.agentRow(i, w.agents[k])
 		}
-		lines = append(lines, m.dockLine(i, text))
+		lines = append(lines, m.dockLine(text))
+	}
+	if more := m.threadCount() - threads; total > shown && more > 0 {
+		k := m.opts.Kit
+		lines = append(lines, m.dockLine(k.Paint(kit.ToneDim, fmt.Sprintf(m.opts.Text.DockMore, more))))
 	}
 	d.lines = lines
 }
 
-// agentWindow is the agents of one run that the dock shows, from base.
+// agentWindow is the agents of one run that the list shows, from base.
 type agentWindow struct {
 	base   int
 	agents []DockAgent
 }
 
-// dockLine is a row, on the selection bar when it is selected and the
-// dock has focus.
-func (m *Model) dockLine(i int, text string) string {
-	k := m.opts.Kit
-	if m.dock.focused && i == m.dock.sel {
-		return k.Row(ansi.Strip(text), true, m.width)
-	}
-	return k.Truncate("  "+text, m.width)
+// dockIndent is the space before every line.
+const dockIndent = 2
+
+// dockLine indents a line and cuts it to the width.
+func (m *Model) dockLine(text string) string {
+	return m.opts.Kit.Truncate(spaces(dockIndent)+text, m.width)
 }
 
-// dockTitle is the dock's first line: what runs, and the keys.
-func (m *Model) dockTitle() string {
+// dockHint is the right end of the mode line: how to reach the list,
+// how to use it, or what a kill asks or did. It is urgent while the
+// list has focus or a kill speaks: the mode line's items then give way
+// to it.
+func (m *Model) dockHint() (hint string, urgent bool) {
 	k := m.opts.Kit
 	t := m.opts.Text
 	d := &m.dock
-	sw, ag, cm := m.dockCounts()
-	counts := []string{counted(t.DockSwarms, sw), counted(t.DockAgents, ag), counted(t.DockCommands, cm)}
-	left := k.Paint(kit.TonePrimary, k.Glyphs().Section) + " " + k.Paint(kit.ToneStrong, t.DockTitle) + " " + k.Join(kit.ToneMuted, counts...)
-	var hint string
 	switch {
+	case m.opts.Dock == nil:
+		return "", false
 	case d.confirm != "":
-		hint = k.Paint(kit.ToneDanger, fmt.Sprintf(t.DockConfirm, m.keyName(ActDockKill), d.confirm))
+		return k.Paint(kit.ToneDanger, fmt.Sprintf(t.DockConfirm, m.keyName(ActDockKill), d.confirm)), true
 	case d.note != "":
-		hint = k.Paint(d.noteTone, d.note)
+		return k.Paint(d.noteTone, d.note), true
 	case d.focused:
-		hint = k.Paint(kit.ToneMuted, fmt.Sprintf(t.DockFocusedHint, m.keyName(ActDockKill)))
-	case d.collapsed:
-		hint = k.Paint(kit.ToneMuted, fmt.Sprintf(t.DockCollapsedHint, m.keyName(ActDockCollapse)))
-	default:
-		hint = k.Paint(kit.ToneMuted, fmt.Sprintf(t.DockHint, m.keyName(ActDock)))
+		return k.Paint(kit.ToneDim, fmt.Sprintf(t.DockFocusedHint, m.keyName(ActDockKill))), true
+	case d.visible():
+		return k.Paint(kit.ToneDim, fmt.Sprintf(t.DockHint, m.keyName(ActDown))), false
 	}
-	// The hint gives way to the counts, and is cut before it touches them.
-	room := m.width - kit.Width(left) - statusGaps
-	if room < kit.Width(hint) {
-		hint = k.Truncate(hint, max(0, room))
-	}
-	return k.Spread(k.Truncate(left, m.width), "", hint, m.width)
+	return "", false
 }
 
 // dockCounts are the running swarms, agents and commands.
@@ -379,94 +456,133 @@ func (m *Model) dockCounts() (swarms, agents, cmds int) {
 	return swarms, agents, cmds
 }
 
-// rowText renders a run, command or tail row.
-func (m *Model) rowText(r dockRow) string {
+// current reports whether line i carries the filled mark: the
+// selection while the list has focus, the thread on screen otherwise.
+func (m *Model) current(i int, agent domain.AgentID) bool {
+	d := &m.dock
+	if d.focused {
+		return i == d.sel
+	}
+	if agent == "" {
+		return i == 0 && d.viewing == ""
+	}
+	return agent == d.viewing
+}
+
+// mark is a thread's marker, toned: the selection's or the viewed
+// thread's in the primary tone, a stale or failed one's in danger.
+func (m *Model) mark(current, warn bool) string {
+	k := m.opts.Kit
+	g := k.Glyphs().Thread
+	glyph, tone := g.Off, kit.ToneDim
+	if current {
+		glyph, tone = g.On, kit.TonePrimary
+	}
+	if warn {
+		tone = kit.ToneDanger
+	}
+	return k.Paint(tone, glyph)
+}
+
+// nameTone is a thread's name tone: strong when it is current.
+func nameTone(current bool) kit.Tone {
+	if current {
+		return kit.ToneStrong
+	}
+	return kit.ToneText
+}
+
+// rowText renders every line but an agent's.
+func (m *Model) rowText(i int, r dockRow) string {
+	k := m.opts.Kit
 	switch r.kind {
-	case rowRun:
-		if r.run < 0 {
-			return ""
+	case rowMain:
+		g := k.Glyphs().Thread
+		cur := m.current(i, "")
+		glyph, tone := g.Other, kit.ToneDim
+		if cur {
+			glyph, tone = g.Current, kit.TonePrimary
 		}
-		return m.runRow(m.dock.runs[r.run])
+		return k.Paint(tone, glyph) + " " + k.Paint(nameTone(cur), m.opts.Text.DockMain)
+	case rowRun:
+		return m.runLabel(m.dock.runs[r.run])
 	case rowCommand:
-		return m.commandRow(m.dock.cmds[r.cmd])
+		return m.commandRow(i, m.dock.cmds[r.cmd])
 	case rowTail:
-		k := m.opts.Kit
 		c := m.dock.cmds[r.cmd]
 		lines := tailLines(c.Tail, m.opts.UI.Dock.TailRows)
-		return "    " + k.Paint(kit.ToneDim, k.Glyphs().Box.Vertical+" "+lines[min(r.index, len(lines)-1)])
-	case rowAgent:
-		return ""
-	default:
-		return ""
+		return spaces(dockIndent*2) + k.Paint(kit.ToneDim, k.Glyphs().Box.Vertical+" "+lines[min(r.index, len(lines)-1)])
+	case rowNone, rowAgent:
 	}
+	return ""
 }
 
-// spread puts right at the right end of a dock row.
-func (m *Model) spread(left, right string) string {
-	return m.opts.Kit.Spread(m.opts.Kit.Truncate(left, max(0, m.width-kit.Width(right)-dockIndent-1)), "", right, m.width-dockIndent)
-}
-
-// dockIndent is the space before every row, which the selection bar
-// fills.
-const dockIndent = 2
-
-func (m *Model) runRow(r DockRun) string {
+// spread puts the right parts at the right end of a list line. On a
+// narrow terminal they go, last first, before the left loses any of
+// its first keep cells: a thread's mark and name.
+func (m *Model) spread(left string, keep int, right ...string) string {
 	k := m.opts.Kit
+	width := m.width - dockIndent
+	joined := m.joinParts(right...)
+	if kit.Width(left) > keep {
+		// A cut left ends in an ellipsis, after the cells it keeps.
+		keep += kit.Width(k.Glyphs().Ellipsis)
+	}
+	for len(right) > 0 && width-kit.Width(joined)-1 < keep {
+		right = right[:len(right)-1]
+		joined = m.joinParts(right...)
+	}
+	return k.Spread(k.Truncate(left, max(0, width-kit.Width(joined)-1)), "", joined, width)
+}
+
+// runLabel is a swarm's dim label line above its agents.
+func (m *Model) runLabel(r DockRun) string {
 	t := m.opts.Text
-	g := k.Glyphs()
-	fold := g.Tree.Closed
-	if m.dock.opened[r.ID] {
-		fold = g.Tree.Open
-	}
-	tone := kit.TonePrimary
-	switch r.Status {
-	case domain.RunFailed, domain.RunCancelled:
-		tone = kit.ToneDanger
-	case domain.RunDone:
-		tone = kit.ToneSuccess
-	case domain.RunPlanning, domain.RunRunning, domain.RunVerifying:
-	}
-	parts := []string{fmt.Sprintf(t.DockRunDone, r.Done, r.Agents)}
-	if r.Active > 0 {
-		parts = append(parts, fmt.Sprintf(t.DockRunActive, r.Active))
-	}
+	parts := []string{r.Label, r.Status.String(), fmt.Sprintf(t.DockRunDone, r.Done, r.Agents)}
 	if r.Failed > 0 {
-		parts = append(parts, k.Paint(kit.ToneDanger, fmt.Sprintf(t.DockRunFailed, r.Failed)))
+		parts = append(parts, fmt.Sprintf(t.DockRunFailed, r.Failed))
 	}
 	if r.Stale > 0 {
-		parts = append(parts, k.Paint(kit.ToneDanger, fmt.Sprintf(t.DockRunStale, r.Stale)))
+		parts = append(parts, fmt.Sprintf(t.DockRunStale, r.Stale))
 	}
-	left := k.Paint(kit.ToneMuted, fold) + k.Paint(kit.ToneStrong, r.Label) + "  " + k.Paint(tone, r.Status.String()) + "  " + k.Join(kit.ToneMuted, parts...)
-	return m.spread(left, k.Paint(kit.ToneMuted, kit.Ago(r.Elapsed)))
+	return m.opts.Kit.Join(kit.ToneDim, parts...)
 }
 
-func (m *Model) agentRow(a DockAgent) string {
+func (m *Model) agentRow(i int, a DockAgent) string {
 	k := m.opts.Kit
-	mark, tone := agentMark(k, a.Status, k.Glyphs().Bullet)
-	name := string(a.Step)
+	t := m.opts.Text
+	cur := m.current(i, a.ID)
+	stale := a.Liveness != domain.Live
+	name := a.Role
+	if name == "" {
+		name = string(a.Step)
+	}
 	if name == "" {
 		name = string(a.ID)
 	}
-	left := "  " + k.Paint(tone, mark) + " " + k.Paint(kit.ToneText, name)
-	if a.Layer != "" {
-		left += " " + k.Paint(kit.ToneDim, string(a.Layer))
+	head := m.mark(cur, stale || a.Status == domain.AgentFailed) + " " + k.Paint(nameTone(cur), name)
+	if m.dock.grouped() {
+		head = spaces(dockIndent) + head
 	}
-	left += "  " + k.Paint(kit.ToneMuted, a.Activity)
-	right := k.Paint(kit.ToneMuted, kit.Ago(a.Elapsed))
-	if a.Liveness != domain.Live {
-		right = k.Paint(kit.ToneDanger, a.Liveness.String()) + " " + right
+	var right []string
+	if stale {
+		right = append(right, k.Paint(kit.ToneDanger, t.DockStale))
 	}
-	return m.spread(left, right)
+	if a.Status.Terminal() {
+		_, tone := agentMark(k, a.Status, "")
+		right = append(right, k.Paint(tone, a.Status.String()))
+	}
+	right = append(right, k.Paint(kit.ToneMuted, kit.Span(a.Elapsed)))
+	if a.Tokens > 0 {
+		right = append(right, k.Paint(kit.ToneMuted, k.Glyphs().Thread.Tokens+" "+kit.Count(a.Tokens)))
+	}
+	return m.spread(head+"  "+k.Paint(kit.ToneMuted, a.Activity), kit.Width(head), right...)
 }
 
-func (m *Model) commandRow(c DockCommand) string {
+func (m *Model) commandRow(i int, c DockCommand) string {
 	k := m.opts.Kit
 	t := m.opts.Text
 	g := k.Glyphs()
-	fold := g.Tree.Closed
-	if m.dock.tails[c.ID] {
-		fold = g.Tree.Open
-	}
 	state, tone := c.State.String(), kit.TonePrimary
 	switch c.State {
 	case domain.ProcessDone:
@@ -477,93 +593,112 @@ func (m *Model) commandRow(c DockCommand) string {
 		tone = kit.ToneDanger
 	case domain.ProcessRunning:
 	}
-	left := k.Paint(kit.ToneMuted, fold) + k.Paint(kit.ToneDim, fmt.Sprintf(t.DockCommandID, c.ID)) + " " +
-		k.Paint(kit.ToneStrong, g.Prompt) + " " + k.Paint(kit.ToneText, c.Command) + "  " + k.Paint(kit.ToneMuted, string(c.Agent))
-	var flags []string
+	cur := m.dock.focused && i == m.dock.sel
+	head := m.mark(cur, c.Stale) + " " + k.Paint(kit.ToneStrong, g.Prompt) + " " + k.Paint(nameTone(cur), c.Command)
+	left := head + "  " + k.Paint(kit.ToneDim, fmt.Sprintf(t.DockCommandID, c.ID)+" "+string(c.Agent))
+	var right []string
 	if c.Stale {
-		flags = append(flags, k.Paint(kit.ToneDanger, t.DockStale))
+		right = append(right, k.Paint(kit.ToneDanger, t.DockStale))
 	}
 	if c.Long {
-		flags = append(flags, k.Paint(kit.TonePrimary, t.DockLong))
+		right = append(right, k.Paint(kit.TonePrimary, t.DockLong))
 	}
-	flags = append(flags, k.Paint(tone, state), k.Paint(kit.ToneMuted, kit.Ago(c.Elapsed)))
-	return m.spread(left, strings.Join(flags, " "))
+	right = append(right, k.Paint(tone, state), k.Paint(kit.ToneMuted, kit.Span(c.Elapsed)))
+	return m.spread(left, kit.Width(head), right...)
 }
 
-// toggleDock gives the dock focus, or hands it back to the prompt.
-func (m *Model) toggleDock() {
-	d := &m.dock
-	if !d.visible() {
-		return
+// focusDock moves the selection from the prompt to the main thread.
+func (m *Model) focusDock() bool {
+	if m.opts.Dock == nil || m.dockRows() == 0 {
+		return false
 	}
-	d.focused = !d.focused
-	d.collapsed = false
+	d := &m.dock
+	d.focused, d.sel, d.top = true, 0, 0
+	d.confirm, d.note = "", ""
+	return true
+}
+
+// blurDock hands the keys back to the prompt.
+func (m *Model) blurDock() {
+	d := &m.dock
+	d.focused, d.sel, d.top = false, 0, 0
 	d.confirm, d.note = "", ""
 }
 
-// dockKey handles a key while the dock has focus. It takes every key
-// but quitting, so typing never leaks into the prompt or the other way.
+// dockKey handles a key while the list has focus. It moves the
+// selection, opens, kills and leaves; any other key goes back to the
+// prompt and does there what it does, so typing never gets lost.
 func (m *Model) dockKey(act Action, bound bool) (tea.Cmd, bool) {
 	d := &m.dock
-	if bound && act == ActQuit {
-		return nil, false
-	}
 	confirm := d.confirm
 	d.confirm, d.note = "", ""
-	if !bound {
+	n := m.rowCount()
+	page := max(1, m.dockRows()-1)
+	switch {
+	case !bound:
+	case act == ActUp && m.settle(d.sel-1, -1) >= d.sel:
+		// Up from the first line returns to the prompt.
+		m.blurDock()
+		return nil, true
+	case act == ActUp:
+		d.sel = m.settle(d.sel-1, -1)
+		return nil, true
+	case act == ActDown:
+		d.sel = m.settle(min(n-1, d.sel+1), 1)
+		return nil, true
+	case act == ActPageUp:
+		d.sel = m.settle(d.sel-page, -1)
+		return nil, true
+	case act == ActPageDown:
+		d.sel = m.settle(d.sel+page, 1)
+		return nil, true
+	case act == ActHome || act == ActTop:
+		d.sel = 0
+		return nil, true
+	case act == ActEnd || act == ActBottom:
+		d.sel = m.settle(n-1, -1)
+		return nil, true
+	case act == ActSubmit:
+		return m.dockEnter(), true
+	case act == ActInterrupt:
+		m.blurDock()
+		return nil, true
+	case act == ActDockKill:
+		m.dockKill(confirm)
 		return nil, true
 	}
-	n := m.rowCount()
-	page := max(1, m.dockRows())
-	switch act {
-	case ActUp:
-		d.sel = max(0, d.sel-1)
-	case ActDown:
-		d.sel = min(max(0, n-1), d.sel+1)
-	case ActPageUp:
-		d.sel = max(0, d.sel-page)
-	case ActPageDown:
-		d.sel = min(max(0, n-1), d.sel+page)
-	case ActHome, ActTop:
-		d.sel = 0
-	case ActEnd, ActBottom:
-		d.sel = max(0, n-1)
-	case ActSubmit:
-		return m.dockEnter(), true
-	case ActInterrupt, ActDock:
-		d.focused = false
-	case ActDockCollapse:
-		d.collapsed, d.focused = true, false
-	case ActDockKill:
-		m.dockKill(confirm)
-	default:
-	}
-	return nil, true
+	m.blurDock()
+	return nil, false
 }
 
-// dockEnter opens what the selected row names: a run's agents, an
-// agent's focus view, or a command's output.
+// dockEnter opens the selected thread: the conversation, an agent's
+// focus view, or a command's output.
 func (m *Model) dockEnter() tea.Cmd {
 	d := &m.dock
 	r := m.row(d.sel)
 	switch r.kind {
-	case rowRun:
-		if r.run >= 0 {
-			id := d.runs[r.run].ID
-			d.opened[id] = !d.opened[id]
+	case rowMain:
+		m.blurDock()
+		var cmd tea.Cmd
+		if m.panel != nil {
+			cmd = m.closeView(nil, true)
 		}
+		m.transcript.Bottom()
+		return cmd
 	case rowAgent:
 		got, _ := m.opts.Dock.Agents(d.runs[r.run].ID, r.index, 1)
 		if len(got) == 1 {
-			d.focused = false
-			return m.openCommand(commands.AgentsName, string(got[0].ID))
+			m.blurDock()
+			cmd := m.openCommand(commands.AgentsName, string(got[0].ID))
+			if m.panel != nil {
+				d.viewing = got[0].ID
+			}
+			return cmd
 		}
-	case rowCommand, rowTail:
+	case rowCommand:
 		id := d.cmds[r.cmd].ID
 		d.tails[id] = !d.tails[id]
-		if r.kind == rowTail {
-			d.sel -= r.index + 1
-		}
+	case rowNone, rowRun, rowTail:
 	}
 	return nil
 }
@@ -573,7 +708,7 @@ func (m *Model) dockEnter() tea.Cmd {
 func (m *Model) dockKill(confirm domain.ProcessID) {
 	d := &m.dock
 	r := m.row(d.sel)
-	if r.kind != rowCommand && r.kind != rowTail {
+	if r.kind != rowCommand {
 		return
 	}
 	c := d.cmds[r.cmd]

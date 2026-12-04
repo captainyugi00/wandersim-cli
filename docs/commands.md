@@ -353,20 +353,31 @@ panel redraws only when an event arrives.
 
 ## Status
 
-The status bar under the prompt shows the session at a glance: the
-model, the provider (`api`; `no key` in the error color while no key is
-set and nothing runs; `MOCK · scripted answers` in the error color while
-`api.provider` is `mock`), the API key (redacted, as
-`domain.APIKey` prints it), effort, which tool effects ask first, the
-theme, the workspace and its git branch, queued messages, how many
-swarms, agents and commands are running, cost, tokens, and the context
-gauge at the right end. Items with nothing to say (no queue, nothing
-running) are hidden.
+Two lines show the session at a glance, and no item shows on both:
 
-`ui.status_bar` in the config lists the items in the order they show,
-each with a priority. When the terminal is too narrow for all of them,
-the item with the highest priority number is dropped first, until the
-rest fit with a gap on each side.
+- The **mode line**, under the prompt's bottom rule, leads with the
+  permission mode: which tool effects ask first (dim), or `asks
+  nothing` in the danger tone once nothing does, then `(shift+tab to
+  change)`: `shift+tab` opens `/permissions`. After it come how many
+  swarms, agents and commands are running, and on the right the thread
+  list's hint. This is what changes while you work.
+- The **status bar**, the screen's last line, is the configuration:
+  the model, the provider (`api`; `no key` in the error color while no
+  key is set and nothing runs; `MOCK · scripted answers` in the error
+  color while `api.provider` is `mock`), the API key (redacted, as
+  `domain.APIKey` prints it), effort, the theme, the
+  workspace and its git branch, queued messages, cost, tokens, and the
+  context gauge at the right end.
+
+Items with nothing to say (no queue, nothing running) are hidden.
+
+`ui.status_bar` and `ui.mode_line` in the config list the items of each
+line in the order they show, each with a priority, from the same set
+of items; an item listed on both fails validation. When the terminal
+is too narrow, the item with the highest priority number goes first
+(the permission mode first drops its key hint), until the rest fit.
+The mode line's hint goes before any item, except while the thread
+list has focus or a kill asks: then the items give way to it.
 
 `/status` (or `ctrl+s`) lists every setting in effect, one per row:
 its key, its value and the layer it came from (`default`, `user`,
@@ -536,32 +547,61 @@ card in the conversation says what it means and what to do. The copy is
 | 502 `upstream_unavailable` | retried quietly first; then says the upstream did not answer |
 | 503 `model_unavailable` | retried quietly first; then `/model` picks another |
 | `model_error` | the model's own message, passed through |
-## Dock
+## Threads
 
-Under the status bar, the dock lists what runs, and hides when nothing
-does. Its first line counts running swarms, agents and commands.
-Below it:
+Under the mode line, after a blank line, a plain list names every
+thread: no box, no headers.
 
-- one row per swarm run: label, status, agents done of all, active,
-  failed and stale counts, and elapsed time. Opening a run lists its
-  agents: status mark, step and layer, current activity, elapsed time,
-  and a stale flag.
-- one row per command an agent started (`mw/procs`): its number, the
-  command line with secrets masked (`secrets.json` `commands`), the
-  agent, `long` past `processes.long_after`, `stale` after
-  `processes.stale_after` without output, its state or exit code, and
-  elapsed time. Opening a command shows the last `ui.dock.tail_rows`
-  lines of its output.
+```
+────────────────────────────────────────────────────────────────
+> fix the flaky test
+────────────────────────────────────────────────────────────────
 
-Finished runs and commands stay for `ui.dock.linger`. The dock is at
-most `ui.dock.max_rows` rows and never takes the transcript's last
-row; long lists are virtual, so only the visible agents are read.
+⏵⏵ asks write/exec (shift+tab to change) · swarms 1 · agents 1    down to browse
 
-`ctrl+l` focuses the dock; typing goes to the prompt until then, and
-again after `esc`. Focused: `↑↓`, `pgup pgdn`, `home end` move;
-`enter` opens a run, a command's output, or an agent's focus view
-(`/agents <id>`); `ctrl+k` on a running command asks, and a second
-`ctrl+k` stops it. `alt+l` folds the dock to its title line.
+  ● main
+  ( ) general-purpose  Reading API stack construction tests   1m 38s · ↓ 136.7k
+  ( ) $ go test ./...  #1 r1/s03                          long · running · 2m 10s
+```
+
+- `● main` is the conversation. The filled mark is on the thread you
+  are viewing, or on the selection while the list has focus.
+- One line per agent of every listed swarm: `( )` (`(●)` when viewed or
+  selected), its role (the step's kind of work), what it does now (its
+  current tool call or the tail of what it says), and on the right its
+  elapsed time and `↓` tokens. A stale or failed agent's mark is in the
+  danger tone, with `stale` or `failed` on the right; a finished one
+  says `done`.
+- With several swarms listed, a dim label line (label, status, agents
+  done of all, failed, stale) heads each swarm's agents, which are
+  indented under it. With one swarm there is no label.
+- One line per command an agent started (`mw/procs`): `$`, the command
+  line with secrets masked (`secrets.json` `commands`), its number and
+  agent, then `stale` after `processes.stale_after` without output,
+  `long` past `processes.long_after`, its state or exit code, and its
+  elapsed time.
+
+Finished swarms and commands stay for `ui.dock.linger`. With nothing
+running, the list is `● main` alone. It shows at most `ui.dock.max_rows`
+lines; past that it shows the lines nearest the selection and a dim
+`+N more`. It never pushes the prompt or the transcript's last row off
+screen, and it is virtual: only the agents on screen are read.
+
+Keys:
+
+- `down` on the prompt's last line moves into the list, at `main`.
+  While `up`/`down` are recalling history, `down` first walks forward
+  to your draft, and only then into the list; `up` on an empty prompt
+  still takes back the last queued message, and an open command
+  palette keeps `up`/`down` for itself.
+- In the list, `up`/`down` (and `pgup pgdn home end`) move, skipping
+  swarm labels; `up` past `main` returns to the prompt.
+- `enter` opens the selected thread: `main` shows the conversation, an
+  agent opens its live focus view (`/agents <id>`), a command opens or
+  closes the last `ui.dock.tail_rows` lines of its output under it.
+- `esc` returns to the prompt. Typing, or any editing key, returns to
+  the prompt and does what it does there, so nothing typed is lost.
+- `ctrl+k` on a running command asks, and a second `ctrl+k` stops it.
 
 `/kill` stops a command the same way from the prompt: `/kill` picks
 from the running ones, `/kill <id>` names one, and both ask first.

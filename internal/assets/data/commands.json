@@ -558,7 +558,7 @@
   "kill": {
     "description": "stop a command an agent started, after asking",
     "args": [
-      {"name": "id", "kind": "text", "description": "the command's number, as the dock shows it"}
+      {"name": "id", "kind": "text", "description": "the command's number, as the thread list shows it"}
     ],
     "messages": {
       "title": "kill",

@@ -1,8 +1,5 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-▸ thinking · 2 words · click or ctrl+t
-✓ read_file README.md
-Fixed the retry.
 
 context compacted here; the summary stands in for what came
 before
@@ -15,4 +12,7 @@ prompt it returned to
 Docs updated.
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

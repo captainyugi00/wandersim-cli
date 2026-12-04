@@ -65,7 +65,7 @@ func TestStatusBarHidesWhatIsUnknown(t *testing.T) {
 	m := testModel(t, nil)
 	m.Update(tea.WindowSizeMsg{Width: 200, Height: testHeight})
 	m.Update(InfoMsg{Model: "m", Asks: []domain.ToolEffect{}})
-	s := ansi.Strip(m.status())
+	s := ansi.Strip(m.status() + "\n" + m.modeLine())
 	for _, gone := range []string{"queued", "swarms", "agents", "cmds", "git:", "theme"} {
 		if strings.Contains(s, gone) {
 			t.Fatalf("%s shows only when there is one: %q", gone, s)
@@ -74,6 +74,26 @@ func TestStatusBarHidesWhatIsUnknown(t *testing.T) {
 	if !strings.Contains(s, "asks nothing") || !strings.Contains(s, "no key") || !strings.Contains(s, "api") {
 		t.Fatalf("permissions, key and provider always show: %q", s)
 	}
+	if strings.Count(s, "asks") != 1 {
+		t.Fatalf("permissions show on the mode line only: %q", s)
+	}
+}
+
+func TestModeLineWidths(t *testing.T) {
+	m := testModel(t, nil)
+	m.Update(busyInfo())
+	m.opts.Dock = commandDock().addRun("r1", "rename close", 4)
+	m.refreshDock()
+	var b strings.Builder
+	for _, w := range []int{120, 80, 64, 40, 24} {
+		m.Update(tea.WindowSizeMsg{Width: w, Height: testHeight})
+		line := m.modeLine()
+		if kit.Width(line) > w {
+			t.Fatalf("%d: the mode line is %d wide", w, kit.Width(line))
+		}
+		fmt.Fprintf(&b, "%3d |%s|\n", w, ansi.Strip(line))
+	}
+	golden.Assert(t, "mode_line_widths", b.String())
 }
 
 func TestStatusKeyOpensDetails(t *testing.T) {

@@ -53,7 +53,7 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
 | liveness | heartbeats per agent; marks silent agents stale, then reaps them: context cancelled, release hooks run |
 | journal | bounded ring of recent events, read by `read_events` |
 | mailbox | one bounded mailbox per running agent; peers and the user post letters, the agent's conversation takes them at turn boundaries |
-| procs | every command the agents start: agent, masked command line, cwd, state, exit code, output tail, long-running and stale flags; bounded, stops only its own commands; read by the dock and `/kill` |
+| procs | every command the agents start: agent, masked command line, cwd, state, exit code, output tail, long-running and stale flags; bounded, stops only its own commands; read by the thread list and `/kill` |
 | roster | every agent's live state from the bus (status, liveness, layer, note) and a capped log of its text, thinking, tool calls and messages, read by `/agents` |
 | worktree | one git worktree per agent on its own branch; tracks owner, branch, base and status; merge-back hooks; cleanup policy; finds orphans |
 | upstream | picks the provider per call (`Switch`) and bounds API requests in flight across the process (`Gate`) |

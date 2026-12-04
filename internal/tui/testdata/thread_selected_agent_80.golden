@@ -1,0 +1,20 @@
+> wandersim                     refactor session             glm-5.3-abliterated
+--------------------------------------------------------------------------------
+
+
+
+
+// ready. type a prompt, or / for commands.
+--------------------------------------------------------------------------------
+>  ask anything · / for commands · shift+enter for a new line
+--------------------------------------------------------------------------------
+
+⏵⏵ asks write/exec                    ↑↓ · enter opens · ctrl+k stops · esc back
+
+  ○ main
+  ( ) general-purpose  edit_file pkg00/a.go                   done · 1m · ↓ 1.5k
+  (●) explore  tests failed                              failed · 1m 1s · ↓ 3.0k
+  ( ) verifier  edit_file pkg02/a.go                      stale · 1m 2s · ↓ 4.5k
+  ( ) editor  edit_file pkg03/a.go                                1m 3s · ↓ 6.0k
+  ( ) general-purpose  edit_file pkg04/a.go                       1m 4s · ↓ 7.5k
+ WANDERSIM  glm-5.3-abliterated · api · key ws_…abcd · effort medium    ctx 12% 

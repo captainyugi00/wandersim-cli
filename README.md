@@ -210,16 +210,16 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+x` / `alt+x` | drop the last queued message / clear the queue |
 | `ctrl+r` | retry after a failed answer |
 | `pgup` / `pgdown`, wheel | scroll; `ctrl+end` follows new output again |
-| `up` / `down` | recall earlier prompts (once the queue is empty) |
+| `up` / `down` | recall earlier prompts (once the queue is empty); `down` past the draft moves into the thread list under the prompt |
 | `ctrl+o` | show or hide the live page view while agents browse |
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |
 | `ctrl+s` | open `/status`: every setting in effect and where it came from |
 | `ctrl+g` | send a running swarm to the background: the turn ends, the swarm goes on; `/workflows` follows it |
 | `s` (in `/workflows`) | open the swarm selector when several swarms run |
-| `ctrl+l` | focus the dock under the status bar (running swarms, agents and commands); `esc` hands keys back to the prompt |
-| `alt+l` | fold or unfold the dock |
-| `ctrl+k` | in the dock, stop the selected command (press twice) |
+| `shift+tab` | open `/permissions`, which changes the permission mode the mode line shows |
+| `up` / `down` / `enter` in the thread list | move through `main`, the agents and their commands; `enter` opens one; `esc` or typing returns to the prompt |
+| `ctrl+k` | in the thread list, stop the selected command (press twice) |
 | `ctrl+c` | quit |
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in

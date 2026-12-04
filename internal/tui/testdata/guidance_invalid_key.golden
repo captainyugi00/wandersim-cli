@@ -1,9 +1,6 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
 
-
-// ready. type a prompt, or / for commands.
-
 > hi
 
 Let me
@@ -15,4 +12,7 @@ wandersim api · 401 invalid_api_key · ctrl+r to retry
 │ the key from https://wandersim.lol/dashboard.
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

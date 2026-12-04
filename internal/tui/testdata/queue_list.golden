@@ -2,9 +2,6 @@
 ----------------------------------------------------------------
 
 
-
-
-
 // ready. type a prompt, or / for commands.
 
 > first
@@ -15,4 +12,7 @@
   1 second
   2 third
 >  enter queues · ctrl+enter sends now · esc stops the answer
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM  api · no key · effort medium · 2 queued     ctx 12% 

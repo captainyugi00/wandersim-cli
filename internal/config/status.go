@@ -2,7 +2,7 @@ package config
 
 import "github.com/captainyugi00/wandersim-cli/internal/enum"
 
-// StatusItem is one piece of the status bar under the prompt.
+// StatusItem is one piece of the status bar or the mode line.
 type StatusItem uint8
 
 // Status bar items.
@@ -52,6 +52,20 @@ func (s *StatusItem) UnmarshalText(b []byte) error { return statusItems.Unmarsha
 type StatusSlot struct {
 	Item     StatusItem `json:"item"`
 	Priority int        `json:"priority"`
+}
+
+// barsApart checks that no item shows on both the status bar and the
+// mode line.
+func (v *validator) barsApart(path string, bar, mode []StatusSlot) {
+	on := map[StatusItem]bool{}
+	for _, s := range bar {
+		on[s.Item] = true
+	}
+	for _, s := range mode {
+		if on[s.Item] {
+			v.fail(path, "%s is on the status bar too", s.Item)
+		}
+	}
 }
 
 // statusBar checks that every slot names a different item.

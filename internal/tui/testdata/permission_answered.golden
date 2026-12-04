@@ -3,9 +3,6 @@
 
 
 
-
-
-
 // ready. type a prompt, or / for commands.
 
 > go
@@ -15,4 +12,7 @@
 answer was allow_always
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

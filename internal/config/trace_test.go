@@ -84,11 +84,20 @@ func TestTraceReadError(t *testing.T) {
 
 func TestStatusBarValidates(t *testing.T) {
 	c := Defaults()
-	if len(c.UI.StatusBar) != statusItems.Len() {
-		t.Fatalf("defaults place %d of %d status items", len(c.UI.StatusBar), statusItems.Len())
+	if n := len(c.UI.StatusBar) + len(c.UI.ModeLine); n != statusItems.Len() {
+		t.Fatalf("defaults place %d of %d status items", n, statusItems.Len())
 	}
-	c.UI.StatusBar = append(c.UI.StatusBar, StatusSlot{Item: StatusModel})
-	if err := c.Validate(); err == nil {
+	if err := c.Validate(); err != nil {
+		t.Fatal(err)
+	}
+	twice := Defaults()
+	twice.UI.StatusBar = append(twice.UI.StatusBar, StatusSlot{Item: StatusModel})
+	if err := twice.Validate(); err == nil {
 		t.Fatal("a repeated item must fail")
+	}
+	both := Defaults()
+	both.UI.ModeLine = append(both.UI.ModeLine, StatusSlot{Item: StatusModel})
+	if err := both.Validate(); err == nil {
+		t.Fatal("an item on both bars must fail")
 	}
 }
