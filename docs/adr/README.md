@@ -13,5 +13,6 @@ are immutable once accepted; a later record supersedes an earlier one.
 | [0004](0004-registries.md) | Registries for every extensible set | accepted |
 | [0005](0005-browser-automation-through-obscura.md) | Browser automation through obscura | accepted |
 | [0006](0006-per-call-provider-selection.md) | Per-call provider selection and an account-wide request gate | accepted |
+| [0007](0007-sidecar-bootstrap.md) | The CLI provisions the sidecar's Python itself | accepted |
 
 New record: copy the newest file, take the next number, open a `docs/<issue>-adr-...` PR.

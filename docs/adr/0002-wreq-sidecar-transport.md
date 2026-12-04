@@ -36,7 +36,9 @@ may run thousands of agents, and must use as few resources as possible.
 
 - Fixed cost of about one Python interpreter, paid only while networking.
 - Python 3.12+ with `wreq` is a runtime requirement for networked use;
-  the UI and mock provider work without it.
+  the UI and mock provider work without it. Since ADR 0007 the CLI
+  provisions it (`wandersim setup`); installing the sidecar's own
+  dependencies is the one network access outside the sidecar.
 - The frame protocol is versioned in its handshake frame.
 
 ## Implementation notes (#15)

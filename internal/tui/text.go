@@ -43,9 +43,13 @@ type Text struct {
 	StatusSwarms    string `json:"status_swarms"`
 	StatusAgents    string `json:"status_agents"`
 	StatusCommands  string `json:"status_commands"`
-	ScrollMore      string `json:"scroll_more"`
-	Thinking        string `json:"thinking"`
-	Welcome         string `json:"welcome"`
+	// StatusSetup is shown while the sidecar's Python environment is
+	// provisioned; StatusSetupFailed when that fails.
+	StatusSetup       string `json:"status_setup"`
+	StatusSetupFailed string `json:"status_setup_failed"`
+	ScrollMore        string `json:"scroll_more"`
+	Thinking          string `json:"thinking"`
+	Welcome           string `json:"welcome"`
 	// Streaming turns.
 	ThinkingFolded string `json:"thinking_folded"`
 	Working        string `json:"working"`

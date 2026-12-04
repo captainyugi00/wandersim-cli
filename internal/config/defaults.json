@@ -84,7 +84,18 @@
     "idle_timeout": "2m",
     "request_timeout": "10m",
     "stream_buffer": 256,
-    "shutdown_grace": "2s"
+    "shutdown_grace": "2s",
+    "bootstrap": {
+      "enabled": true,
+      "dir": "python",
+      "candidates": ["python3", "python", "py"],
+      "min_python": "3.12",
+      "uv": "uv",
+      "uv_python": ">=3.12",
+      "package": "wreq",
+      "probe_timeout": "20s",
+      "install_timeout": "10m"
+    }
   },
   "context": {
     "auto_compact_at": 0.85

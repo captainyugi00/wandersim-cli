@@ -36,7 +36,8 @@ type statusPart struct {
 // brand, middle and right parts.
 const statusGaps = 2
 
-// updatePriority keeps the update hint ahead of every configured item.
+// updatePriority keeps the update and setup hints ahead of every
+// configured item.
 const updatePriority = -1
 
 // status renders the bar under the prompt: the brand, then the
@@ -91,6 +92,14 @@ func (m *Model) statusParts() []statusPart {
 			hint = t.StatusUpdated
 		}
 		parts = append(parts, statusPart{priority: updatePriority, text: k.Paint(kit.TonePrimary, fmt.Sprintf(hint, m.update.Version))})
+	}
+	// Until the sidecar works its setup matters as much as an update.
+	if m.setup != nil {
+		hint := k.Paint(kit.TonePrimary, fmt.Sprintf(t.StatusSetup, m.setup.Stage))
+		if m.setup.Failed {
+			hint = k.Paint(kit.ToneDanger, t.StatusSetupFailed)
+		}
+		parts = append(parts, statusPart{priority: updatePriority, text: hint})
 	}
 	for _, slot := range m.opts.UI.StatusBar {
 		text, tone := m.statusItem(slot.Item)

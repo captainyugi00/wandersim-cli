@@ -750,3 +750,43 @@ Settings (`update.*`): `policy` (`off`, `notify`, `auto`), `channel`
 (`stable`, `prerelease`), `repo`, `api`, `check_interval`,
 `check_timeout`, `releases`, `max_metadata`, `max_redirects`, `archive`,
 `formats`, `binary`, `checksums`, `max_download`, `download_timeout`.
+
+## Installing and the sidecar's Python (`adapters/pyenv`, `internal/doctor`)
+
+`scripts/install.sh` (POSIX sh) and `scripts/install.ps1` (PowerShell
+5.1+) install a release in one step: they read the latest version from
+`releases/latest/download/checksums.txt` (no API token), verify the
+archive's SHA-256 (and the cosign bundle of `checksums.txt` when cosign
+is installed), install into a user directory, and run `wandersim setup`.
+GoReleaser attaches both scripts to every release; CI lints them and
+installs the latest release with them on all three OSes.
+
+The sidecar needs Python with wreq (ADR 0002). Since ADR 0007 the CLI
+provisions it:
+
+- `pyenv.Env` owns a private virtual environment under
+  `transport.bootstrap.dir`, named by the hash of the embedded,
+  hash-locked `sidecar/requirements.txt`. It builds with uv when uv is
+  on PATH and falls back to `python -m venv` and pip, in a temporary
+  directory renamed into place once wreq imports, so it is idempotent,
+  cancellable and safe against a concurrent CLI.
+- The wreq transport asks `pyenv.Env.Python` for its interpreter at
+  every start: the private environment when it is ready,
+  `transport.python` otherwise.
+- `wandersim setup` provisions in the foreground, one line per
+  `domain.SetupStage`. It does nothing when the environment is ready or
+  the configured Python already has a compatible wreq (`--force`
+  overrides that).
+- The shell provisions in the background when needed, on the governor's
+  pool under a `net` slot, and the status bar shows the stage
+  (`tui.SetupMsg`); closing the shell cancels it.
+- `wandersim doctor` runs a `doctor.Suite` (a registry of checks, wired
+  in `internal/app`): version and update status, Python, wreq, a real
+  sidecar handshake (`wreq.Transport.Start`), obscura, the API key
+  (redacted) and the state directory. A failing required check exits 1.
+  The copy, per-OS install hints included, is
+  `internal/assets/data/doctor.json`.
+
+Settings (`transport.bootstrap.*`): `enabled`, `dir`, `candidates`,
+`min_python`, `uv`, `uv_python`, `package`, `probe_timeout`,
+`install_timeout`.

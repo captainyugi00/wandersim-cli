@@ -14,7 +14,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/github"
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/wreq"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/buildinfo"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
@@ -24,7 +23,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 	"github.com/captainyugi00/wandersim-cli/internal/update"
-	"github.com/captainyugi00/wandersim-cli/sidecar"
 )
 
 // updateCommand is the `wandersim update` subcommand.
@@ -51,11 +49,10 @@ type releaseSourceFunc func(cfg config.Config, stateDir string) (src ports.Relea
 // githubReleases reads GitHub Releases through a fresh wreq transport.
 // The sidecar process starts on the first request only.
 func githubReleases(cfg config.Config, stateDir string) (ports.ReleaseSource, func(), error) {
-	dir, err := wreq.Install(sidecar.FS(), filepath.Join(stateDir, sidecarCacheDir))
+	tr, err := newSidecar(cfg, stateDir, newPyEnv(cfg, stateDir))
 	if err != nil {
 		return nil, nil, err
 	}
-	tr := wreq.New(wreq.FromConfig(cfg.Transport, dir))
 	src := github.New(github.Options{
 		Transport: tr, API: cfg.Update.API, Repo: cfg.Update.Repo, PerPage: cfg.Update.Releases,
 		MaxBody: int64(cfg.Update.MaxMetadata), MaxRedirects: cfg.Update.MaxRedirects,

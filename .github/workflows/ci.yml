@@ -92,6 +92,16 @@ jobs:
       - name: go against the real sidecar
         shell: bash
         run: WANDERSIM_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')" go test -race -count=1 -run TestRealSidecar -v ./internal/adapters/wreq/
+      - name: the hash-locked requirements install
+        run: python -m pip install --dry-run --require-hashes -r sidecar/requirements.txt
+      - name: provision a private environment (wandersim setup) with pip
+        shell: bash
+        run: WANDERSIM_TEST_BOOTSTRAP=1 go test -count=1 -run TestRealProvision -v ./internal/adapters/pyenv/
+      - name: provision a private environment (wandersim setup) with uv
+        shell: bash
+        run: |
+          python -m pip install uv
+          WANDERSIM_TEST_BOOTSTRAP=1 WANDERSIM_TEST_UV=uv go test -count=1 -run TestRealProvision -v ./internal/adapters/pyenv/
 
   # The browser adapter (internal/adapters/obscura and cdp) against a real
   # obscura (docs/adr/0005), pinned and checked against the release's

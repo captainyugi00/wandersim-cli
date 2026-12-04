@@ -19,7 +19,11 @@ import (
 
 // Options configures the transport.
 type Options struct {
-	Python         string   // interpreter
+	Python string // interpreter
+	// Interpreter, when set, picks the interpreter at every start instead
+	// of Python, so a Python environment provisioned while the CLI runs
+	// is used from the next start on.
+	Interpreter    func() string
 	Args           []string // arguments after the interpreter
 	Env            []string // extra environment, KEY=VALUE
 	Dir            string   // working directory
@@ -88,6 +92,17 @@ func (t *Transport) acquire() (*process, uint32, error) {
 	t.nextID++
 	t.inFlight++
 	return t.proc, t.nextID, nil
+}
+
+// Start starts the sidecar if none runs and returns the wreq version it
+// reported in its handshake. The process then idles out as usual.
+func (t *Transport) Start() (string, error) {
+	p, _, err := t.acquire()
+	if err != nil {
+		return "", err
+	}
+	t.release(p)
+	return p.wreq, nil
 }
 
 // release ends a request and arms the idle timer when none remain.

@@ -41,7 +41,8 @@ One command installs (or upgrades) the latest release. No `sudo`, no
 admin rights: the installers download the archive for your OS and CPU,
 verify its SHA-256 against the release's `checksums.txt` (and its cosign
 signature when `cosign` is installed), put `wandersim` in a user
-directory and finish with `wandersim --version`.
+directory, run [`wandersim setup`](#the-network-sidecar) and finish with
+`wandersim --version`.
 
 **macOS and Linux** (installs to `~/.local/bin`):
 
@@ -89,7 +90,48 @@ shasum -a 256 --ignore-missing -c checksums.txt      # macOS
 (Get-FileHash wandersim_<version>_windows_amd64.zip -Algorithm SHA256).Hash   # compare with checksums.txt
 ```
 
-`wandersim --version` prints the release tag.
+`wandersim --version` prints the release tag. Then run `wandersim setup`
+(see below).
+
+### The network sidecar
+
+Every request goes through a small Python sidecar running
+[wreq](https://pypi.org/project/wreq/) ([ADR 0002](docs/adr/0002-wreq-sidecar-transport.md)).
+You do not install it yourself: `wandersim setup` (run by the
+installers, and by the shell in the background on first start) creates
+a private environment under `~/.wandersim/python` and installs a pinned,
+hash-checked wreq into it. It uses [uv](https://docs.astral.sh/uv/) when
+uv is installed (uv can fetch Python itself), otherwise Python 3.12+
+from your `PATH` ([ADR 0007](docs/adr/0007-sidecar-bootstrap.md)). If
+you have neither:
+
+| OS | install one, then run `wandersim setup` |
+| --- | --- |
+| Windows | `winget install astral-sh.uv` or `winget install Python.Python.3.12` |
+| macOS | `brew install uv` or `brew install python@3.12` |
+| Linux | `curl -LsSf https://astral.sh/uv/install.sh \| sh`, or Python 3.12+ with venv (`sudo apt install python3 python3-venv`) |
+
+A Python that already has wreq 0.13 (`transport.python`) is used as is;
+set `transport.bootstrap.enabled` to `false` to never create the private
+environment.
+
+### Check the install
+
+```sh
+wandersim doctor
+```
+
+prints one line per check (version and update status, Python, wreq, a
+real sidecar handshake, obscura for the browser tools, the API key in
+redacted form, the state directory) with a hint for anything to fix,
+and exits non-zero if a required check fails.
+
+### API key
+
+Answers come from the wandersim API once a key is set: export
+`WANDERSIM_API_KEY`, or run `/login` in the shell. Without a key the
+shell runs on the scripted mock provider. `wandersim doctor` shows
+whether a key is set, never the key itself.
 
 ### Verify a release
 
@@ -136,7 +178,8 @@ make run        # build and start
 make check      # lint + race tests (what CI runs)
 ```
 
-Requires Go (see `go.mod`) and, for networking, Python 3.12+ with `wreq`.
+Requires Go (see `go.mod`) and, for networking, uv or Python 3.12+
+(`wandersim setup` installs wreq).
 
 ## Use
 

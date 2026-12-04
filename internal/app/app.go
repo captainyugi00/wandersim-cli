@@ -9,9 +9,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	iofs "io/fs"
 	"os"
 	"path/filepath"
 
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/buildinfo"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 )
@@ -41,6 +43,12 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 	fs := flag.NewFlagSet(Name, flag.ContinueOnError)
 	fs.SetOutput(stdio.Err)
 	showVersion := fs.Bool("version", false, "print version and exit")
+	fs.Usage = func() {
+		if usage, err := iofs.ReadFile(assets.FS(), usageFile); err == nil {
+			_, _ = stdio.Err.Write(usage)
+		}
+		fs.PrintDefaults()
+	}
 
 	if err := fs.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -64,11 +72,18 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 		return ExitError
 	}
 	u := newUpdates(cfg, d.State)
-	if fs.Arg(0) == updateCommand {
+	if sub := fs.Arg(0); sub == updateCommand || sub == setupCommand || sub == doctorCommand {
 		for _, w := range d.Warnings {
 			_, _ = fmt.Fprintf(stdio.Err, "%s: %s\n", Name, w)
 		}
+	}
+	switch fs.Arg(0) {
+	case updateCommand:
 		return runUpdate(ctx, fs.Args()[1:], stdio, u)
+	case setupCommand:
+		return runSetup(ctx, fs.Args()[1:], stdio, cfg, newPyEnv(cfg, d.State))
+	case doctorCommand:
+		return runDoctor(ctx, fs.Args()[1:], stdio, cfg, d, u)
 	}
 	if err := runShell(ctx, cfg, d, stdio, u); err != nil {
 		_, _ = fmt.Fprintf(stdio.Err, "%s: %v\n", Name, err)
@@ -76,6 +91,9 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 	}
 	return ExitOK
 }
+
+// usageFile is the CLI's usage text, relative to the asset root.
+const usageFile = "usage.txt"
 
 // settingsFile is the user's settings, inside the state directory.
 const settingsFile = "config.json"

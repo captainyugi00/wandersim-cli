@@ -45,10 +45,17 @@ type process struct {
 
 	done    chan struct{} // closed once the process has exited
 	exitErr error         // set before done closes
+	// wreq is the version the handshake reported; set before it is
+	// acknowledged.
+	wreq string
 }
 
 func spawn(life context.Context, opts Options, buffer int) (*process, error) {
-	cmd := exec.CommandContext(life, opts.Python, opts.Args...) //nolint:gosec // the interpreter path comes from the user's config
+	python := opts.Python
+	if opts.Interpreter != nil {
+		python = opts.Interpreter()
+	}
+	cmd := exec.CommandContext(life, python, opts.Args...) //nolint:gosec // the interpreter path comes from the user's config
 	cmd.Dir = opts.Dir
 	cmd.Env = append(os.Environ(), opts.Env...)
 	stdin, err := cmd.StdinPipe()
@@ -65,7 +72,7 @@ func spawn(life context.Context, opts Options, buffer int) (*process, error) {
 	}
 	cmd.Stderr = p.stderr
 	if err := cmd.Start(); err != nil {
-		return nil, unavailable(fmt.Sprintf("start %s: %v", opts.Python, err))
+		return nil, unavailable(fmt.Sprintf("start %s: %v", python, err))
 	}
 	hello := make(chan error, 1)
 	go p.read(bufio.NewReaderSize(stdout, buffer), hello)
@@ -95,10 +102,12 @@ func (p *process) read(r *bufio.Reader, hello chan<- error) {
 		hello <- fmt.Errorf("sidecar exited before its handshake: %w", err)
 		return
 	}
-	if err := checkHello(f); err != nil {
+	v, err := checkHello(f)
+	if err != nil {
 		hello <- err
 		return
 	}
+	p.wreq = v
 	hello <- nil
 	for {
 		f, err := readFrame(r)
@@ -109,18 +118,19 @@ func (p *process) read(r *bufio.Reader, hello chan<- error) {
 	}
 }
 
-func checkHello(f frame) error {
+// checkHello validates the handshake and returns the wreq version.
+func checkHello(f frame) (string, error) {
 	if f.typ != frameHello {
-		return fmt.Errorf("sidecar sent %s before its handshake", f.typ)
+		return "", fmt.Errorf("sidecar sent %s before its handshake", f.typ)
 	}
 	var h helloMeta
 	if err := json.Unmarshal(f.payload, &h); err != nil {
-		return fmt.Errorf("bad handshake: %w", err)
+		return "", fmt.Errorf("bad handshake: %w", err)
 	}
 	if h.Protocol != protocolVersion {
-		return fmt.Errorf("sidecar speaks protocol %d, want %d", h.Protocol, protocolVersion)
+		return "", fmt.Errorf("sidecar speaks protocol %d, want %d", h.Protocol, protocolVersion)
 	}
-	return nil
+	return h.Wreq, nil
 }
 
 func (p *process) route(f frame) {

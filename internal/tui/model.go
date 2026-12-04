@@ -61,6 +61,14 @@ type UpdateMsg struct {
 	Installed bool
 }
 
+// SetupMsg reports the background provisioning of the sidecar's Python
+// environment: each stage as it starts, or that it failed. The status
+// bar follows it until it is done.
+type SetupMsg struct {
+	Stage  domain.SetupStage
+	Failed bool
+}
+
 // AppendMsg adds an entry to the transcript.
 type AppendMsg struct{ Entry Entry }
 
@@ -131,7 +139,9 @@ type Model struct {
 	transcript Transcript
 	info       Info
 	// update is the newer release the status bar points at, if any.
-	update  UpdateMsg
+	update UpdateMsg
+	// setup is the sidecar provisioning in progress, nil when none is.
+	setup   *SetupMsg
 	history []string
 	// recall is the history index shown in the prompt; len(history)
 	// means the live draft.
@@ -243,6 +253,11 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.info = Info(msg)
 	case UpdateMsg:
 		m.update = msg
+	case SetupMsg:
+		m.setup = &msg
+		if msg.Stage == domain.SetupDone && !msg.Failed {
+			m.setup = nil
+		}
 	case AppendMsg:
 		m.transcript.Append(msg.Entry)
 	case RefreshMsg:
