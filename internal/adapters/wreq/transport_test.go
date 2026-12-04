@@ -315,3 +315,22 @@ func TestRealSidecar(t *testing.T) {
 		t.Fatalf("reads = %q", reads)
 	}
 }
+
+func TestStartReportsWreqVersion(t *testing.T) {
+	picked := 0
+	tr := newFake(t, "ok", func(o *Options) {
+		python := o.Python
+		o.Python = "no-such-python"
+		o.Interpreter = func() string { picked++; return python }
+	})
+	v, err := tr.Start()
+	if err != nil || v != "fake" {
+		t.Fatalf("Start() = %q, %v; want the handshake's version", v, err)
+	}
+	if picked != 1 {
+		t.Fatalf("Interpreter called %d times, want once per start", picked)
+	}
+	if _, err := newFake(t, "nohello", nil).Start(); kindOf(t, err) != ports.TransportUnavailable {
+		t.Fatalf("Start() on a sidecar without wreq = %v", err)
+	}
+}

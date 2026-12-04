@@ -30,6 +30,19 @@
 | `/logout` | forget the saved API key | #156 |
 | `/status` | every setting in effect, with where it came from | #174 |
 
+## Subcommands
+
+Outside the shell, `wandersim` takes a subcommand (`wandersim --help`
+lists them; the text is `internal/assets/data/usage.txt`):
+
+| subcommand | what it does |
+|---|---|
+| `wandersim` | start the interactive shell |
+| `wandersim setup [--force]` | provision the Python environment the network sidecar runs in (docs/adr/0007); the installers run it |
+| `wandersim doctor` | check version, Python, wreq, the sidecar, obscura, the API key and the state directory; exits 1 if a required check fails |
+| `wandersim update [--check \| --rollback]` | install the newest release |
+| `wandersim --version` | print the version |
+
 ## The palette
 
 Typing `/` opens the palette above the prompt. It fuzzy-matches as you

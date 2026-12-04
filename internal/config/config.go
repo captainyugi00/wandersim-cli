@@ -453,6 +453,37 @@ type Transport struct {
 	// ShutdownGrace is how long the sidecar gets to exit before it is
 	// killed.
 	ShutdownGrace Duration `json:"shutdown_grace"`
+	// Bootstrap provisions a private Python environment for the sidecar
+	// when Python lacks wreq.
+	Bootstrap Bootstrap `json:"bootstrap"`
+}
+
+// Bootstrap configures how the CLI provisions the sidecar's Python
+// environment (`wandersim setup`, docs/adr/0007).
+type Bootstrap struct {
+	// Enabled lets the CLI create and use its private environment. Off,
+	// the sidecar always runs on Python as is.
+	Enabled bool `json:"enabled"`
+	// Dir holds the environments, relative to the state directory.
+	Dir string `json:"dir"`
+	// Candidates are the interpreters tried, in order, to build the
+	// environment on when uv is not available; Python itself comes
+	// first.
+	Candidates []string `json:"candidates"`
+	// MinPython is the oldest Python the sidecar runs on, "3.12".
+	MinPython string `json:"min_python"`
+	// UV is the uv command preferred for creating the environment; it
+	// can fetch a Python of its own. Empty disables uv.
+	UV string `json:"uv"`
+	// UVPython is the Python request uv creates the environment with, a
+	// version or a specifier such as ">=3.12".
+	UVPython string `json:"uv_python"`
+	// Package is the module the environment must import.
+	Package string `json:"package"`
+	// ProbeTimeout bounds one interpreter probe.
+	ProbeTimeout Duration `json:"probe_timeout"`
+	// InstallTimeout bounds the whole provisioning.
+	InstallTimeout Duration `json:"install_timeout"`
 }
 
 // Loop bounds /loop.

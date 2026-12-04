@@ -25,6 +25,8 @@
   "status_swarms": "swarms %d",
   "status_agents": "agents %d",
   "status_commands": "cmds %d",
+  "status_setup": "setting up the python sidecar · %s",
+  "status_setup_failed": "python sidecar setup failed · run wandersim doctor",
   "scroll_more": "%d more below · end to follow",
   "thinking": "thinking",
   "welcome": "// ready. type a prompt, or / for commands.",

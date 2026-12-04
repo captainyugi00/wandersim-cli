@@ -61,9 +61,13 @@ func (c *Cleanup) UnmarshalText(b []byte) error { return cleanups.Unmarshal(c, b
 
 // ResolveDir returns the worktree root: a relative path is joined to
 // stateDir, and a leading "~" expands against home.
-func (w Worktree) ResolveDir(home, stateDir string) string {
-	if strings.HasPrefix(w.Dir, homePrefix) || filepath.IsAbs(w.Dir) {
-		return State{Dir: w.Dir}.ResolveDir(home)
+func (w Worktree) ResolveDir(home, stateDir string) string { return underState(w.Dir, home, stateDir) }
+
+// underState resolves dir: a relative path is joined to stateDir, "~"
+// expands against home, and an absolute path is kept.
+func underState(dir, home, stateDir string) string {
+	if strings.HasPrefix(dir, homePrefix) || filepath.IsAbs(dir) {
+		return State{Dir: dir}.ResolveDir(home)
 	}
-	return filepath.Join(stateDir, filepath.FromSlash(w.Dir))
+	return filepath.Join(stateDir, filepath.FromSlash(dir))
 }

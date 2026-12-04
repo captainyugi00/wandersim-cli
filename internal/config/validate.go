@@ -79,6 +79,7 @@ func (c Config) Validate() error {
 	v.positiveDur("transport.request_timeout", c.Transport.RequestTimeout)
 	v.positive("transport.stream_buffer", c.Transport.StreamBuffer)
 	v.positiveDur("transport.shutdown_grace", c.Transport.ShutdownGrace)
+	c.Transport.Bootstrap.validate(&v)
 
 	v.positiveDur("loop.min_interval", c.Loop.MinInterval)
 	v.positiveDur("loop.self_paced_gap", c.Loop.SelfPacedGap)

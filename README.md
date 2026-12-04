@@ -32,15 +32,112 @@ the config. Without one the CLI runs on the mock provider. Settings
 `api.provider` is `auto` (default: the API when a key is set, else the
 mock), `wandersim` or `mock`; `api.max_concurrent` (default 8, the
 account limit) bounds requests in flight across every agent;
-`api.max_tokens` caps one answer. Networking needs Python 3.12+ with
-`wreq` (`pip install wreq`).
+`api.max_tokens` caps one answer. Networking runs through a Python
+sidecar that [`wandersim setup`](#the-network-sidecar) installs for you.
 
 ## Install
 
+One command installs (or upgrades) the latest release. No `sudo`, no
+admin rights: the installers download the archive for your OS and CPU,
+verify its SHA-256 against the release's `checksums.txt` (and its cosign
+signature when `cosign` is installed), put `wandersim` in a user
+directory, run [`wandersim setup`](#the-network-sidecar) and finish with
+`wandersim --version`.
+
+**macOS and Linux** (installs to `~/.local/bin`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.sh | sh
+```
+
+**Windows** (PowerShell; installs to `%LOCALAPPDATA%\Programs\wandersim`
+and adds it to your user `PATH`):
+
+```powershell
+irm https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.ps1 | iex
+```
+
+Options, as environment variables (or flags for `sh -s --` / script
+parameters):
+
+| variable | flag | default |
+| --- | --- | --- |
+| `INSTALL_WANDERSIM_VERSION` | `--version` / `-Version` | latest release |
+| `INSTALL_WANDERSIM_DIR` | `--dir` / `-Dir` | `~/.local/bin`, `%LOCALAPPDATA%\Programs\wandersim` |
+| `INSTALL_WANDERSIM_NO_SETUP=1` | `--no-setup` / `-NoSetup` | run `wandersim setup` |
+| `INSTALL_WANDERSIM_NO_PATH=1` | `-NoPath` (Windows) | add the directory to the user `PATH` |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.sh | sh -s -- --version v0.1.0
+```
+
+Every release also carries the installers it shipped with
+(`https://github.com/captainyugi00/wandersim-cli/releases/download/vX.Y.Z/install.sh`).
+
+### Package managers
+
+Homebrew (`brew install captainyugi00/tap/wandersim`), Scoop
+(`scoop bucket add wandersim https://github.com/captainyugi00/scoop-bucket`,
+then `scoop install wandersim`) and winget
+(`winget install captainyugi00.wandersim`) are wired into the release
+and go live once their repositories exist; [docs/releasing.md](docs/releasing.md)
+tracks them. Until then use the one-liners above. After a package
+manager install, run `wandersim setup` once.
+
+### Manual download
+
 Download the archive for your OS and architecture from
-[GitHub Releases](https://github.com/captainyugi00/wandersim-cli/releases),
-check it against `checksums.txt`, and put `wandersim` on your `PATH`.
-`wandersim --version` prints the release tag.
+[GitHub Releases](https://github.com/captainyugi00/wandersim-cli/releases)
+together with `checksums.txt`, check it, unpack it and put `wandersim` on
+your `PATH`:
+
+```sh
+sha256sum --ignore-missing -c checksums.txt          # Linux
+shasum -a 256 --ignore-missing -c checksums.txt      # macOS
+```
+
+```powershell
+(Get-FileHash wandersim_<version>_windows_amd64.zip -Algorithm SHA256).Hash   # compare with checksums.txt
+```
+
+`wandersim --version` prints the release tag. Then run `wandersim setup`
+(see below).
+
+### The network sidecar
+
+Every request goes through a small Python sidecar running
+[wreq](https://pypi.org/project/wreq/) ([ADR 0002](docs/adr/0002-wreq-sidecar-transport.md)).
+You do not install it yourself: `wandersim setup` (run by the
+installers, and by the shell in the background on first start) creates
+a private environment under `~/.wandersim/python` and installs a pinned,
+hash-checked wreq into it. It uses [uv](https://docs.astral.sh/uv/) when
+uv is installed (uv can fetch Python itself), otherwise Python 3.12+
+from your `PATH` ([ADR 0007](docs/adr/0007-sidecar-bootstrap.md)). If
+you have neither:
+
+| OS | install one, then run `wandersim setup` |
+| --- | --- |
+| Windows | `winget install astral-sh.uv` or `winget install Python.Python.3.12` |
+| macOS | `brew install uv` or `brew install python@3.12` |
+| Linux | `curl -LsSf https://astral.sh/uv/install.sh \| sh`, or Python 3.12+ with venv (`sudo apt install python3 python3-venv`) |
+
+A Python that already has wreq 0.13 (`transport.python`) is used as is;
+set `transport.bootstrap.enabled` to `false` to never create the private
+environment.
+
+### Check the install
+
+```sh
+wandersim doctor
+```
+
+prints one line per check (version and update status, Python, wreq, a
+real sidecar handshake, obscura for the browser tools, the API key in
+redacted form, the state directory) with a hint for anything to fix,
+and exits non-zero if a required check fails.
+
+Then set your [API key](#api-key); `wandersim doctor` shows whether one
+is set (redacted), never the key itself.
 
 ### Verify a release
 
@@ -87,7 +184,8 @@ make run        # build and start
 make check      # lint + race tests (what CI runs)
 ```
 
-Requires Go (see `go.mod`) and, for networking, Python 3.12+ with `wreq`.
+Requires Go (see `go.mod`) and, for networking, uv or Python 3.12+
+(`wandersim setup` installs wreq).
 
 ## Use
 
@@ -130,7 +228,7 @@ More packages land with their issues; see the epics on the
 
 - [AGENTS.md](AGENTS.md): working rules for agents and humans
 - [CONTRIBUTING.md](CONTRIBUTING.md): GitHub flow and coding standards
-- [docs/](docs/README.md): architecture, brand, performance, commands, ADRs
+- [docs/](docs/README.md): architecture, brand, performance, commands, releasing, ADRs
 - [CHANGELOG.md](CHANGELOG.md) · [SECURITY.md](SECURITY.md) · [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## License

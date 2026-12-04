@@ -72,6 +72,80 @@ changelog:
 
 release:
   mode: keep-existing
+  # The one-line installers, so a release can be installed with the
+  # script that shipped with it (releases/download/vX.Y.Z/install.sh).
+  extra_files:
+    - glob: scripts/install.sh
+    - glob: scripts/install.ps1
+
+# Package managers. Each publishes to a repository of its own with a
+# token of its own (docs/releasing.md lists the setup). Until the token
+# secret exists the workflow passes an empty value, and the upload is
+# skipped instead of failing the release.
+homebrew_casks:
+  - name: wandersim
+    ids: [wandersim]
+    binaries: [wandersim]
+    homepage: https://wandersim.lol
+    description: Agentic coding CLI for wandersim
+    license: BSD-3-Clause
+    repository:
+      owner: captainyugi00
+      name: homebrew-tap
+      token: '{{ index .Env "HOMEBREW_TAP_TOKEN" }}'
+    commit_author:
+      name: wandersim-release
+      email: noreply@wandersim.lol
+    skip_upload: '{{ if index .Env "HOMEBREW_TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    # The binaries are not notarised; let macOS run them.
+    hooks:
+      post:
+        install_steps: |
+          on_macos do
+            run "/usr/bin/xattr", args: ["-dr", "com.apple.quarantine", "{{ .StagedPath }}/wandersim"]
+          end
+
+scoops:
+  - name: wandersim
+    ids: [wandersim]
+    homepage: https://wandersim.lol
+    description: Agentic coding CLI for wandersim
+    license: BSD-3-Clause
+    repository:
+      owner: captainyugi00
+      name: scoop-bucket
+      token: '{{ index .Env "SCOOP_BUCKET_TOKEN" }}'
+    commit_author:
+      name: wandersim-release
+      email: noreply@wandersim.lol
+    skip_upload: '{{ if index .Env "SCOOP_BUCKET_TOKEN" }}false{{ else }}true{{ end }}'
+
+# winget: GoReleaser pushes the manifests to a fork of
+# microsoft/winget-pkgs and opens a pull request there.
+winget:
+  - name: wandersim
+    ids: [wandersim]
+    package_identifier: captainyugi00.wandersim
+    publisher: captainyugi00
+    publisher_url: https://github.com/captainyugi00
+    homepage: https://wandersim.lol
+    short_description: Agentic coding CLI for wandersim
+    license: BSD-3-Clause
+    repository:
+      owner: captainyugi00
+      name: winget-pkgs
+      branch: "wandersim-{{ .Version }}"
+      token: '{{ index .Env "WINGET_PKGS_TOKEN" }}'
+      pull_request:
+        enabled: true
+        base:
+          owner: microsoft
+          name: winget-pkgs
+          branch: master
+    commit_author:
+      name: wandersim-release
+      email: noreply@wandersim.lol
+    skip_upload: '{{ if index .Env "WINGET_PKGS_TOKEN" }}false{{ else }}true{{ end }}'
 
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"

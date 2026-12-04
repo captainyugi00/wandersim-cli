@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"path/filepath"
 	"sync"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
@@ -12,7 +11,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
-	"github.com/captainyugi00/wandersim-cli/sidecar"
 )
 
 // lazyTransport is the process's one wreq transport (docs/adr/0002).
@@ -31,12 +29,14 @@ var _ ports.Transport = (*lazyTransport)(nil)
 
 func (l *lazyTransport) get() (*wreq.Transport, error) {
 	l.once.Do(func() {
-		dir, err := wreq.Install(sidecar.FS(), filepath.Join(l.stateDir, sidecarCacheDir))
+		// The sidecar runs on the private Python environment once it is
+		// ready (docs/adr/0007).
+		tr, err := newSidecar(l.cfg, l.stateDir, newPyEnv(l.cfg, l.stateDir))
 		if err != nil {
 			l.err = &ports.TransportError{Kind: ports.TransportUnavailable, Msg: err.Error()}
 			return
 		}
-		l.tr = wreq.New(wreq.FromConfig(l.cfg, dir))
+		l.tr = tr
 	})
 	return l.tr, l.err
 }

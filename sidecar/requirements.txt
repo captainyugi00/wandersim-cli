@@ -1,0 +1,36 @@
+# The sidecar's runtime dependencies for `wandersim setup`, pinned with
+# the hash of every wheel and sdist on PyPI and installed with
+# --require-hashes. Keep the version inside the range in pyproject.toml;
+# when bumping it, regenerate the hashes from
+# https://pypi.org/pypi/wreq/<version>/json.
+wreq==0.13.0 \
+    --hash=sha256:01d9b9eeb070b4ecbbdd7a59e76419730da08f75729b611e8ddf71af9ca3b7ef \
+    --hash=sha256:0a0a3abfabb0a3124da42996e296d34d4ece76c2deefe01846f296913863a559 \
+    --hash=sha256:30868f3e43cd504ba175bc1a8c36405e8998cd5665f50fcd3f3d2e8054c50f9b \
+    --hash=sha256:371b73512924d6afec95d0a1d0453336151f2f2d0d11c1c236acf4eb121e2f9e \
+    --hash=sha256:376cd8a1fcdb416dd6dad7793511c69837062a7b38dc8a78bebca863aaaaff55 \
+    --hash=sha256:3be13807b6046d0604f560e7e0968f97d66ab491e3dbde6eccfc2809b468619e \
+    --hash=sha256:3c83d7746d178a3df3cde96d8b704ea42923b495a7bbb025807ac9022dc24159 \
+    --hash=sha256:45a823b392fe920714661312b24312dc47e08a2bd8b393cec28e18c06816cf23 \
+    --hash=sha256:4d16f8da7df7447af3db2dd399ff4d36a4b274111e2dd907e69ffbb2e594bfdb \
+    --hash=sha256:5188c01219938ffcb02c250c0d2515ec91ec072457d1eec440926b8761e5e227 \
+    --hash=sha256:544b44466cd08dd53a90ed56000763c0c5c228b0cd334498f0e04cb8d881be91 \
+    --hash=sha256:652549cecf70c066ae331a9368a5a0ea709f633b958268f6ab8ec7f493f18518 \
+    --hash=sha256:7060b998e4377f64d4d0f3fb256323ac3cc44d197c413dec13848a0a7d9a42c6 \
+    --hash=sha256:72b5fb2b76f256230b7f808e688a90b08eb7dc8c389335d806c76ea1a3ac2cf7 \
+    --hash=sha256:79e50583754b7b94e09eace89df3c1f54feb77ebc80b3b65941e1761eb13354b \
+    --hash=sha256:8669f89cdd4fda165f0d29d5b55a42ee67f8787a0c4a6aa35af0025807124942 \
+    --hash=sha256:878a3e31949a4211063fe8b25e5adeed37a592a9cefa6bdba76b8f269793bbc3 \
+    --hash=sha256:8dc21d585dbbb6e1f95be575719a7ba32082cd99696d17152e345f3cb41ab2d2 \
+    --hash=sha256:8f03ca8279994ef2a1884e111e1fe5ad9555da34b4da238bc6fad551b51835e4 \
+    --hash=sha256:aee3f6ceb3065a67902bf49c5293e356a6c1f7193336f44118febdae19c13bce \
+    --hash=sha256:b4b2701affeb1ad92db29ea80a9372133af72b46c9b95ba97d12f62aaf443049 \
+    --hash=sha256:bbe87e6a2abce29bc92cac20ace1ce42ea33aedfc210f0065378f27b618cce89 \
+    --hash=sha256:c63ccfdb24fd0413e0d2bb0a6a707b902fc35f4fbc8507c8254e4da260a4086b \
+    --hash=sha256:c66ea8ba4343028cbab8e62e139f83629a223de95112fbd5df5f28d41d518870 \
+    --hash=sha256:c8012593fee3252613ed4d0b5bec04a90c0572eac673e9a76a292fcc1bfcd4f9 \
+    --hash=sha256:d1d0704375d8ee0bcf7cfeaa91d8dc1b471c5ac61d9c41de33881cfdd707ec93 \
+    --hash=sha256:e6cc57a54b289e60210591bb67653a388a4c524167132786bcb010e94d52145c \
+    --hash=sha256:eac4f4fd119c278c9e4da4953c7fec7f25d6dad6446b83b5d22566b2818665a3 \
+    --hash=sha256:fc86f0540513ac1a7d7fe5fb392f7696900459bf3cb2babf9c2d8fa19e6caee5 \
+    --hash=sha256:fe97883d73645014f9bae501c2df7648bd8cca962948a9af7446965ea277e4ad

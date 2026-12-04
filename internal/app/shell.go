@@ -402,6 +402,7 @@ func runShell(ctx context.Context, cfg config.Config, d dirs, stdio IO, u update
 	bg, stopBg := context.WithCancel(ctx)
 	defer stopBg()
 	u.watch(bg, sh.rt.gov, p.Send)
+	provisionInBackground(bg, cfg, newPyEnv(cfg.Transport, d.State), sh.rt.gov, p.Send)
 	_, err = p.Run()
 	if errors.Is(err, tea.ErrProgramKilled) && ctx.Err() != nil {
 		// Interrupted from outside (signal): a normal way to leave.

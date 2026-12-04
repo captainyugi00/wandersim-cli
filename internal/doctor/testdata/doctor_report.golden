@@ -1,0 +1,6 @@
+  ok  version  v0.2.0 · up to date
+  ok  python   /home/u/.wandersim/python/venv/bin/python · Python 3.12.4 (private environment)
+FAIL  wreq     wreq is not importable · run wandersim setup
+warn  obscura  not found
+warn  api key  not set
+1 required check(s) failed
