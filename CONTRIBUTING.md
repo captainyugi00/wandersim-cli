@@ -135,7 +135,8 @@ squash merges ──► release PR (release-please) ──► merge ──► ta
    Release with the generated notes. In the same run, GoReleaser builds
    `wandersim_<version>_<os>_<arch>` archives (`.tar.gz`, `.zip` on
    Windows) for linux, darwin and windows on amd64 and arm64, uploads them
-   with `checksums.txt` (SHA-256), and the run attests build provenance
+   with `checksums.txt` (SHA-256) and the one-line installers
+   (`scripts/install.sh`, `scripts/install.ps1`), and the run attests build provenance
    for every archive (`gh attestation verify <archive> -R
    captainyugi00/wandersim-cli`).
 4. **Signing:** GoReleaser signs `checksums.txt` with cosign keyless

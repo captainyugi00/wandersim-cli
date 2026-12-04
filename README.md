@@ -37,9 +37,58 @@ account limit) bounds requests in flight across every agent;
 
 ## Install
 
+One command installs (or upgrades) the latest release. No `sudo`, no
+admin rights: the installers download the archive for your OS and CPU,
+verify its SHA-256 against the release's `checksums.txt` (and its cosign
+signature when `cosign` is installed), put `wandersim` in a user
+directory and finish with `wandersim --version`.
+
+**macOS and Linux** (installs to `~/.local/bin`):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.sh | sh
+```
+
+**Windows** (PowerShell; installs to `%LOCALAPPDATA%\Programs\wandersim`
+and adds it to your user `PATH`):
+
+```powershell
+irm https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.ps1 | iex
+```
+
+Options, as environment variables (or flags for `sh -s --` / script
+parameters):
+
+| variable | flag | default |
+| --- | --- | --- |
+| `INSTALL_WANDERSIM_VERSION` | `--version` / `-Version` | latest release |
+| `INSTALL_WANDERSIM_DIR` | `--dir` / `-Dir` | `~/.local/bin`, `%LOCALAPPDATA%\Programs\wandersim` |
+| `INSTALL_WANDERSIM_NO_SETUP=1` | `--no-setup` / `-NoSetup` | run `wandersim setup` |
+| `INSTALL_WANDERSIM_NO_PATH=1` | `-NoPath` (Windows) | add the directory to the user `PATH` |
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.sh | sh -s -- --version v0.1.0
+```
+
+Every release also carries the installers it shipped with
+(`https://github.com/captainyugi00/wandersim-cli/releases/download/vX.Y.Z/install.sh`).
+
+### Manual download
+
 Download the archive for your OS and architecture from
-[GitHub Releases](https://github.com/captainyugi00/wandersim-cli/releases),
-check it against `checksums.txt`, and put `wandersim` on your `PATH`.
+[GitHub Releases](https://github.com/captainyugi00/wandersim-cli/releases)
+together with `checksums.txt`, check it, unpack it and put `wandersim` on
+your `PATH`:
+
+```sh
+sha256sum --ignore-missing -c checksums.txt          # Linux
+shasum -a 256 --ignore-missing -c checksums.txt      # macOS
+```
+
+```powershell
+(Get-FileHash wandersim_<version>_windows_amd64.zip -Algorithm SHA256).Hash   # compare with checksums.txt
+```
+
 `wandersim --version` prints the release tag.
 
 ### Verify a release

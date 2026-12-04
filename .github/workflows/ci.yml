@@ -127,6 +127,64 @@ jobs:
           # The test skips when obscura is missing; here that is a failure.
           grep -q -- '--- PASS: TestAgainstObscura' obscura.txt
 
+  installers:
+    name: installers (${{ matrix.os }})
+    # Lints scripts/install.sh and scripts/install.ps1, then installs the
+    # latest published release with them into a temporary directory.
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: shellcheck
+        if: runner.os == 'Linux'
+        run: shellcheck -s sh scripts/install.sh
+      - name: PSScriptAnalyzer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $issues = Invoke-ScriptAnalyzer -Path scripts/install.ps1 -Severity Warning,Error
+          $issues | Format-Table -AutoSize -Wrap
+          if ($issues) { exit 1 }
+      - name: install.sh (latest release)
+        if: runner.os != 'Windows'
+        run: |
+          dir="$RUNNER_TEMP/wandersim-bin"
+          sh scripts/install.sh --dir "$dir"
+          sh scripts/install.sh --dir "$dir" # idempotent: re-running upgrades in place
+          "$dir/wandersim" --version | grep -E '^wandersim v[0-9]'
+      - name: install.sh piped (pinned version)
+        if: runner.os != 'Windows'
+        run: |
+          dir="$RUNNER_TEMP/wandersim-pinned"
+          INSTALL_WANDERSIM_DIR="$dir" INSTALL_WANDERSIM_NO_SETUP=1 sh -s -- --version v0.1.0 < scripts/install.sh
+          "$dir/wandersim" --version | grep -E '^wandersim v0\.1\.0 '
+      - name: install.ps1 (Windows PowerShell 5.1, latest release)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'wandersim-bin'
+          $env:INSTALL_WANDERSIM_DIR = $dir
+          Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+          Get-Content -Raw scripts/install.ps1 | Invoke-Expression
+          $v = & (Join-Path $dir 'wandersim.exe') --version
+          $v
+          if ($v -notmatch '^wandersim v[0-9]') { exit 1 }
+          $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+          if (($userPath -split ';') -notcontains $dir) { throw 'install dir not on the user PATH' }
+      - name: install.ps1 (pwsh, pinned version)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $dir = Join-Path $env:RUNNER_TEMP 'wandersim-pinned'
+          ./scripts/install.ps1 -Version v0.1.0 -Dir $dir -NoSetup -NoPath
+          $v = & (Join-Path $dir 'wandersim.exe') --version
+          $v
+          if ($v -notmatch '^wandersim v0\.1\.0 ') { exit 1 }
+
   budget:
     name: resource budget
     runs-on: ubuntu-latest

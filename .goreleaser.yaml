@@ -72,6 +72,11 @@ changelog:
 
 release:
   mode: keep-existing
+  # The one-line installers, so a release can be installed with the
+  # script that shipped with it (releases/download/vX.Y.Z/install.sh).
+  extra_files:
+    - glob: scripts/install.sh
+    - glob: scripts/install.ps1
 
 snapshot:
   version_template: "{{ incpatch .Version }}-snapshot"
