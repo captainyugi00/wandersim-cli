@@ -237,28 +237,32 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.syncPalette()
 		return m, m.resetCaret()
 	case tea.MouseWheelMsg:
-		m.wheel(msg.Mouse())
+		return m, m.wheel(msg.Mouse())
 	case tea.KeyPressMsg:
 		return m, m.key(msg)
 	}
 	return m, nil
 }
 
-// wheel scrolls the open view under the pointer, if it scrolls, and
-// the transcript otherwise.
-func (m *Model) wheel(ev tea.Mouse) {
+// wheel moves the open view or the palette under the pointer, if it
+// scrolls, and the transcript otherwise.
+func (m *Model) wheel(ev tea.Mouse) tea.Cmd {
 	step := m.opts.UI.ScrollStep
 	switch ev.Button {
 	case tea.MouseWheelUp:
-		if !m.wheelView(ev.Y, -step) {
-			m.scroll(step)
-		}
+		step = -step
 	case tea.MouseWheelDown:
-		if !m.wheelView(ev.Y, step) {
-			m.scroll(-step)
-		}
 	default:
+		return nil
 	}
+	switch {
+	case m.panel != nil && m.wheelView(ev.Y, step):
+		return m.preview()
+	case m.panel == nil && m.wheelPalette(ev.Y, step):
+		return nil
+	}
+	m.scroll(-step)
+	return nil
 }
 
 func (m *Model) scroll(delta int) {

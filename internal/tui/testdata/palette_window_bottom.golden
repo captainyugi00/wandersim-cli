@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+
+
+// ready. type a prompt, or / for commands.
+----------------------------------------------------------------
+? commands (↑↓ · tab completes · enter runs · esc closes) 22/22
+  /permissions [rule] [tool] · manage which tools run without as
+  /prompts [action] [name] · write system prompts and pick one p
+  /rename <name> · rename the session
+  /resume [query] · reopen a past session
+  /rewind · roll back the conversation and file edits to before 
+  /update · install the newest release from GitHub
+  /usage · tokens, cost and live resource meters
+› /world [mode] [agents] · watch the swarm work as a pixel-art w
+> / 
+ WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 

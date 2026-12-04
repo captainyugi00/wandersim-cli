@@ -188,8 +188,8 @@ func (v *mcpView) refresh() error {
 	if err != nil {
 		return err
 	}
-	v.servers, v.list.n = servers, len(servers)
-	v.list.sel = min(v.list.sel, max(0, len(servers)-1))
+	v.servers, v.list.N = servers, len(servers)
+	v.list.Sel = min(v.list.Sel, max(0, len(servers)-1))
 	return nil
 }
 
@@ -202,7 +202,7 @@ func (v *mcpView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 	if len(v.servers) == 0 {
 		return nil, false
 	}
-	e := v.servers[v.list.sel]
+	e := v.servers[v.list.Sel]
 	armed := v.armed
 	v.armed, v.status = "", ""
 	var err error
@@ -245,7 +245,7 @@ func (v *mcpView) Lines(k *kit.Kit, width int) []string {
 	}
 	for i, e := range v.servers {
 		label, target := v.chipLabel(e.Status), v.target(e.Server)
-		if i == v.list.sel {
+		if i == v.list.Sel {
 			line := strings.Join([]string{pad(string(e.Name), nameWidth), pad(" "+label, chipWidth+chipPad), target}, "  ")
 			out = append(out, k.Truncate(k.Row(line, true, width), width))
 			continue

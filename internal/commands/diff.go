@@ -56,7 +56,7 @@ type DiffLayout struct {
 func Diff(host DiffHost, lay DiffLayout) Command {
 	return Func{N: DiffName, F: func(ctx context.Context, spec Spec, _ Invocation) Outcome {
 		v := &diffView{host: host, spec: spec, lay: lay, ctx: ctx, orphans: host.Orphans(ctx)}
-		v.trees.rows, v.files.rows = lay.Rows, lay.Rows
+		v.trees.Rows, v.files.Rows = lay.Rows, lay.Rows
 		v.reload()
 		return Open{View: v}
 	}}
@@ -112,11 +112,11 @@ type diffRow struct {
 // reload rereads the live targets; the orphans were read on open.
 func (v *diffView) reload() {
 	v.targets = append(v.host.Targets(), v.orphans...)
-	v.trees.n = len(v.targets)
-	v.trees.sel = min(v.trees.sel, max(0, v.trees.n-1))
+	v.trees.N = len(v.targets)
+	v.trees.Sel = min(v.trees.Sel, max(0, v.trees.N-1))
 	if t, ok := v.current(); ok {
-		v.files.n = len(t.Stat.Files)
-		v.files.sel = min(v.files.sel, max(0, v.files.n-1))
+		v.files.N = len(t.Stat.Files)
+		v.files.Sel = min(v.files.Sel, max(0, v.files.N-1))
 	}
 }
 
@@ -142,7 +142,7 @@ func (v *diffView) Tick(time.Time) {
 		return
 	}
 	if v.mode == modeFile && t.Updated.After(v.seen) {
-		v.openFile(v.ctx, v.files.sel, false)
+		v.openFile(v.ctx, v.files.Sel, false)
 	}
 }
 
@@ -152,9 +152,9 @@ func (v *diffView) Type(text string) {
 	}
 	switch text {
 	case keyNext:
-		v.openFile(v.ctx, (v.files.sel+1)%max(1, v.files.n), true)
+		v.openFile(v.ctx, (v.files.Sel+1)%max(1, v.files.N), true)
 	case keyPrev:
-		v.openFile(v.ctx, (v.files.sel+v.files.n-1)%max(1, v.files.n), true)
+		v.openFile(v.ctx, (v.files.Sel+v.files.N-1)%max(1, v.files.N), true)
 	case keyPageDown:
 		v.Page(PageDown)
 	case keyPageUp:
@@ -202,9 +202,9 @@ func (v *diffView) Page(p Page) {
 			v.scrollBy(len(v.rows))
 		}
 	case modeFiles:
-		v.files.page(p)
+		v.files.Page(p)
 	case modeTrees:
-		v.trees.page(p)
+		v.trees.Page(p)
 		v.status = ""
 	}
 }
@@ -238,7 +238,7 @@ func (v *diffView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 		case NavUp, NavDown:
 			v.files.move(n)
 		case NavSelect:
-			v.openFile(ctx, v.files.sel, true)
+			v.openFile(ctx, v.files.Sel, true)
 		}
 	case modeTrees:
 		switch n {
@@ -248,7 +248,7 @@ func (v *diffView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 			v.trees.move(n)
 			v.status = ""
 		case NavSelect:
-			v.openTree(ctx, v.trees.sel)
+			v.openTree(ctx, v.trees.Sel)
 		case NavErase:
 			v.reap(ctx)
 		}
@@ -262,13 +262,13 @@ func (v *diffView) Click(ctx context.Context, line int) (Outcome, bool) {
 	case modeTrees:
 		first, last := v.trees.window()
 		if i := first + line - 1; line >= 1 && i < last {
-			v.trees.sel = i
+			v.trees.Sel = i
 			v.openTree(ctx, i)
 		}
 	case modeFiles:
 		first, last := v.files.window()
 		if i := first + line - filesHead; line >= filesHead && i < last {
-			v.files.sel = i
+			v.files.Sel = i
 			v.openFile(ctx, i, true)
 		}
 	case modeFile:
@@ -292,7 +292,7 @@ func (v *diffView) openTree(ctx context.Context, i int) {
 		v.status, v.tone = err.Error(), kit.ToneDanger
 	}
 	v.cur, v.mode, v.status = t.ID, modeFiles, ""
-	v.files.sel = 0
+	v.files.Sel = 0
 	v.reload()
 }
 
@@ -307,7 +307,7 @@ func (v *diffView) openFile(ctx context.Context, i int, fromTop bool) {
 		v.status, v.tone = err.Error(), kit.ToneDanger
 		return
 	}
-	v.files.sel, v.file, v.mode, v.status = i, fd, modeFile, ""
+	v.files.Sel, v.file, v.mode, v.status = i, fd, modeFile, ""
 	v.rows = v.rows[:0]
 	for _, h := range fd.Hunks {
 		v.rows = append(v.rows, diffRow{header: hunkHeader(h)})
@@ -330,10 +330,10 @@ func hunkHeader(h domain.Hunk) string {
 }
 
 func (v *diffView) reap(ctx context.Context) {
-	if v.trees.sel >= len(v.targets) || !v.targets[v.trees.sel].Orphan {
+	if v.trees.Sel >= len(v.targets) || !v.targets[v.trees.Sel].Orphan {
 		return
 	}
-	t := v.targets[v.trees.sel]
+	t := v.targets[v.trees.Sel]
 	if err := v.host.Reap(ctx, t.ID); err != nil {
 		v.status, v.tone = err.Error(), kit.ToneDanger
 		return
@@ -412,7 +412,7 @@ func table(k *kit.Kit, rows [][]cell, l *list, width int) []string {
 		for c, x := range rows[i] {
 			plain[c], styled[c] = pad(x.plain, widths[c]), pad(x.styled, widths[c])
 		}
-		if i == l.sel {
+		if i == l.Sel {
 			out = append(out, k.Truncate(k.Row(strings.TrimRight(strings.Join(plain, colGap), " "), true, width), width))
 			continue
 		}
@@ -545,7 +545,7 @@ func (v *diffView) diffLines(k *kit.Kit, width int) []string {
 		body = v.body(k, inner)
 	}
 	out := strings.Split(k.Window(title, strings.Join(body, "\n"), width), "\n")
-	pos := v.spec.Msg("position", v.files.sel+1, v.files.n, v.scroll+1, min(len(v.rows), v.scroll+v.visible()), len(v.rows))
+	pos := v.spec.Msg("position", v.files.Sel+1, v.files.N, v.scroll+1, min(len(v.rows), v.scroll+v.visible()), len(v.rows))
 	return append(out, k.Truncate(k.Paint(kit.ToneMuted, "  "+pos+" · "+v.spec.Msg("file_hint")), width))
 }
 

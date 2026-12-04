@@ -11,8 +11,11 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 )
 
-// palette is the command list shown while a command name is typed.
+// palette is the command list shown while a command name is typed. It
+// lists every match; at most ui.palette_rows show, and the window
+// follows the cursor.
 type palette struct {
+	// sel is the selected match.
 	sel   int
 	query string
 	// closed hides the palette for this exact input, after esc.
@@ -32,17 +35,20 @@ func (m *Model) paletteQuery() (string, bool) {
 	return strings.TrimPrefix(v, commands.Prefix), true
 }
 
-// paletteHits returns the visible matches.
+// paletteHits returns every match, best first.
 func (m *Model) paletteHits() []commands.Hit {
 	q, ok := m.paletteQuery()
 	if !ok {
 		return nil
 	}
-	hits := m.opts.Commands.Filter(q)
-	if len(hits) > m.opts.UI.PaletteRows {
-		hits = hits[:m.opts.UI.PaletteRows]
-	}
-	return hits
+	return m.opts.Commands.Filter(q)
+}
+
+// paletteCursor is the selection over hits, sized to the rows that show.
+func (m *Model) paletteCursor(hits []commands.Hit) kit.Cursor {
+	c := kit.Cursor{Sel: m.palette.sel, N: len(hits), Rows: m.opts.UI.PaletteRows}
+	c.Clamp()
+	return c
 }
 
 // syncPalette resets the selection when the query changes.
@@ -60,29 +66,34 @@ func (m *Model) paletteKey(act Action) (tea.Cmd, bool) {
 		return nil, false
 	}
 	hits := m.paletteHits()
+	cur := m.paletteCursor(hits)
+	if pg, ok := pageFor[act]; ok {
+		pg.Move(&cur)
+		m.palette.sel = cur.Sel
+		return nil, true
+	}
 	switch act {
 	case ActInterrupt:
 		m.palette.closed = m.editor.Value()
 		return nil, true
 	case ActUp, ActDown:
-		if n := len(hits); n > 0 {
-			step := 1
-			if act == ActUp {
-				step = n - 1
-			}
-			m.palette.sel = (m.palette.sel + step) % n
+		step := 1
+		if act == ActUp {
+			step = -1
 		}
+		cur.Step(step)
+		m.palette.sel = cur.Sel
 		return nil, true
 	case ActComplete:
 		if len(hits) > 0 {
-			m.complete(hits[m.palette.sel].Spec)
+			m.complete(hits[cur.Sel].Spec)
 		}
 		return nil, true
 	case ActSubmit:
 		if len(hits) == 0 {
 			return nil, false // run as typed: the error names the command
 		}
-		spec := hits[m.palette.sel].Spec
+		spec := hits[cur.Sel].Spec
 		if needsArgs(spec) {
 			m.complete(spec)
 			return nil, true
@@ -109,7 +120,9 @@ func (m *Model) complete(s commands.Spec) {
 	m.syncPalette()
 }
 
-// paletteLines renders the palette above the prompt.
+// paletteLines renders the palette above the prompt: the window of
+// matches around the cursor, and where the cursor is when some matches
+// do not show.
 func (m *Model) paletteLines() []string {
 	if _, open := m.paletteQuery(); !open {
 		return nil
@@ -119,26 +132,51 @@ func (m *Model) paletteLines() []string {
 	if len(hits) == 0 {
 		return []string{k.Paint(kit.ToneMuted, k.Glyphs().Question+" "+t.PaletteEmpty)}
 	}
-	opts := make([]kit.Option, 0, len(hits))
-	for _, h := range hits {
+	cur := m.paletteCursor(hits)
+	first, last := cur.Window()
+	opts := make([]kit.Option, 0, last-first)
+	for _, h := range hits[first:last] {
 		opts = append(opts, kit.Option{Label: h.Spec.Usage(), Detail: h.Spec.Description})
 	}
-	sel := k.Select(kit.Select{Question: t.PaletteTitle, Hint: t.PaletteHint, Options: opts, Cursor: m.palette.sel, Width: m.width})
+	sel := k.Select(kit.Select{
+		Question: t.PaletteTitle, Hint: t.PaletteHint, Position: k.Position(cur),
+		Options: opts, Cursor: cur.Sel - first, Width: m.width,
+	})
 	return strings.Split(sel, "\n")
+}
+
+// paletteRow is the match at a screen row, if the row shows one.
+func (m *Model) paletteRow(row int) (int, bool) {
+	hits := m.paletteHits()
+	if len(hits) == 0 {
+		return 0, false
+	}
+	first, last := m.paletteCursor(hits).Window()
+	i := m.footerLine(row) - 1 // the first palette line is its title
+	return first + i, i >= 0 && i < last-first
 }
 
 // clickPalette runs the clicked command; row is the screen row.
 func (m *Model) clickPalette(row int) (tea.Cmd, bool) {
-	lines := m.paletteLines()
-	top := transcriptTop + m.transcriptHeight() + 1
-	i := row - top - 1 // the first palette line is its title
-	hits := m.paletteHits()
-	if len(lines) == 0 || i < 0 || i >= len(hits) {
+	i, on := m.paletteRow(row)
+	if !on {
 		return nil, false
 	}
 	m.palette.sel = i
 	cmd, _ := m.paletteKey(ActSubmit)
 	return cmd, true
+}
+
+// wheelPalette moves the palette's cursor when the wheel turns over it;
+// lines are positive downward.
+func (m *Model) wheelPalette(row, lines int) bool {
+	if line := m.footerLine(row); line < 0 || line >= len(m.paletteLines()) {
+		return false
+	}
+	cur := m.paletteCursor(m.paletteHits())
+	cur.Jump(lines)
+	m.palette.sel = cur.Sel
+	return true
 }
 
 // runCommand runs a command line and shows its outcome.

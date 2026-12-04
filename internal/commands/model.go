@@ -37,7 +37,7 @@ func Model(host ModelHost, p Picker) Command {
 		}
 		v := &modelPicker{host: host, spec: spec, pick: p}
 		v.refilter()
-		v.list.sel = max(0, slices.IndexFunc(v.shown, func(m domain.Model) bool { return m.ID == host.Model().ID }))
+		v.Sel = max(0, slices.IndexFunc(v.shown, func(m domain.Model) bool { return m.ID == host.Model().ID }))
 		return Open{View: v}
 	}}
 }
@@ -51,10 +51,10 @@ func setModel(ctx context.Context, host ModelHost, spec Spec, id domain.ModelID)
 }
 
 type modelPicker struct {
-	host  ModelHost
-	spec  Spec
-	pick  Picker
-	list  list
+	host ModelHost
+	spec Spec
+	pick Picker
+	list
 	shown []domain.Model
 	// first maps rendered lines to items, from the latest render.
 	items map[int]int
@@ -64,19 +64,19 @@ type modelPicker struct {
 func (v *modelPicker) refilter() {
 	v.shown = v.shown[:0]
 	for _, m := range v.host.Models() {
-		if _, ok := Match(v.list.filter, string(m.ID)); ok {
+		if _, ok := Match(v.filter, string(m.ID)); ok {
 			v.shown = append(v.shown, m)
 		}
 	}
 	slices.SortStableFunc(v.shown, func(a, b domain.Model) int {
 		return cmp.Or(cmp.Compare(a.Family, b.Family), cmp.Compare(a.ID, b.ID))
 	})
-	v.list.n, v.list.rows = len(v.shown), v.pick.Rows
-	v.list.sel = min(v.list.sel, max(0, len(v.shown)-1))
+	v.N, v.Rows = len(v.shown), v.pick.Rows
+	v.Sel = min(v.Sel, max(0, len(v.shown)-1))
 }
 
 func (v *modelPicker) Type(text string) {
-	v.list.typed(text)
+	v.typed(text)
 	v.refilter()
 }
 
@@ -88,12 +88,12 @@ func (v *modelPicker) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 		if len(v.shown) == 0 {
 			return nil, false
 		}
-		return setModel(ctx, v.host, v.spec, v.shown[v.list.sel].ID), true
+		return setModel(ctx, v.host, v.spec, v.shown[v.Sel].ID), true
 	case NavErase:
-		v.list.erase()
+		v.erase()
 		v.refilter()
 	case NavUp, NavDown:
-		v.list.move(n)
+		v.move(n)
 	}
 	return nil, false
 }
@@ -103,7 +103,7 @@ func (v *modelPicker) Click(ctx context.Context, line int) (Outcome, bool) {
 	if !ok {
 		return nil, false
 	}
-	v.list.sel = i
+	v.Sel = i
 	return v.Nav(ctx, NavSelect)
 }
 
@@ -119,21 +119,21 @@ func (v *modelPicker) maxOutput() domain.Micros {
 func (v *modelPicker) Lines(k *kit.Kit, width int) []string {
 	g := k.Glyphs()
 	head := k.Paint(kit.TonePrimary, g.Question) + " " + k.Paint(kit.ToneStrong, v.spec.Msg("title")) + " " +
-		k.Paint(kit.ToneMuted, "("+v.spec.Msg("hint")+")")
-	if v.list.filter != "" {
-		head += " " + k.Paint(kit.ToneText, v.list.filter) + k.Caret(true)
+		k.Paint(kit.ToneMuted, "("+v.spec.Msg("hint")+")") + v.position(k)
+	if v.filter != "" {
+		head += " " + k.Paint(kit.ToneText, v.filter) + k.Caret(true)
 	}
 	out := []string{k.Truncate(head, width)}
 	v.items = map[int]int{}
 	if len(v.shown) == 0 {
-		return append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("empty", v.list.filter)))
+		return append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("empty", v.filter)))
 	}
 	idWidth := 0
 	for _, m := range v.shown {
 		idWidth = max(idWidth, kit.Width(string(m.ID)))
 	}
 	top, current := v.maxOutput(), v.host.Model().ID
-	first, last := v.list.window()
+	first, last := v.window()
 	family := ""
 	for i := first; i < last; i++ {
 		m := v.shown[i]
@@ -142,7 +142,7 @@ func (v *modelPicker) Lines(k *kit.Kit, width int) []string {
 			out = append(out, k.Truncate(k.Paint(kit.ToneMuted, g.Tree.Open+family), width))
 		}
 		v.items[len(out)] = i
-		out = append(out, k.Truncate(v.row(k, m, i == v.list.sel, m.ID == current, idWidth, top, width), width))
+		out = append(out, k.Truncate(v.row(k, m, i == v.Sel, m.ID == current, idWidth, top, width), width))
 	}
 	if first > 0 || last < len(v.shown) {
 		out = append(out, k.Paint(kit.ToneDim, "  "+v.spec.Msg("more", len(v.shown)-(last-first))))

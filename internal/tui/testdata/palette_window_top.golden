@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+
+
+// ready. type a prompt, or / for commands.
+----------------------------------------------------------------
+? commands (↑↓ · tab completes · enter runs · esc closes) 1/22
+› /agents [agent] [message] · every agent, live: watch one work 
+  /btw <question> · ask a side question that stays out of the co
+  /clear · start a fresh context
+  /color [theme] · switch the theme
+  /compact [focus] · summarize the context to free space
+  /config [key] [value] · edit settings
+  /context · see what fills the context window
+  /diff · every worktree's changes, live, file by file like a pu
+> / 
+ WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 

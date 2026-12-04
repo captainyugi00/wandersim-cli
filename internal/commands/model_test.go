@@ -103,13 +103,13 @@ func TestModelDirect(t *testing.T) {
 func TestModelPicker(t *testing.T) {
 	h := testHost()
 	v := openPicker(t, modelSet(t, h, 12))
-	if v.shown[v.list.sel].ID != h.current {
+	if v.shown[v.Sel].ID != h.current {
 		t.Fatal("the picker opens on the current model")
 	}
 	golden.Assert(t, "model_picker", render(t, v))
 
 	v.Type("seek")
-	if len(v.shown) != 2 || v.list.sel != 0 {
+	if len(v.shown) != 2 || v.Sel != 0 {
 		t.Fatalf("filter: %+v", v.shown)
 	}
 	v.Nav(context.Background(), NavDown)
@@ -127,9 +127,9 @@ func TestModelPicker(t *testing.T) {
 	if out, done := v.Nav(context.Background(), NavSelect); done || out != nil {
 		t.Fatal("selecting nothing keeps the picker open")
 	}
-	v.list.filter = ""
+	v.filter = ""
 	v.refilter()
-	v.list.sel = 0
+	v.Sel = 0
 	out, done := v.Nav(context.Background(), NavSelect)
 	if !done || h.current != v.shown[0].ID {
 		t.Fatalf("select sets the model: %+v %s", out, h.current)
