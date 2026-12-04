@@ -16,9 +16,27 @@ type Conversation struct {
 	Conv     *chat.Conversation
 	Settings chat.Settings
 	Done     func()
+
+	// spent is the usage of every turn so far.
+	spent domain.Usage
 }
 
-var _ Agent = (*Conversation)(nil)
+var (
+	_ Agent   = (*Conversation)(nil)
+	_ Spender = (*Conversation)(nil)
+)
+
+// Spender is an agent that knows what its turns cost; a step's result
+// carries it.
+type Spender interface {
+	Spent() (domain.Usage, domain.Micros)
+}
+
+// Spent implements Spender: every turn's usage, priced at the agent's
+// model.
+func (c *Conversation) Spent() (domain.Usage, domain.Micros) {
+	return c.spent, c.Settings.Model.Cost(c.spent)
+}
 
 // Work runs one turn and returns the answer's text.
 func (c *Conversation) Work(ctx context.Context, prompt string) (string, error) {
@@ -39,6 +57,8 @@ func (c *Conversation) Work(ctx context.Context, prompt string) (string, error) 
 			answer.WriteString(d.Text)
 		case domain.ToolResultChunk, domain.DoneChunk:
 			fresh = true
+		case domain.UsageChunk:
+			c.spent = c.spent.Add(d.Usage)
 		}
 	}
 	return answer.String(), nil

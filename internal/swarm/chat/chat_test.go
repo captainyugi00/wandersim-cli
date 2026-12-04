@@ -375,3 +375,64 @@ func TestBuiltinPrompts(t *testing.T) {
 		t.Fatalf("the default prompt is read and trimmed: %q", p.Default)
 	}
 }
+
+// showingTools shows two chunks while it runs, recording what Show
+// answered.
+type showingTools struct{ answers []bool }
+
+func (*showingTools) Specs() []domain.ToolSpec { return []domain.ToolSpec{{Name: "read_file"}} }
+func (s *showingTools) Run(ctx context.Context, c domain.ToolCall) domain.ToolResult {
+	show := Show(ctx)
+	for _, text := range []string{"one", "two"} {
+		s.answers = append(s.answers, show(domain.SwarmProgress{Label: text}))
+	}
+	return domain.ToolResult{CallID: c.ID, Content: "shown"}
+}
+
+// TestToolsShowIntoTheTurn: what a running tool shows streams into the
+// turn before its result; once the consumer stops, Show says so and the
+// turn ends with nothing more yielded, the result still persisted.
+func TestToolsShowIntoTheTurn(t *testing.T) {
+	script := [][]domain.Chunk{
+		{domain.ToolCallChunk{Call: call}, domain.DoneChunk{Reason: domain.StopToolUse}},
+		{domain.TextDelta{Text: "done"}, domain.DoneChunk{}},
+	}
+	tools := &showingTools{}
+	c, _, _ := newConv(t, &scripted{scripts: script}, tools)
+	chunks, err := collect(c.Send(context.Background(), settings(), "go"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var order []string
+	for _, ch := range chunks {
+		switch ch := ch.(type) {
+		case domain.SwarmProgress:
+			order = append(order, ch.Label)
+		case domain.ToolResultChunk:
+			order = append(order, ch.Result.Content)
+		}
+	}
+	if len(order) != 3 || order[0] != "one" || order[1] != "two" || order[2] != "shown" {
+		t.Fatalf("turn order %v", order)
+	}
+
+	tools = &showingTools{}
+	c, store, _ := newConv(t, &scripted{scripts: script}, tools)
+	for ch, err := range c.Send(context.Background(), settings(), "go") {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, ok := ch.(domain.SwarmProgress); ok {
+			break
+		}
+	}
+	if len(tools.answers) != 2 || tools.answers[0] || tools.answers[1] {
+		t.Fatalf("show answered %v, want the consumer's stop", tools.answers)
+	}
+	if last := store.msgs[len(store.msgs)-1]; last.ToolResult == nil || last.ToolResult.Content != "shown" {
+		t.Fatalf("the tool result must persist: %+v", store.msgs)
+	}
+	if !Show(context.Background())(domain.TextDelta{}) {
+		t.Fatal("outside a turn Show shows nothing and goes on")
+	}
+}

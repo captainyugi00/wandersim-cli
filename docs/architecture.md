@@ -20,12 +20,12 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
  tui (Bubble Tea) ──/cmd──► commands registry ──► panel
    │ prompt
    ▼
- swarm.intent ──agentic?──► consent card ──yes──► swarm.planner ─► layers
-   │ no                                                    │
-   ▼                                                       ▼
- single agent                                    swarm.executor (per layer)
-   │                                                       │
-   └──────────────────────┬────────────────────────────────┘
+ main agent ──swarm / agent tool──► consent card ──yes──► swarm.planner ─► layers
+   │ (the model decides)                                            │
+   │                                                                ▼
+   │ ◄──────────── report (tool result, or a letter) ─── swarm.executor (per layer)
+   │                                                                │
+   └──────────────────────┬─────────────────────────────────────────┘
                           ▼
         mw: governor ─ fsbroker ─ session ─ meter ─ bus
                           │                         │
@@ -121,8 +121,8 @@ other production file. With `wandersim`, the provider
 (`upstream.Only`) asks the `ports.KeySource` on every call,
 and `Models` too: without a key the call fails with `ports.ErrNoAPIKey`
 before any request is built. The shell's router asks `upstream.Ready`
-before every prompt, so a keyless turn fails before intent detection,
-planning or the consent card, and the shell shows the no-key error card.
+before every prompt, so a keyless turn fails before any model call,
+planning or consent card, and the shell shows the no-key error card.
 A key saved mid-session takes effect on the next call. The mock answers
 only when `api.provider` is `mock`, and the header and status bar then
 show a MOCK marker. A config still set to the removed `auto` fails to
@@ -345,6 +345,8 @@ or user), and published as a `PermissionDecided` event.
 | `write_file` | write | creates or replaces a file |
 | `edit_file` | write | replaces one exact match |
 | `shell` | exec | runs a command, with a timeout and capped output, holding a CPU slot |
+| `swarm` | read | plans a task and runs it as a swarm; returns the run's report (see [Spawn tools](#spawn-tools-and-consent-swarmrouter-swarmconsent)) |
+| `agent` | read | runs one sub-agent of a category, with no planning; returns its report |
 
 Descriptions, JSON schemas and effects live in
 `internal/assets/data/tools.json`. `tools.NewSet` refuses an
@@ -795,34 +797,66 @@ agents and worktrees. `runs.Manager` (one per shell) owns them:
 - `Close`, when the shell exits, cancels every live run and waits for
   it, before the swarm, the worktrees and the stack close.
 
-### Intent and consent (`swarm/intent`, `swarm/router`)
+### Spawn tools and consent (`swarm/router`, `swarm/consent`)
 
-The shell's runner is a `router.Router`. Every prompt is scored by the
-intent detector: `intent.Lexicon` weighs the prompt's distinct words
-(weights in `assets/data/intent.json`) and combines them as a noisy-or,
-so each agentic word raises the score toward 1. Below
-`swarm.intent_threshold` the prompt goes to the single agent unchanged.
+No keyword or score routes a prompt: every prompt goes to the main
+agent, and the model decides when a task pays for other agents
+([ADR 0010](adr/0010-the-model-starts-swarms.md)). The shell's runner,
+`router.Router`, checks the key (`Ready`) and runs the main agent's
+turn. The router is also the `tools.Spawner` behind two tools in the
+main agent's toolset (`tools.Spawn`, catalogued in `tools.json`):
 
-At or above it, the planner proposes a plan. With `swarm.ask_first`
-the turn shows a consent card (`intent.Asker`, served by the shell's
-prompt bridge): swarm or single agent, and how many agents, starting
-at the planner's proposal. Up and down pick, left and right or typed
-digits set the count (any positive number), enter answers, and esc
-keeps the single agent. Declining sends the prompt to the single agent
-as if nothing had happened. Accepting re-plans at the chosen size,
-validates the plan against the verifier suite and runs it. Without
-`ask_first` agentic prompts run as a swarm at the proposed size.
+| tool | arguments | does |
+|---|---|---|
+| `swarm` | `task`, `agents` (0: the planner decides, capped by `swarm.max_agents`), `background` | plans the task with the backend's planner, then runs it |
+| `agent` | `brief`, `category`, `scope`, `background` | runs one step of that category, with no planning call; its verifiers are the category's |
 
-While the swarm runs, the turn streams `SwarmProgress` chunks: every
-layer and step with its status and latest note, built from the
-executor's events and coalesced to one per redraw. The shell draws them
-as a tree, at most `ui.swarm_rows` steps per layer. The turn ends with
-a one-line summary (`assets/data/router.json`), followed, when the run
-had a worktree, by the branch that holds its merged work
-(`<worktree.branch_prefix>/<session>/<run>`) or a note that no files
-changed. A failed run names the branch too, since earlier layers' work
-is kept on it. Stopping the turn
-cancels the swarm, and nothing of it outlives the turn.
+A call goes through the session's permission gate like any tool (both
+are `read`: their agents' own writes and commands are gated per agent,
+and their work lands on a branch). Then:
+
+1. **Nesting.** The router keeps each live run's depth (1 for the main
+   agent's runs). A step agent may spawn only while its depth is at most
+   `swarm.nesting` (default 0: only the main agent); otherwise the call
+   fails with `ErrNesting`. Step agents that may not spawn are not
+   offered the tools (`tools.Hide`) and their manual leaves them out.
+2. **Plan.** The planner's thinking streams into the caller's turn
+   through `chat.Show`, the context value a turn gives running tools.
+3. **Consent.** With `swarm.ask_first` the consent card
+   (`consent.Asker`, served by the shell's prompt bridge) asks: start the
+   agents, and how many (starting at the plan's size; a different count
+   re-plans), or decline. Up and down pick, left and right or digits set
+   the count, enter answers, esc declines. A declined card is the tool's
+   result (`router.json` `declined`), and the model carries on.
+4. **Run.** The plan is validated against the verifier suite and started
+   under the run manager, so `swarm.max_runs` applies (past it the call
+   fails with `runs.ErrLimit`), and its agents run through the executor,
+   the governor, the account-wide request gate and the meter like any
+   other. The run's label shows on the tool call's line (`SwarmProgress`
+   carries the call's ID), and its layers and steps stream below it,
+   coalesced to one per redraw, at most `ui.swarm_rows` steps per layer.
+   The dock, `/workflows`, `/agents` and `/world` follow it from the bus.
+5. **Report.** The tool's result is compact JSON: the run, its label and
+   status, the one-line summary (`router.json`, naming the branch that
+   holds the merged work, or that no file changed), every layer's steps
+   with each step's answer (cut to `swarm.answer_runes`), attempts,
+   verifier verdicts and error, the branch, and the steps' tokens and
+   cost. A failed run's call fails too, with its report.
+
+`background: true` returns at once with the run's ID, label and a note.
+The background key (`ctrl+g`, keymap action `background`) does the same
+for a run the turn follows: it ends the turn with `domain.ErrBackground`
+as its context's cause, and the tool returns the background report. A
+run that goes on without its caller posts its report, when it ends, as a
+letter to the caller's mailbox (`mw/mailbox`), cut to fit
+`mailbox.max_letter`; it joins the caller's next turn. Interrupting the
+turn (`esc`) cancels and joins a run it follows.
+
+Every agent with the spawn tools learns them from its runtime manual:
+what they do, when they pay off and when not, the limits from the
+config, that results land on a branch the user reviews, and the
+commands that follow them. The scripted mock has a `swarm` scene, so a
+swarm can be shown without a key (`api.provider: "mock"`).
 
 Step agents share one permission gate per session, so an "always"
 answer covers the whole swarm; `/resume` binds a fresh gate to the

@@ -2,5 +2,8 @@
   "finished": "Swarm finished: %d agents verified across %d layers.",
   "failed": "Swarm stopped in %s: %v",
   "branch": "\n\nThe merged work is on branch `%s`: review it in /diff, then merge it.",
-  "unchanged": "\n\nNo files changed."
+  "unchanged": "\n\nNo files changed.",
+  "declined": "The user declined to start these agents. Carry on without them: do the work yourself, or ask the user how to proceed.",
+  "background": "Runs in the background. Its report arrives as a message when it ends; carry on meanwhile.",
+  "letter": "The background swarm run %q has ended. Its report:\n%s"
 }

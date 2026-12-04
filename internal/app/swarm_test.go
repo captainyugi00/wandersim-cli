@@ -66,7 +66,7 @@ func newSwarmRigAt(t *testing.T, cfg config.Config, repo bool, files map[string]
 		t.Fatal(err)
 	}
 	t.Cleanup(rt.close)
-	kit, err := newToolkit(cfg, rt)
+	kit, err := newToolkit(cfg, rt, &spawnHost{})
 	if err != nil {
 		t.Fatal(err)
 	}

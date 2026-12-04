@@ -46,7 +46,7 @@ internal/mw/            middleware: governor, fsbroker, bus, meter, session
 internal/adapters/      port implementations: mock provider, wreq transport, disk store
 internal/brand/         themes, component kit, wordmark, pixel renderer
 internal/commands/      slash-command framework and built-in commands
-internal/swarm/         intent detection, layered planner, executor, verifiers, world
+internal/swarm/         spawn tools, consent, layered planner, executor, verifiers, world
 internal/tui/           Bubble Tea root model and panes
 sidecar/                wreq_sidecar Python package
 docs/                   architecture, brand, performance, commands, ADRs

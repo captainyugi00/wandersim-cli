@@ -9,7 +9,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
-	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/consent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 )
 
@@ -27,14 +27,14 @@ type ask struct {
 	req   permission.Request
 	reply chan domain.Decision
 
-	question *intent.Question
-	agreed   chan intent.Answer
+	question *consent.Question
+	agreed   chan consent.Answer
 }
 
 // decline answers a question nobody will see: deny, or single agent.
 func (a *ask) decline() {
 	if a.question != nil {
-		a.agreed <- intent.Answer{}
+		a.agreed <- consent.Answer{}
 		return
 	}
 	a.reply <- domain.Deny

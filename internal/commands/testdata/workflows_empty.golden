@@ -1,4 +1,4 @@
 // workflows (↑↓ pgup pgdn home end agents · enter steps in · esc back to the conversation)
 
   no swarm is running.
-  give a multi-step task (agentic prompts become swarms), or try /workflows demo
+  ask the agent to use a swarm, or try /workflows demo

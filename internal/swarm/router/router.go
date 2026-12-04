@@ -1,7 +1,11 @@
-// Package router sends each prompt down one of two paths: a single
-// agent's turn, or a swarm. Prompts the intent detector finds agentic
-// are planned, put to the user when swarm.ask_first is set, and run
-// layer by layer; the turn then streams the swarm's progress.
+// Package router runs the shell's turns and the swarms the model asks
+// for. Every prompt goes to the main agent; no keyword routes it. The
+// agent decides when a task pays for other agents and calls the swarm
+// or agent tool, which land in Spawn: the task is planned (or, for one
+// sub-agent, made a one-step plan), put to the user when
+// swarm.ask_first is set, and run layer by layer under the run manager.
+// The tool's result is the run's report; a background run's report
+// arrives later as a letter in the caller's mailbox.
 package router
 
 import (
@@ -14,19 +18,27 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/consent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
-	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 )
 
 // TextFile holds the router's copy.
 const TextFile = "router.json"
 
 // ErrText is returned when the router's copy is incomplete.
-var ErrText = errors.New("router: text needs finished, failed, branch and unchanged")
+var ErrText = errors.New("router: text needs finished, failed, branch, unchanged, declined, background and letter")
 
-// Text is the summary a swarm turn ends with.
+// ErrNesting refuses a spawn from an agent swarm.nesting keeps from
+// starting agents.
+var ErrNesting = errors.New("agents at this depth may not start agents (swarm.nesting)")
+
+// Text is the router's copy: a run's one-line summary and what the
+// spawn tools tell the model.
 type Text struct {
 	// Finished takes the agents run and the layers.
 	Finished string `json:"finished"`
@@ -38,6 +50,14 @@ type Text struct {
 	// Unchanged follows either when the run had a branch but no agent
 	// changed a file.
 	Unchanged string `json:"unchanged"`
+	// Declined is the tool result when the user declined the card.
+	Declined string `json:"declined"`
+	// Background notes, in a background run's first report, where its
+	// final report will arrive.
+	Background string `json:"background"`
+	// Letter frames a background run's report in the caller's mailbox:
+	// it takes the run's label, then the report.
+	Letter string `json:"letter"`
 }
 
 // LoadText reads the router's copy from fsys.
@@ -46,13 +66,14 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := assets.Decode(fsys, TextFile, &t); err != nil {
 		return Text{}, fmt.Errorf("router: %w", err)
 	}
-	if t.Finished == "" || t.Failed == "" || t.Branch == "" || t.Unchanged == "" {
+	if t.Finished == "" || t.Failed == "" || t.Branch == "" || t.Unchanged == "" ||
+		t.Declined == "" || t.Background == "" || t.Letter == "" {
 		return Text{}, ErrText
 	}
 	return t, nil
 }
 
-// Single runs a prompt as one agent's turn.
+// Single runs a prompt as the main agent's turn.
 type Single interface {
 	Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error]
 }
@@ -64,13 +85,12 @@ type Publisher = runs.Publisher
 // events (which reach the bus and the turn's progress).
 type RunFunc func(ctx context.Context, p plan.Plan, run domain.RunID, events Publisher) (executor.Result, error)
 
-// Router implements the shell's Runner.
+// Router implements the shell's Runner and the spawn tools' Spawner.
 type Router struct {
-	Detector intent.Detector
-	Planner  plan.Planner
+	Planner plan.Planner
 	// Asker puts the consent card up; with AskFirst false, or no Asker,
-	// agentic prompts go to the swarm at the proposed size.
-	Asker    intent.Asker
+	// a spawn runs at the proposed size without asking.
+	Asker    consent.Asker
 	AskFirst bool
 	// Validate checks a plan before it runs (the verifier suite).
 	Validate func(plan.Plan) error
@@ -83,13 +103,32 @@ type Router struct {
 	Text    Text
 	// Ready, when set, says why no turn can run now, such as
 	// ports.ErrNoAPIKey. It is asked first, so a turn that cannot run
-	// fails before intent detection, planning, the consent card, or any
-	// request.
+	// fails before any request.
 	Ready func(context.Context) error
+	// MaxAgents caps the swarm size the model asks for
+	// (swarm.max_agents); 0 is no cap.
+	MaxAgents int
+	// Nesting is how many levels below the main agent may start agents
+	// themselves (swarm.nesting).
+	Nesting int
+	// AnswerRunes caps each step's answer in a report
+	// (swarm.answer_runes).
+	AnswerRunes int
+	// Deliver, when set, posts a background run's report to the agent
+	// that started it, as a letter from the run. MaxLetter bounds the
+	// letter's bytes (mailbox.max_letter); 0 is no bound.
+	Deliver   func(from, to domain.AgentID, text string) error
+	MaxLetter int
+
+	mu sync.Mutex
+	// depths is each live run's depth: 1 for the main agent's runs.
+	depths map[domain.RunID]int
 }
 
-// Send implements the shell's Runner: it routes text and streams the
-// chosen path's turn.
+var _ tools.Spawner = (*Router)(nil)
+
+// Send implements the shell's Runner: the main agent's turn, once the
+// router is ready.
 func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
 		if r.Ready != nil {
@@ -98,52 +137,99 @@ func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, 
 				return
 			}
 		}
-		// The planning call's thinking streams into the turn like any
-		// model call's; once the consumer stops, nothing more is yielded.
-		live := true
-		show := func(c domain.Chunk) bool {
-			live = live && yield(c, nil)
-			return live
-		}
-		p, ok, err := r.route(ctx, text, show)
-		if !live {
-			return
-		}
-		if err != nil {
-			yield(nil, err)
-			return
-		}
-		if !ok {
-			for c, err := range r.Single.Send(ctx, text) {
-				if !yield(c, err) {
-					return
-				}
+		for c, err := range r.Single.Send(ctx, text) {
+			if !yield(c, err) {
+				return
 			}
-			return
 		}
-		r.swarm(ctx, text, p, yield)
 	}
 }
 
-// route decides the path. ok is true with the plan to run when the
-// prompt goes to the swarm. Planning calls stream to show.
-func (r *Router) route(ctx context.Context, text string, show func(domain.Chunk) bool) (plan.Plan, bool, error) {
-	agentic, score, err := r.Detector.Agentic(ctx, text)
-	if err != nil || !agentic {
-		return plan.Plan{}, false, err
+// Spawn implements tools.Spawner: it plans req (or makes it a one-step
+// plan), asks the user when AskFirst is set, runs it and returns the
+// run's report. Progress streams into the caller's turn. A declined
+// card is a report saying so.
+func (r *Router) Spawn(ctx context.Context, req tools.SpawnRequest) (string, error) {
+	depth, err := r.admit(req.Caller)
+	if err != nil {
+		return "", err
 	}
-	p, err := r.Planner.Plan(ctx, plan.Request{Task: text, Observe: show})
+	// A caller with a liveness lease (a nested step agent) waits on
+	// purpose: for the user's answer, then for its run.
+	defer liveness.Hold(ctx)()
+	show := chat.Show(ctx)
+	p, ok, err := r.prepare(ctx, req, show)
+	if err != nil || !ok {
+		if err == nil {
+			return r.Text.Declined, nil
+		}
+		return "", err
+	}
+	return r.start(ctx, req, p, depth, show)
+}
+
+// MaySpawn reports whether agent may start agents: the main agent
+// always, a step agent while swarm.nesting allows its depth.
+func (r *Router) MaySpawn(agent domain.AgentID) bool {
+	_, err := r.admit(agent)
+	return err == nil
+}
+
+// admit returns the depth a run agent starts would have, or ErrNesting.
+func (r *Router) admit(agent domain.AgentID) (int, error) {
+	d := r.depth(agent)
+	if d > r.Nesting {
+		return 0, fmt.Errorf("%w: depth %d, limit %d", ErrNesting, d, r.Nesting)
+	}
+	return d + 1, nil
+}
+
+// depth is how far below the main agent agent runs: 0 for any agent
+// that is not a step agent, its run's depth for a step agent, and past
+// any limit for a step agent of a run the router does not know.
+func (r *Router) depth(agent domain.AgentID) int {
+	run, ok := executor.RunOf(agent)
+	if !ok {
+		return 0
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if d, ok := r.depths[run]; ok {
+		return d
+	}
+	return r.Nesting + 1
+}
+
+func (r *Router) enter(run domain.RunID, depth int) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.depths == nil {
+		r.depths = map[domain.RunID]int{}
+	}
+	r.depths[run] = depth
+}
+
+func (r *Router) leave(run domain.RunID) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	delete(r.depths, run)
+}
+
+// prepare plans req and puts it to the user. ok is false when the user
+// declined. Planning calls stream to show.
+func (r *Router) prepare(ctx context.Context, req tools.SpawnRequest, show func(domain.Chunk) bool) (plan.Plan, bool, error) {
+	p, err := r.plan(ctx, req, req.Agents, show)
 	if err != nil {
 		return plan.Plan{}, false, err
 	}
 	if r.AskFirst && r.Asker != nil {
 		proposed := p.Steps()
-		a, err := r.Asker.Consent(ctx, intent.Question{Task: text, Score: score, Agents: proposed})
+		a, err := r.Asker.Consent(ctx, consent.Question{Task: req.Task, Agents: proposed})
 		if err != nil || !a.Swarm {
 			return plan.Plan{}, false, err
 		}
-		if a.Agents > 0 && a.Agents != proposed {
-			if p, err = r.Planner.Plan(ctx, plan.Request{Task: text, Agents: a.Agents, Observe: show}); err != nil {
+		if !req.Single && a.Agents > 0 && a.Agents != proposed {
+			if p, err = r.plan(ctx, req, a.Agents, show); err != nil {
 				return plan.Plan{}, false, err
 			}
 		}
@@ -156,49 +242,120 @@ func (r *Router) route(ctx context.Context, text string, show func(domain.Chunk)
 	return p, true, nil
 }
 
-// swarm starts p as a run of task and yields its progress, then a
-// summary. If the consumer stops early the run is cancelled and joined,
-// so nothing outlives the turn, unless the turn's context ended with
-// domain.ErrBackground: then the run carries on under the manager.
-func (r *Router) swarm(ctx context.Context, task string, p plan.Plan, yield func(domain.Chunk, error) bool) {
-	tr := newTracker()
+// plan is req's plan at agents steps (0: the planner's choice); a
+// single agent's is one step of its category, with no planning call.
+func (r *Router) plan(ctx context.Context, req tools.SpawnRequest, agents int, show func(domain.Chunk) bool) (plan.Plan, error) {
+	if req.Single {
+		c, err := plan.ParseCategory(req.Category)
+		if err != nil {
+			return plan.Plan{}, err
+		}
+		return plan.Build(req.Task, []plan.Step{{ID: domain.StepID(c.String()), Category: c, Brief: req.Task, Scope: req.Scope}})
+	}
+	if r.MaxAgents > 0 && agents > r.MaxAgents {
+		agents = r.MaxAgents
+	}
+	return r.Planner.Plan(ctx, plan.Request{Task: req.Task, Agents: agents, Observe: show})
+}
+
+// start runs p as a run of req at depth. In the foreground it follows
+// the run, streaming its progress, and returns its report; in the
+// background (asked for, or the turn sent there with
+// domain.ErrBackground) it returns at once and the report is delivered
+// when the run ends.
+func (r *Router) start(ctx context.Context, req tools.SpawnRequest, p plan.Plan, depth int, show func(domain.Chunk) bool) (string, error) {
 	var session domain.SessionID
 	if r.Session != nil {
 		session = r.Session()
 	}
-	run, err := r.Runs.Start(ctx, session, task, tr, func(ctx context.Context, id domain.RunID, events runs.Publisher) (string, error) {
+	tr := newTracker()
+	j := &job{}
+	// The run outlives the caller's turn: it must not reach the turn.
+	run, err := r.Runs.Start(chat.WithShow(ctx, nil), session, req.Task, tr, func(ctx context.Context, id domain.RunID, events runs.Publisher) (string, error) {
+		r.enter(id, depth)
+		defer r.leave(id)
 		res, err := r.Run(ctx, p, id, events)
-		return r.summary(res, err), err
+		summary := r.summary(res, err)
+		if label, detached := j.finish(res); detached {
+			r.deliver(req.Caller, id, label, summary, res, err)
+		}
+		return summary, err
 	})
 	if err != nil {
-		yield(nil, err)
-		return
+		return "", err
 	}
-	defer func() {
-		if errors.Is(context.Cause(ctx), domain.ErrBackground) {
-			return
-		}
-		run.Cancel()
-		<-run.Done()
-	}()
+	show(domain.SwarmProgress{Call: req.Call, Label: run.Label})
+	if req.Background && j.detach(run.Label) {
+		return r.backgrounded(run), nil
+	}
 	for {
 		select {
 		case <-tr.changed:
-			if !yield(tr.snapshot(), nil) {
-				return
+			if !show(tr.snapshot(req.Call, run.Label)) {
+				return r.stop(ctx, run, j)
 			}
 		case <-run.Done():
-			if !yield(tr.snapshot(), nil) {
-				return
-			}
-			summary, err := run.Result()
-			if run.Status() == domain.RunCancelled {
-				yield(nil, err)
-				return
-			}
-			yield(domain.TextDelta{Text: summary}, nil)
+			show(tr.snapshot(req.Call, run.Label))
+			return r.finished(run, j)
+		case <-ctx.Done():
+			return r.stop(ctx, run, j)
+		}
+	}
+}
+
+// stop ends following run when the turn ended: a turn sent to the
+// background lets the run go on, any other end cancels and joins it.
+func (r *Router) stop(ctx context.Context, run *runs.Run, j *job) (string, error) {
+	if errors.Is(context.Cause(ctx), domain.ErrBackground) {
+		if j.detach(run.Label) {
+			return r.backgrounded(run), nil
+		}
+		return r.finished(run, j)
+	}
+	run.Cancel()
+	<-run.Done()
+	if err := context.Cause(ctx); err != nil {
+		return "", err
+	}
+	return "", runs.ErrCancelled
+}
+
+// finished is the report of a run that ended; a failed run's report
+// comes with its error, so the call shows as failed.
+func (r *Router) finished(run *runs.Run, j *job) (string, error) {
+	summary, err := run.Result()
+	if run.Status() == domain.RunCancelled {
+		return "", err
+	}
+	return r.report(run.ID, run.Label, run.Status(), summary, j.result(), r.AnswerRunes), err
+}
+
+// backgrounded is the first report of a run that goes on without the
+// caller.
+func (r *Router) backgrounded(run *runs.Run) string {
+	return encode(report{Run: run.ID, Label: run.Label, Status: run.Status().String(), Note: r.Text.Background})
+}
+
+// deliver posts a background run's report to the agent that started it,
+// shortening step answers until the letter fits.
+func (r *Router) deliver(to domain.AgentID, run domain.RunID, label, summary string, res executor.Result, err error) {
+	if r.Deliver == nil {
+		return
+	}
+	status := domain.RunDone
+	if err != nil {
+		status = domain.RunFailed
+	}
+	runes := r.AnswerRunes
+	for {
+		text := fmt.Sprintf(r.Text.Letter, label, r.report(run, label, status, summary, res, runes))
+		if r.MaxLetter <= 0 || len(text) <= r.MaxLetter || runes == 0 {
+			// A letter that cannot be posted (the caller ended, its box
+			// is full) is lost; the run's summary is still on the bus.
+			_ = r.Deliver(domain.AgentID(run), to, truncateBytes(text, r.MaxLetter))
 			return
 		}
+		runes /= 2
 	}
 }
 
@@ -230,6 +387,43 @@ func (r *Router) work(w executor.Work) string {
 	default:
 		return r.Text.Unchanged
 	}
+}
+
+// job is what a spawn and its run share: whether the caller still
+// follows the run, and the run's result once it ends.
+type job struct {
+	mu       sync.Mutex
+	done     bool
+	detached bool
+	label    string
+	res      executor.Result
+}
+
+// finish records the run's result. detached says the caller no longer
+// follows it, so its report must be delivered; label is the run's.
+func (j *job) finish(res executor.Result) (label string, detached bool) {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	j.done, j.res = true, res
+	return j.label, j.detached
+}
+
+// detach lets the run go on without the caller. It reports false when
+// the run has already ended: then the caller reports it itself.
+func (j *job) detach(label string) bool {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	if j.done {
+		return false
+	}
+	j.detached, j.label = true, label
+	return true
+}
+
+func (j *job) result() executor.Result {
+	j.mu.Lock()
+	defer j.mu.Unlock()
+	return j.res
 }
 
 // tracker folds a run's events into its progress. It signals changed,
@@ -310,11 +504,12 @@ func (t *tracker) step(agent domain.AgentID) *domain.StepProgress {
 	return &t.layers[at[0]].Steps[at[1]]
 }
 
-// snapshot returns a copy of the progress the shell may keep.
-func (t *tracker) snapshot() domain.SwarmProgress {
+// snapshot returns a copy of the progress the shell may keep, shown on
+// call's line under label.
+func (t *tracker) snapshot(call domain.ToolCallID, label string) domain.SwarmProgress {
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	return domain.SwarmProgress{Layers: clone(t.layers)}
+	return domain.SwarmProgress{Call: call, Label: label, Layers: clone(t.layers)}
 }
 
 // clone deep-copies layers.

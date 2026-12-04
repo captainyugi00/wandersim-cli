@@ -74,6 +74,39 @@ func TestManualIsGeneratedFromItsInput(t *testing.T) {
 	}
 }
 
+// TestSpawnSection: an agent with the spawn tools is told what they do,
+// when they pay off and the limits, from the config; it is never told it
+// cannot start agents. One without them is told nothing about it.
+func TestSpawnSection(t *testing.T) {
+	m, err := Load(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := data(t)
+	d.Spawn = true
+	d.Config.Swarm.MaxRuns, d.Config.Swarm.MaxAgents, d.Config.API.MaxConcurrent = 3, 12, 5
+	out, err := m.Render(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, w := range []string{
+		"Other agents you can start", "`swarm`", "`agent`", "broad exploration", "small question",
+		"at most 12", "At most 3 swarms", "5 model requests", "branch the user reviews", "may decline",
+		"`list_agents`", "`send_message`", "`/workflows`",
+	} {
+		if !strings.Contains(out, w) {
+			t.Errorf("manual lacks %q", w)
+		}
+	}
+	if strings.Contains(strings.ToLower(out), "cannot start") || strings.Contains(strings.ToLower(out), "cannot spawn") {
+		t.Error("the manual must never say the agent cannot start agents")
+	}
+	d.Spawn = false
+	if out, _ = m.Render(d); strings.Contains(out, "Other agents you can start") {
+		t.Error("an agent without the spawn tools is not told about them")
+	}
+}
+
 func TestLoadErrors(t *testing.T) {
 	if _, err := Load(fstest.MapFS{}); err == nil {
 		t.Fatal("missing template must fail")

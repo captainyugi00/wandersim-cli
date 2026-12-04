@@ -108,6 +108,37 @@ func testDirs(t *testing.T) dirs {
 	return dirs{State: state, Workspace: ws, Settings: filepath.Join(state, settingsFile)}
 }
 
+// TestShellDeclinesASwarm: the mock's swarm scene calls the swarm tool,
+// the consent card comes up in the turn, esc declines, the model is told
+// and carries on, and no run starts.
+func TestShellDeclinesASwarm(t *testing.T) {
+	cfg := mockConfig()
+	cfg.UI.Animations = false
+	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
+	sh, err := newShell(context.Background(), cfg, testDirs(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.close()
+	m := sh.model
+	m.Update(tea.WindowSizeMsg{Width: 100, Height: 40})
+	for _, r := range "use a swarm on this repo" {
+		m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+	}
+	run := teaexec.New(t, m, nil)
+	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), func() bool {
+		return strings.Contains(ansi.Strip(m.View().Content), "start agents on this")
+	})
+	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}), nil)
+	screen := ansi.Strip(m.View().Content)
+	if !strings.Contains(screen, "declined: the agent carries on alone") || !strings.Contains(screen, "reported back") {
+		t.Fatalf("declined consent not shown, or the turn did not go on:\n%s", screen)
+	}
+	if len(sh.rt.roster.Runs()) != 0 {
+		t.Fatal("a declined swarm must not start")
+	}
+}
+
 // TestShellRunsTools sends a coding prompt: the mock calls read_file,
 // which runs through the gate (reads need no consent) and the broker,
 // and the model's follow-up streams after the result.
@@ -126,17 +157,13 @@ func TestShellRunsTools(t *testing.T) {
 	for _, r := range "refactor the session" {
 		m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
 	}
-	// The prompt is agentic: the consent card comes up, and esc keeps
-	// the single agent.
+	// No word starts a swarm: the prompt goes straight to the agent.
 	run := teaexec.New(t, m, nil)
-	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), func() bool {
-		return strings.Contains(ansi.Strip(m.View().Content), "Run it as a swarm?")
-	})
-	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEscape}), nil)
+	run.Send(tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}), nil)
 
 	screen := ansi.Strip(m.View().Content)
-	if !strings.Contains(screen, "running as a single agent") {
-		t.Fatalf("declined consent not shown:\n%s", screen)
+	if strings.Contains(screen, "start agents") || len(sh.runs.Live()) != 0 {
+		t.Fatalf("no consent card or swarm without a tool call:\n%s", screen)
 	}
 	if !strings.Contains(screen, "✓ read_file README.md") || !strings.Contains(screen, "Here is the plan") {
 		t.Fatalf("tool round trip not shown:\n%s", screen)

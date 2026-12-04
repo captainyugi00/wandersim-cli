@@ -89,6 +89,9 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 		return fail(err)
 	}
 	defer agent.Close()
+	if spender, ok := agent.(Spender); ok {
+		defer func() { r.Usage, r.Cost = spender.Spent() }()
+	}
 
 	prompt := fmt.Sprintf(e.o.Text.Step, lr.task, s.Category, s.Brief)
 	for r.Attempts <= e.o.RetryBudget {

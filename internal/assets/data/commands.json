@@ -386,7 +386,7 @@
       "col_doing": "doing",
       "no_agents": "no agents in this swarm yet",
       "empty": "no swarm is running.",
-      "empty_hint": "give a multi-step task (agentic prompts become swarms), or try /workflows demo",
+      "empty_hint": "ask the agent to use a swarm, or try /workflows demo",
       "limit": "each demo swarm runs 1 to %d agents",
       "runs_limit": "the demo plays 1 to %d swarms",
       "failed": "the swarms could not open: %v"

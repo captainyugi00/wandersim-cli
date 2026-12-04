@@ -33,6 +33,26 @@ func TestRemovedSettingIgnoredWithWarning(t *testing.T) {
 	}
 }
 
+// TestIntentThresholdRemoved: swarm.intent_threshold, from before the
+// model started swarms itself, loads with a warning and is ignored.
+func TestIntentThresholdRemoved(t *testing.T) {
+	old := Bytes{Label: "settings.json", Data: []byte(`{"swarm":{"intent_threshold":0.3,"max_runs":2}}`)}
+	c, warns, err := LoadWarn(old)
+	if err != nil {
+		t.Fatalf("a removed setting must not fail the load: %v", err)
+	}
+	if c.Swarm.MaxRuns != 2 {
+		t.Fatal("the rest of the swarm section must still apply")
+	}
+	if len(warns) != 1 || warns[0].Key != "swarm.intent_threshold" || !strings.Contains(warns[0].String(), "swarm and agent tools") {
+		t.Fatalf("warnings = %+v", warns)
+	}
+	env := Env{Environ: func() []string { return []string{"WANDERSIM_SWARM__INTENT_THRESHOLD=0.3"} }}
+	if _, warns, err := LoadWarn(env); err != nil || len(warns) != 1 {
+		t.Fatalf("the environment variable warns too: %v %+v", err, warns)
+	}
+}
+
 func TestRemovedSettingStillRejectsUnknown(t *testing.T) {
 	cases := map[string]string{
 		"typo beside a removed key": `{"ui":{"splash_duration":"1s","theem":"forest"}}`,

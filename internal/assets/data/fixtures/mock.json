@@ -11,7 +11,16 @@
       "name": "greeting",
       "match": ["hello", "hi", "hey", "ciao", "yo"],
       "thinking": "The user is saying hello. Keep it short, friendly, and point at what I can do in this workspace.",
-      "text": "Hey! I'm running on the **mock provider**, so everything you see is the real UI driven by scripted output.\n\nTry:\n- `/model` to pick a wandersim model\n- `/effort high` to see more thinking\n- ask me to *refactor* or *fix* something to watch the agent swarm"
+      "text": "Hey! I'm running on the **mock provider**, so everything you see is the real UI driven by scripted output.\n\nTry:\n- `/model` to pick a wandersim model\n- `/effort high` to see more thinking\n- ask me to *use a swarm* on this repo to watch the agents work"
+    },
+    {
+      "name": "swarm",
+      "match": ["swarm", "swarms"],
+      "thinking": "Understanding a whole repository is broad, parallel work: several agents can each map a part while I wait for their reports. I'll start a swarm and let the planner size it.",
+      "tool_calls": [
+        {"name": "swarm", "args": {"task": "Map this repository: what each top-level part does and how the parts fit together."}}
+      ],
+      "after_tools": "The swarm has reported back. Each step's answer, its checks and the branch with any merged work are in the report above; `/workflows` shows the run and `/agents` each agent's transcript.\n\nThe mock provider stops here; with a real model I would now sum up what the agents found."
     },
     {
       "name": "code",
@@ -20,7 +29,7 @@
       "tool_calls": [
         {"name": "read_file", "args": {"path": "README.md"}}
       ],
-      "after_tools": "I read the project overview. Here is the plan:\n\n1. **Survey**: map the packages the change touches\n2. **Edit**: one small agent per file, each with a narrow brief\n3. **Verify**: run the tests for every touched package\n\n```go\n// example of the kind of change an agent would make\nfunc (s *Session) Close() {\n\ts.cancel()\n\ts.wg.Wait()\n}\n```\n\nThe mock provider stops here; with a real model the swarm would carry this out."
+      "after_tools": "I read the project overview. Here is the plan:\n\n1. **Survey**: map the packages the change touches\n2. **Edit**: one small agent per file, each with a narrow brief\n3. **Verify**: run the tests for every touched package\n\n```go\n// example of the kind of change an agent would make\nfunc (s *Session) Close() {\n\ts.cancel()\n\ts.wg.Wait()\n}\n```\n\nThe mock provider stops here; with a real model I would carry this out, or start a swarm for it."
     },
     {
       "name": "default",

@@ -1,0 +1,93 @@
+package tools
+
+import (
+	"context"
+	"errors"
+	"reflect"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
+)
+
+// fakeSpawner records requests and answers with a fixed report.
+type fakeSpawner struct {
+	got []SpawnRequest
+	err error
+}
+
+func (f *fakeSpawner) Spawn(_ context.Context, r SpawnRequest) (string, error) {
+	f.got = append(f.got, r)
+	return "report", f.err
+}
+
+func TestSpawnTools(t *testing.T) {
+	sp := &fakeSpawner{}
+	set, err := NewSet(Catalogue{
+		SwarmTool: {Description: "s", Schema: []byte(`{}`)},
+		AgentTool: {Description: "a", Schema: []byte(`{}`)},
+	}, Spawn(sp)...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tools := set.For("main")
+	for _, tc := range []struct {
+		name domain.ToolName
+		args string
+		want SpawnRequest
+		fail string
+	}{
+		{
+			name: SwarmTool, args: `{"task":"map the repo","agents":4,"background":true}`,
+			want: SpawnRequest{Caller: "main", Call: "c", Task: "map the repo", Agents: 4, Background: true},
+		},
+		{name: SwarmTool, args: `{"task":"x","agents":-3}`, want: SpawnRequest{Caller: "main", Call: "c", Task: "x"}},
+		{name: SwarmTool, args: `{}`, fail: "task is required"},
+		{
+			name: AgentTool, args: `{"brief":"read it","category":"explore","scope":["a/**"]}`,
+			want: SpawnRequest{Caller: "main", Call: "c", Task: "read it", Single: true, Category: "explore", Scope: []string{"a/**"}},
+		},
+		{name: AgentTool, args: `{"brief":"read it"}`, fail: "category is required"},
+		{name: AgentTool, args: `{"category":"explore"}`, fail: "brief is required"},
+	} {
+		sp.got = nil
+		res := tools.Run(context.Background(), domain.ToolCall{ID: "c", Name: tc.name, Args: []byte(tc.args)})
+		if tc.fail != "" {
+			if !res.IsError || !strings.Contains(res.Content, tc.fail) || len(sp.got) != 0 {
+				t.Errorf("%s %s: %+v", tc.name, tc.args, res)
+			}
+			continue
+		}
+		if res.IsError || res.Content != "report" || len(sp.got) != 1 || !reflect.DeepEqual(sp.got[0], tc.want) {
+			t.Errorf("%s %s: %+v, got %+v", tc.name, tc.args, res, sp.got)
+		}
+	}
+	sp.err = errors.New("refused")
+	if res := tools.Run(context.Background(), domain.ToolCall{ID: "c", Name: SwarmTool, Args: []byte(`{"task":"x"}`)}); !res.IsError {
+		t.Fatalf("a spawner error must fail the call: %+v", res)
+	}
+}
+
+// TestHideSpawnTools: hidden tools are neither offered nor run.
+func TestHideSpawnTools(t *testing.T) {
+	dir, br := workspace(t, tree)
+	set := set(t, dir, br, config.Defaults().Tools)
+	all := set.For("r/step")
+	hidden := Hide(all, Spawning)
+	if !slices.ContainsFunc(all.Specs(), func(s domain.ToolSpec) bool { return s.Name == SwarmTool }) {
+		t.Fatal("the full set offers the spawn tools")
+	}
+	if slices.ContainsFunc(hidden.Specs(), func(s domain.ToolSpec) bool { return Spawning(s.Name) }) ||
+		len(hidden.Specs()) != len(all.Specs())-2 {
+		t.Fatalf("hidden specs %d of %d", len(hidden.Specs()), len(all.Specs()))
+	}
+	res := hidden.Run(context.Background(), domain.ToolCall{ID: "c", Name: SwarmTool, Args: []byte(`{"task":"x"}`)})
+	if !res.IsError || !strings.Contains(res.Content, ErrUnknown.Error()) {
+		t.Fatalf("a hidden tool must fail as unknown: %+v", res)
+	}
+	if res := hidden.Run(context.Background(), domain.ToolCall{ID: "c", Name: "list_dir", Args: []byte(`{}`)}); res.IsError {
+		t.Fatalf("other tools still run: %+v", res)
+	}
+}

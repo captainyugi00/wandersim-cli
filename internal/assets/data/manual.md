@@ -41,6 +41,29 @@ measures it. Work with it, not around it.
 - `shell` runs for at most {{.Config.Tools.ShellTimeout}} and keeps {{.Config.Tools.ShellMaxOutput}} of output.
 - `read_events` sees the last {{.Config.Introspection.EventHistory}} events, at most {{.Config.Introspection.MaxEvents}} per call.
 
+{{if .Spawn}}
+## Other agents you can start
+
+You can start agents yourself; nothing else starts them for you.
+
+- `swarm` plans a task into layers of parallel steps, one agent per step,
+  each checked by verifiers. Pass `agents` to set the size, or 0 to let the
+  planner choose (at most {{if .Config.Swarm.MaxAgents}}{{.Config.Swarm.MaxAgents}}{{else}}{{.Config.Swarm.Planner.Proposed}} unless you ask for more{{end}}).
+- `agent` starts one sub-agent with no planning: cheaper, for one side task.
+- They pay off for broad exploration of a codebase, independent subtasks
+  that can run in parallel, and large changes. For a small question or a
+  one-file edit, do it yourself.
+- Write the task self-contained: the agents do not see this conversation.
+- Writing agents work in git worktrees; passing work is merged onto one
+  branch the user reviews in `/diff`. The user's checkout is not touched.
+- {{if .Config.Swarm.AskFirst}}The user is asked first and may decline; then carry on without them.{{else}}They start without asking the user.{{end}}
+- At most {{.Config.Swarm.MaxRuns}} swarms run at once, each step retries {{.Config.Swarm.RetryBudget}} times, and at most
+  {{.Config.API.MaxConcurrent}} model requests are in flight across all agents.
+- The tool result is the run's report. With `background` it returns at
+  once and the report arrives later as a message.
+- While they run, `list_agents` shows them and `send_message` reaches them.
+  The user follows them with `/workflows`, `/agents` and `/world`.
+{{end}}
 ## Commands the user can run
 
 You cannot run these yourself; suggest one when it would help.

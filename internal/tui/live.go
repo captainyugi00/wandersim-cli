@@ -39,6 +39,9 @@ const (
 type toolCard struct {
 	call   domain.ToolCall
 	status toolStatus
+	// label names the swarm run a swarm or agent call started; the
+	// card shows it instead of the arguments.
+	label string
 }
 
 // blockKind orders what a turn shows.
@@ -81,6 +84,8 @@ type block struct {
 	ask     *askCard
 	consent *consentCard
 	swarm   domain.SwarmProgress
+	// call is the tool call a swarm block's run belongs to.
+	call domain.ToolCallID
 }
 
 // LiveEntry is an assistant turn as it streams: thinking, answer text
@@ -138,16 +143,34 @@ func (e *LiveEntry) run(kind blockKind) *block {
 	return b
 }
 
-// swarmBlock returns the turn's swarm progress block, adding it.
-func (e *LiveEntry) swarmBlock() *block {
+// swarmBlock returns the progress block of the run call started,
+// adding it.
+func (e *LiveEntry) swarmBlock(call domain.ToolCallID) *block {
 	for _, b := range e.blocks {
-		if b.kind == blockSwarm {
+		if b.kind == blockSwarm && b.call == call {
 			return b
 		}
 	}
-	b := &block{kind: blockSwarm}
+	b := &block{kind: blockSwarm, call: call}
 	e.blocks = append(e.blocks, b)
 	return b
+}
+
+// toolBlock returns the card of call, or nil.
+func (e *LiveEntry) toolBlock(call domain.ToolCallID) *block {
+	for _, b := range e.blocks {
+		if b.kind == blockTool && b.card.call.ID == call {
+			return b
+		}
+	}
+	return nil
+}
+
+// following reports whether the turn still follows call's run: its card
+// is running, or the progress came with no card.
+func (e *LiveEntry) following(call domain.ToolCallID) bool {
+	b := e.toolBlock(call)
+	return b == nil || b.card.status == toolRunning
 }
 
 // answer is the visible answer text so far.
@@ -200,7 +223,12 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 		fmt.Fprintf(&b.text, format, kit.Count(c.Before), kit.Count(c.After))
 		e.blocks = append(e.blocks, b)
 	case domain.SwarmProgress:
-		e.swarmBlock().swarm = c
+		if b := e.toolBlock(c.Call); b != nil && c.Label != "" {
+			b.card.label = c.Label
+		}
+		if len(c.Layers) > 0 {
+			e.swarmBlock(c.Call).swarm = c
+		}
 	case domain.UsageChunk, domain.DoneChunk, domain.Resumed:
 	}
 	e.touch()
@@ -309,7 +337,7 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			out = append(out, e.consentLines(k, b.consent, width, len(out))...)
 		case blockSwarm:
 			out = append(out, e.swarmLines(k, b.swarm, width, e.swarmRows)...)
-			if e.state == stateStreaming && e.backgroundKey != "" {
+			if e.state == stateStreaming && e.backgroundKey != "" && e.following(b.call) {
 				hint := fmt.Sprintf(e.text.SwarmBackground, e.backgroundKey)
 				out = append(out, k.Truncate("  "+k.Paint(kit.ToneDim, hint), width))
 			}
@@ -369,7 +397,9 @@ func (e *LiveEntry) statusLine(k *kit.Kit) string {
 // swarming reports whether the turn is running a swarm it can send to
 // the background.
 func (e *LiveEntry) swarming() bool {
-	return e.state == stateStreaming && slices.ContainsFunc(e.blocks, func(b *block) bool { return b.kind == blockSwarm })
+	return e.state == stateStreaming && slices.ContainsFunc(e.blocks, func(b *block) bool {
+		return b.kind == blockSwarm && e.following(b.call)
+	})
 }
 
 // argPreviewRunes bounds the argument preview on a tool card.
@@ -388,7 +418,9 @@ func (e *LiveEntry) card(k *kit.Kit, t toolCard, width int) string {
 		mark = k.Paint(kit.ToneDanger, g.Cross)
 	}
 	line := mark + " " + k.Paint(kit.ToneStrong, string(t.call.Name))
-	if spec, ok := e.text.ToolLines[string(t.call.Name)]; ok {
+	if t.label != "" {
+		line += " " + k.Paint(kit.ToneText, t.label)
+	} else if spec, ok := e.text.ToolLines[string(t.call.Name)]; ok {
 		line += toolMessage(k, spec, e.text.ToolTag, t.call.Args)
 	} else if args := compactArgs(t.call.Args); args != "" {
 		line += " " + k.Paint(kit.ToneMuted, args)

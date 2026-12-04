@@ -2,9 +2,11 @@ package router
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"iter"
 	"strings"
+	"sync"
 	"testing"
 
 	"go.uber.org/goleak"
@@ -12,10 +14,12 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/consent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
-	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 )
 
 func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
@@ -30,12 +34,12 @@ func (s *single) Send(context.Context, string) iter.Seq2[domain.Chunk, error] {
 
 // asker answers with a fixed answer and records the question.
 type asker struct {
-	a   intent.Answer
+	a   consent.Answer
 	err error
-	q   *intent.Question
+	q   *consent.Question
 }
 
-func (k *asker) Consent(_ context.Context, q intent.Question) (intent.Answer, error) {
+func (k *asker) Consent(_ context.Context, q consent.Question) (consent.Answer, error) {
 	k.q = &q
 	return k.a, k.err
 }
@@ -53,7 +57,10 @@ func fakeRun(err error) RunFunc {
 				id := domain.AgentID("r/" + string(s.ID))
 				pub.Publish(domain.AgentStatusChanged{Meta: domain.Meta{Agent: id}, Status: domain.AgentDone})
 				pub.Publish(domain.AgentSaid{Meta: domain.Meta{Agent: id}, Text: "verified"})
-				lr.Steps = append(lr.Steps, executor.StepResult{Step: s, Agent: id})
+				lr.Steps = append(lr.Steps, executor.StepResult{
+					Step: s, Agent: id, Attempts: 1, Answer: "answer of " + string(s.ID),
+					Usage: domain.Usage{InputTokens: 10, OutputTokens: 5}, Cost: 3,
+				})
 			}
 			res.Layers = append(res.Layers, lr)
 			if err != nil {
@@ -67,10 +74,6 @@ func fakeRun(err error) RunFunc {
 
 func newRouter(t *testing.T, ask *asker, run RunFunc) (*Router, *single) {
 	t.Helper()
-	lex, err := intent.LoadLexicon(assets.FS())
-	if err != nil {
-		t.Fatal(err)
-	}
 	scripts, err := plan.LoadScripts(assets.FS())
 	if err != nil {
 		t.Fatal(err)
@@ -90,14 +93,43 @@ func newRouter(t *testing.T, ask *asker, run RunFunc) (*Router, *single) {
 	mgr := runs.New(runs.Options{Max: 2, Clock: ports.SystemClock{}, IDs: ports.RandomIDs{}, Labels: labels})
 	t.Cleanup(mgr.Close)
 	s := &single{}
-	r := &Router{
-		Detector: intent.Detector{Classifier: lex, Threshold: 0.6},
-		Planner:  pl, AskFirst: true, Run: run, Runs: mgr, Single: s, Text: text,
-	}
+	r := &Router{Planner: pl, AskFirst: true, Run: run, Runs: mgr, Single: s, Text: text, AnswerRunes: 600}
 	if ask != nil {
 		r.Asker = ask
 	}
 	return r, s
+}
+
+const (
+	task = "refactor and rename the config package, then fix the tests"
+	call = domain.ToolCallID("call-1")
+)
+
+// swarmReq is the swarm tool call a main agent makes for task.
+func swarmReq() tools.SpawnRequest {
+	return tools.SpawnRequest{Caller: "main", Call: call, Task: task}
+}
+
+// turn runs req as a tool call inside a turn: what the tool shows is
+// yielded, then its result as text.
+func turn(ctx context.Context, r *Router, req tools.SpawnRequest) iter.Seq2[domain.Chunk, error] {
+	return func(yield func(domain.Chunk, error) bool) {
+		live := true
+		show := func(c domain.Chunk) bool {
+			live = live && yield(c, nil)
+			return live
+		}
+		out, err := r.Spawn(chat.WithShow(ctx, show), req)
+		if !live {
+			return
+		}
+		if out != "" && !yield(domain.TextDelta{Text: out}, nil) {
+			return
+		}
+		if err != nil {
+			yield(nil, err)
+		}
+	}
 }
 
 // collect drains a turn.
@@ -119,24 +151,60 @@ func collect(t *testing.T, seq iter.Seq2[domain.Chunk, error]) ([]domain.SwarmPr
 	return progress, text.String(), nil
 }
 
-const agenticTask = "refactor and rename the config package, then fix the tests"
+// decode reads a report.
+func decode(t *testing.T, text string) report {
+	t.Helper()
+	var rep report
+	if err := json.Unmarshal([]byte(text), &rep); err != nil {
+		t.Fatalf("report %q: %v", text, err)
+	}
+	return rep
+}
 
-func TestRouting(t *testing.T) {
+// TestEveryPromptGoesToTheMainAgent: no word starts a swarm by itself;
+// the main agent gets the prompt and decides.
+func TestEveryPromptGoesToTheMainAgent(t *testing.T) {
+	r, s := newRouter(t, &asker{a: consent.Answer{Swarm: true}}, fakeRun(nil))
+	for i, prompt := range []string{"fix bug refactor implement test build", task, "what does this repo do?"} {
+		progress, text, err := collect(t, r.Send(context.Background(), prompt))
+		if err != nil || text != "single" || len(progress) != 0 || s.calls != i+1 || len(r.Runs.Live()) != 0 {
+			t.Fatalf("%q: err=%v text=%q progress=%d calls=%d live=%d", prompt, err, text, len(progress), s.calls, len(r.Runs.Live()))
+		}
+	}
+}
+
+func TestSpawn(t *testing.T) {
 	for _, tc := range []struct {
-		name   string
-		text   string
-		ask    *asker
-		swarm  bool
-		agents int
+		name      string
+		ask       *asker
+		req       func(tools.SpawnRequest) tools.SpawnRequest
+		maxAgents int
+		swarm     bool
+		agents    int
 	}{
-		{name: "chat stays single", text: "what does this repo do?", ask: &asker{a: intent.Answer{Swarm: true}}},
-		{name: "declined", text: agenticTask, ask: &asker{a: intent.Answer{Swarm: false}}},
-		{name: "accepted at proposed size", text: agenticTask, ask: &asker{a: intent.Answer{Swarm: true}}, swarm: true},
-		{name: "accepted with more agents", text: agenticTask, ask: &asker{a: intent.Answer{Swarm: true, Agents: 40}}, swarm: true, agents: 40},
-		{name: "no asking", text: agenticTask, swarm: true},
+		{name: "declined", ask: &asker{a: consent.Answer{Swarm: false}}},
+		{name: "accepted at proposed size", ask: &asker{a: consent.Answer{Swarm: true}}, swarm: true},
+		{name: "accepted with more agents", ask: &asker{a: consent.Answer{Swarm: true, Agents: 40}}, swarm: true, agents: 40},
+		{name: "no asking", swarm: true},
+		{
+			name: "size asked for", swarm: true, agents: 9,
+			req: func(r tools.SpawnRequest) tools.SpawnRequest { r.Agents = 9; return r },
+		},
+		{
+			name: "size capped by max_agents", swarm: true, agents: 8, maxAgents: 8,
+			req: func(r tools.SpawnRequest) tools.SpawnRequest { r.Agents = 50; return r },
+		},
+		{
+			name: "one sub-agent", swarm: true, agents: 1, ask: &asker{a: consent.Answer{Swarm: true, Agents: 7}},
+			req: func(r tools.SpawnRequest) tools.SpawnRequest {
+				r.Single, r.Category, r.Scope = true, "explore", []string{"internal/**"}
+				return r
+			},
+		},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			r, s := newRouter(t, tc.ask, fakeRun(nil))
+			r.MaxAgents = tc.maxAgents
 			if tc.ask == nil {
 				r.AskFirst = false
 			}
@@ -146,18 +214,25 @@ func TestRouting(t *testing.T) {
 				planned = p
 				return run(ctx, p, id, pub)
 			}
-			progress, text, err := collect(t, r.Send(context.Background(), tc.text))
+			req := swarmReq()
+			if tc.req != nil {
+				req = tc.req(req)
+			}
+			progress, text, err := collect(t, turn(context.Background(), r, req))
 			if err != nil {
 				t.Fatal(err)
 			}
+			if s.calls != 0 {
+				t.Fatalf("the single agent was called %d times", s.calls)
+			}
 			if !tc.swarm {
-				if s.calls != 1 || text != "single" || len(progress) != 0 {
-					t.Fatalf("single path: calls=%d text=%q progress=%d", s.calls, text, len(progress))
+				if text != r.Text.Declined || len(progress) != 0 || planned.Steps() != 0 {
+					t.Fatalf("declined: text=%q progress=%d", text, len(progress))
 				}
 				return
 			}
-			if s.calls != 0 || len(progress) == 0 {
-				t.Fatalf("swarm path: calls=%d progress=%d", s.calls, len(progress))
+			if len(progress) == 0 || progress[0].Call != call || progress[0].Label == "" {
+				t.Fatalf("progress %+v must name the call and the run", progress)
 			}
 			if tc.agents > 0 && planned.Steps() != tc.agents {
 				t.Fatalf("planned %d agents, want %d", planned.Steps(), tc.agents)
@@ -170,8 +245,19 @@ func TestRouting(t *testing.T) {
 					}
 				}
 			}
-			if !strings.Contains(text, "verified across") {
-				t.Fatalf("summary %q", text)
+			rep := decode(t, text)
+			steps := 0
+			for _, l := range rep.Layers {
+				for _, st := range l.Steps {
+					steps++
+					if !st.Passed || st.Answer != "answer of "+string(st.Step) || st.Attempts != 1 {
+						t.Fatalf("step report %+v", st)
+					}
+				}
+			}
+			if rep.Status != "done" || rep.Label != last.Label || steps != planned.Steps() ||
+				!strings.Contains(rep.Summary, "verified across") || rep.Usage == nil || rep.Usage.InputTokens != int64(10*steps) {
+				t.Fatalf("report %+v", rep)
 			}
 			if tc.ask != nil && (tc.ask.q == nil || tc.ask.q.Agents == 0) {
 				t.Fatalf("question %+v", tc.ask.q)
@@ -180,17 +266,46 @@ func TestRouting(t *testing.T) {
 	}
 }
 
-func TestFailedRunSummarises(t *testing.T) {
-	r, _ := newRouter(t, nil, fakeRun(executor.ErrLayerFailed))
+// TestOneAgentIsNotPlanned: the agent tool runs one step of its
+// category without a planning call; an unknown category is an error.
+func TestOneAgentIsNotPlanned(t *testing.T) {
+	r, _ := newRouter(t, nil, fakeRun(nil))
 	r.AskFirst = false
-	_, text, err := collect(t, r.Send(context.Background(), agenticTask))
-	if err != nil || !strings.Contains(text, "layer-1") {
-		t.Fatalf("text=%q err=%v", text, err)
+	r.Planner = failingPlanner{}
+	req := tools.SpawnRequest{Caller: "main", Call: call, Task: "map the packages", Single: true, Category: "explore"}
+	_, text, err := collect(t, turn(context.Background(), r, req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if rep := decode(t, text); len(rep.Layers) != 1 || len(rep.Layers[0].Steps) != 1 || rep.Layers[0].Steps[0].Category != "explore" {
+		t.Fatalf("report %+v", rep)
+	}
+	req.Category = "dance"
+	if _, _, err := collect(t, turn(context.Background(), r, req)); err == nil {
+		t.Fatal("an unknown category must fail the call")
 	}
 }
 
-// TestSummaryNamesTheBranch: a run in worktrees ends by naming the
-// branch that holds its merged work, or saying no file changed.
+type failingPlanner struct{}
+
+func (failingPlanner) Plan(context.Context, plan.Request) (plan.Plan, error) {
+	return plan.Plan{}, errors.New("planned")
+}
+
+func TestFailedRunReports(t *testing.T) {
+	r, _ := newRouter(t, nil, fakeRun(executor.ErrLayerFailed))
+	r.AskFirst = false
+	_, text, err := collect(t, turn(context.Background(), r, swarmReq()))
+	if !errors.Is(err, executor.ErrLayerFailed) {
+		t.Fatalf("a failed run's call must fail: %v", err)
+	}
+	if rep := decode(t, text); rep.Status != "failed" || !strings.Contains(rep.Summary, "layer-1") {
+		t.Fatalf("report %+v", rep)
+	}
+}
+
+// TestSummaryNamesTheBranch: a run in worktrees reports the branch that
+// holds its merged work, or that no file changed.
 func TestSummaryNamesTheBranch(t *testing.T) {
 	const branch = "wandersim/s1/run1"
 	for _, tc := range []struct {
@@ -202,7 +317,7 @@ func TestSummaryNamesTheBranch(t *testing.T) {
 	}{
 		{name: "merged", work: executor.Work{Branch: branch, Changed: true}, want: "on branch `" + branch + "`"},
 		{name: "merged then failed", err: executor.ErrLayerFailed, work: executor.Work{Branch: branch, Changed: true}, want: "on branch `" + branch + "`"},
-		{name: "nothing changed", work: executor.Work{Branch: branch}, want: "No files changed.", without: branch},
+		{name: "nothing changed", work: executor.Work{Branch: branch}, want: "No files changed.", without: "on branch"},
 		{name: "shared workspace", want: "verified across", without: "branch"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -213,41 +328,34 @@ func TestSummaryNamesTheBranch(t *testing.T) {
 				return res, err
 			})
 			r.AskFirst = false
-			_, text, err := collect(t, r.Send(context.Background(), agenticTask))
-			if err != nil {
-				t.Fatal(err)
+			_, text, _ := collect(t, turn(context.Background(), r, swarmReq()))
+			rep := decode(t, text)
+			if !strings.Contains(rep.Summary, tc.want) || (tc.without != "" && strings.Contains(rep.Summary, tc.without)) {
+				t.Fatalf("summary %q: want %q, without %q", rep.Summary, tc.want, tc.without)
 			}
-			if !strings.Contains(text, tc.want) || (tc.without != "" && strings.Contains(text, tc.without)) {
-				t.Fatalf("summary %q: want %q, without %q", text, tc.want, tc.without)
+			if rep.Branch != tc.work.Branch || rep.Changed != tc.work.Changed {
+				t.Fatalf("report %+v, want work %+v", rep, tc.work)
 			}
 		})
 	}
 }
 
-func TestConsentErrorEndsTurn(t *testing.T) {
+func TestConsentErrorFailsTheCall(t *testing.T) {
 	boom := errors.New("boom")
-	r, s := newRouter(t, &asker{err: boom}, fakeRun(nil))
-	if _, _, err := collect(t, r.Send(context.Background(), agenticTask)); !errors.Is(err, boom) || s.calls != 0 {
-		t.Fatalf("err=%v calls=%d", err, s.calls)
+	r, _ := newRouter(t, &asker{err: boom}, fakeRun(nil))
+	if _, _, err := collect(t, turn(context.Background(), r, swarmReq())); !errors.Is(err, boom) || len(r.Runs.Live()) != 0 {
+		t.Fatalf("err=%v", err)
 	}
 }
 
-// TestNotReadyRunsNothing: while Ready fails (no API key), an agentic
-// prompt is not classified, planned, put to the user or run, and a plain
-// one never reaches the single agent; the turn ends with Ready's error.
+// TestNotReadyRunsNothing: while Ready fails (no API key), a prompt never
+// reaches the main agent; the turn ends with Ready's error.
 func TestNotReadyRunsNothing(t *testing.T) {
-	for _, prompt := range []string{agenticTask, "hello there"} {
-		ask := &asker{a: intent.Answer{Swarm: true}}
-		ran := false
-		r, s := newRouter(t, ask, func(context.Context, plan.Plan, domain.RunID, Publisher) (executor.Result, error) {
-			ran = true
-			return executor.Result{}, nil
-		})
-		r.Ready = func(context.Context) error { return ports.ErrNoAPIKey }
-		_, _, err := collect(t, r.Send(context.Background(), prompt))
-		if !errors.Is(err, ports.ErrNoAPIKey) || s.calls != 0 || ask.q != nil || ran || len(r.Runs.Live()) != 0 {
-			t.Fatalf("%q: err=%v single=%d asked=%v ran=%v live=%d", prompt, err, s.calls, ask.q != nil, ran, len(r.Runs.Live()))
-		}
+	r, s := newRouter(t, nil, fakeRun(nil))
+	r.Ready = func(context.Context) error { return ports.ErrNoAPIKey }
+	_, _, err := collect(t, r.Send(context.Background(), task))
+	if !errors.Is(err, ports.ErrNoAPIKey) || s.calls != 0 {
+		t.Fatalf("err=%v single=%d", err, s.calls)
 	}
 }
 
@@ -263,14 +371,14 @@ func (p thinkingPlanner) Plan(ctx context.Context, r plan.Request) (plan.Plan, e
 }
 
 // TestPlanningStreamsIntoTheTurn: the planning call's thinking is part
-// of the turn, and a consumer that stops while it plans ends the turn
-// without anything more being yielded.
+// of the caller's turn, and a consumer that stops while it plans ends
+// the call without a run.
 func TestPlanningStreamsIntoTheTurn(t *testing.T) {
 	r, _ := newRouter(t, nil, fakeRun(nil))
 	r.AskFirst = false
 	r.Planner = thinkingPlanner{r.Planner}
 	var first domain.Chunk
-	for c, err := range r.Send(context.Background(), agenticTask) {
+	for c, err := range turn(context.Background(), r, swarmReq()) {
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -281,11 +389,14 @@ func TestPlanningStreamsIntoTheTurn(t *testing.T) {
 	if first != (domain.ThinkingDelta{Text: "slicing"}) {
 		t.Fatalf("first chunk %#v, want the planner's thinking", first)
 	}
-	for c, err := range r.Send(context.Background(), agenticTask) {
+	for c, err := range turn(context.Background(), r, swarmReq()) {
 		if err != nil || c != (domain.ThinkingDelta{Text: "slicing"}) {
 			t.Fatalf("first: %#v %v", c, err)
 		}
 		break // stop at the thinking: must not panic or start a run
+	}
+	if len(r.Runs.Live()) != 0 {
+		t.Fatal("no run may start")
 	}
 }
 
@@ -300,15 +411,18 @@ func TestStopEarlyJoinsRun(t *testing.T) {
 		return executor.Result{}, ctx.Err()
 	})
 	r.AskFirst = false
-	for c, err := range r.Send(context.Background(), agenticTask) {
+	for c, err := range turn(context.Background(), r, swarmReq()) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, ok := c.(domain.SwarmProgress); ok {
+		if p, ok := c.(domain.SwarmProgress); ok && len(p.Layers) > 0 {
 			break
 		}
 	}
 	<-started
+	if len(r.Runs.Live()) != 0 {
+		t.Fatal("the run must be cancelled and joined")
+	}
 }
 
 func TestLoadText(t *testing.T) {
@@ -317,29 +431,85 @@ func TestLoadText(t *testing.T) {
 	}
 }
 
-// blockingRun publishes its plan, signals started, and runs until ctx
-// ends.
-func blockingRun(started chan<- domain.RunID) RunFunc {
+// gatedRun publishes its plan, signals started, and finishes as fakeRun
+// once release closes; it stops early when ctx ends.
+func gatedRun(started chan<- domain.RunID, release <-chan struct{}) RunFunc {
+	done := fakeRun(nil)
 	return func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
 		pub.Publish(domain.PlanReady{Meta: domain.Meta{Run: id}, Layers: executor.Progress(p, string(id))})
 		started <- id
-		<-ctx.Done()
-		return executor.Result{}, ctx.Err()
+		select {
+		case <-release:
+			return done(ctx, p, id, pub)
+		case <-ctx.Done():
+			return executor.Result{}, ctx.Err()
+		}
 	}
 }
 
-// firstProgress pulls a turn until its first progress, then stops it
-// the way the shell does: cancel with cause, then stop the iterator.
-func firstProgress(t *testing.T, r *Router, cause error) {
+// mailbox records delivered letters.
+type mailbox struct {
+	mu      sync.Mutex
+	letters []string
+	to      []domain.AgentID
+	got     chan struct{}
+}
+
+func newMailbox() *mailbox { return &mailbox{got: make(chan struct{}, 8)} }
+
+func (m *mailbox) Post(_, to domain.AgentID, text string) error {
+	m.mu.Lock()
+	m.letters, m.to = append(m.letters, text), append(m.to, to)
+	m.mu.Unlock()
+	m.got <- struct{}{}
+	return nil
+}
+
+// TestBackgroundReturnsAtOnce: background returns the run's id and label
+// while it runs; its report arrives as a letter to the caller later.
+func TestBackgroundReturnsAtOnce(t *testing.T) {
+	started, release := make(chan domain.RunID, 1), make(chan struct{})
+	r, _ := newRouter(t, nil, gatedRun(started, release))
+	r.AskFirst = false
+	box := newMailbox()
+	r.Deliver = box.Post
+	req := swarmReq()
+	req.Background = true
+	progress, text, err := collect(t, turn(context.Background(), r, req))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rep := decode(t, text)
+	id := <-started
+	if rep.Run != id || rep.Label == "" || rep.Note != r.Text.Background || len(progress) != 1 || progress[0].Label != rep.Label {
+		t.Fatalf("report %+v progress %+v", rep, progress)
+	}
+	run, ok := r.Runs.Get(id)
+	if !ok {
+		t.Fatal("the run must still be live")
+	}
+	close(release)
+	<-box.got
+	<-run.Done()
+	if len(box.letters) != 1 || box.to[0] != "main" || !strings.Contains(box.letters[0], `"status":"done"`) ||
+		!strings.Contains(box.letters[0], rep.Label) {
+		t.Fatalf("letters %q to %v", box.letters, box.to)
+	}
+}
+
+// pullUntilRunning pulls a tool call's turn until the run's plan is
+// shown, then stops it the way the shell does: cancel with cause, then
+// stop the iterator. It returns what the call returned.
+func pullUntilRunning(t *testing.T, r *Router, cause error) {
 	t.Helper()
 	ctx, cancel := context.WithCancelCause(context.Background())
-	next, stop := iter.Pull2(r.Send(ctx, agenticTask))
+	next, stop := iter.Pull2(turn(ctx, r, swarmReq()))
 	for {
 		c, err, more := next()
 		if err != nil || !more {
 			t.Fatalf("turn ended early: %v", err)
 		}
-		if _, ok := c.(domain.SwarmProgress); ok {
+		if p, ok := c.(domain.SwarmProgress); ok && len(p.Layers) > 0 {
 			break
 		}
 	}
@@ -347,52 +517,106 @@ func firstProgress(t *testing.T, r *Router, cause error) {
 	stop()
 }
 
-// TestBackgroundKeepsTheRun: a turn ended with domain.ErrBackground lets
-// its run go on; a plain interrupt cancels it.
-func TestBackgroundKeepsTheRun(t *testing.T) {
-	started := make(chan domain.RunID, 2)
-	r, _ := newRouter(t, nil, blockingRun(started))
+// TestSentToTheBackground: a turn ended with domain.ErrBackground lets
+// its run go on and the report reaches the caller as a letter; a plain
+// interrupt cancels the run.
+func TestSentToTheBackground(t *testing.T) {
+	started, release := make(chan domain.RunID, 2), make(chan struct{})
+	r, _ := newRouter(t, nil, gatedRun(started, release))
 	r.AskFirst = false
-	firstProgress(t, r, domain.ErrBackground)
+	box := newMailbox()
+	r.Deliver = box.Post
+	pullUntilRunning(t, r, domain.ErrBackground)
 	id := <-started
 	run, ok := r.Runs.Get(id)
 	if !ok {
 		t.Fatal("a backgrounded run must stay live")
 	}
-	select {
-	case <-run.Done():
-		t.Fatal("a backgrounded run must not end with its turn")
-	default:
-	}
 	// A second swarm runs beside it, and stopping its turn cancels it.
-	firstProgress(t, r, context.Canceled)
+	pullUntilRunning(t, r, context.Canceled)
 	second := <-started
 	if _, ok := r.Runs.Get(second); ok {
 		t.Fatal("an interrupted turn must cancel and join its run")
 	}
-	run.Cancel()
+	close(release)
+	<-box.got
 	<-run.Done()
-	if run.Status() != domain.RunCancelled {
-		t.Fatalf("status %s", run.Status())
+	if run.Status() != domain.RunDone || len(box.letters) != 1 {
+		t.Fatalf("status %s letters %d", run.Status(), len(box.letters))
 	}
 }
 
-// TestRunLimit: past swarm.max_runs a swarm prompt fails with ErrLimit
-// instead of queueing.
-func TestRunLimit(t *testing.T) {
-	started := make(chan domain.RunID, 3)
-	r, _ := newRouter(t, nil, blockingRun(started))
+// TestLetterFits: a background report is cut to mailbox.max_letter.
+func TestLetterFits(t *testing.T) {
+	started, release := make(chan domain.RunID, 1), make(chan struct{})
+	r, _ := newRouter(t, nil, gatedRun(started, release))
 	r.AskFirst = false
+	box := newMailbox()
+	r.Deliver, r.MaxLetter = box.Post, 700
+	req := swarmReq()
+	req.Background = true
+	if _, _, err := collect(t, turn(context.Background(), r, req)); err != nil {
+		t.Fatal(err)
+	}
+	run, _ := r.Runs.Get(<-started)
+	close(release)
+	<-box.got
+	<-run.Done()
+	if len(box.letters[0]) > r.MaxLetter {
+		t.Fatalf("letter of %d bytes, limit %d", len(box.letters[0]), r.MaxLetter)
+	}
+}
+
+// TestNesting: at swarm.nesting 0 only the main agent may spawn; a step
+// agent of a live run is refused, and allowed one level more at 1.
+func TestNesting(t *testing.T) {
+	started, release := make(chan domain.RunID, 2), make(chan struct{})
+	r, _ := newRouter(t, nil, gatedRun(started, release))
+	r.AskFirst = false
+	req := swarmReq()
+	req.Background = true
+	if _, _, err := collect(t, turn(context.Background(), r, req)); err != nil {
+		t.Fatal(err)
+	}
+	id := <-started
+	step := domain.AgentID(string(id) + "/survey")
+	if !r.MaySpawn("main") || r.MaySpawn(step) || r.MaySpawn("ghost/survey") {
+		t.Fatal("at nesting 0 only the main agent may spawn")
+	}
+	nested := swarmReq()
+	nested.Caller = step
+	if _, err := r.Spawn(context.Background(), nested); !errors.Is(err, ErrNesting) {
+		t.Fatalf("err = %v, want ErrNesting", err)
+	}
+	r.Nesting = 1
+	if !r.MaySpawn(step) {
+		t.Fatal("nesting 1 lets a first-level step agent spawn")
+	}
+	close(release)
+	for _, run := range r.Runs.Live() {
+		<-run.Done()
+	}
+}
+
+// TestRunLimit: past swarm.max_runs a spawn fails with ErrLimit instead
+// of queueing.
+func TestRunLimit(t *testing.T) {
+	started, release := make(chan domain.RunID, 3), make(chan struct{})
+	r, _ := newRouter(t, nil, gatedRun(started, release))
+	r.AskFirst = false
+	req := swarmReq()
+	req.Background = true
 	for range r.Runs.Max() {
-		firstProgress(t, r, domain.ErrBackground)
+		if _, _, err := collect(t, turn(context.Background(), r, req)); err != nil {
+			t.Fatal(err)
+		}
 		<-started
 	}
-	_, _, err := collect(t, r.Send(context.Background(), agenticTask))
-	if !errors.Is(err, runs.ErrLimit) {
+	if _, _, err := collect(t, turn(context.Background(), r, req)); !errors.Is(err, runs.ErrLimit) {
 		t.Fatalf("err = %v, want ErrLimit", err)
 	}
+	close(release)
 	for _, run := range r.Runs.Live() {
-		run.Cancel()
 		<-run.Done()
 	}
 }

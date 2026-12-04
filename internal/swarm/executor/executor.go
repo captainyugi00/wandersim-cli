@@ -153,6 +153,10 @@ type StepResult struct {
 	Answer   string
 	Report   verify.Report
 	Err      error
+	// Usage and Cost are what the step's agent spent, when it knows
+	// (Spender).
+	Usage domain.Usage
+	Cost  domain.Micros
 }
 
 // LayerResult is how one layer ended, its steps in plan order.
@@ -200,6 +204,13 @@ func agentID(run string, step domain.StepID) domain.AgentID {
 func StepOf(agent domain.AgentID) (domain.StepID, bool) {
 	_, step, ok := strings.Cut(string(agent), agentSeparator)
 	return domain.StepID(step), ok
+}
+
+// RunOf returns the run a step agent's ID names, and false for an
+// agent that is not a step agent.
+func RunOf(agent domain.AgentID) (domain.RunID, bool) {
+	run, _, ok := strings.Cut(string(agent), agentSeparator)
+	return domain.RunID(run), ok
 }
 
 // Progress describes p with every step idle and its agent assigned:

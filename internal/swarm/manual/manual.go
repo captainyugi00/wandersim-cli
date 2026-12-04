@@ -31,6 +31,8 @@ type Data struct {
 	Tools    []domain.ToolSpec
 	Commands []Command
 	Config   config.Config
+	// Spawn is set when the agent has the spawn tools (swarm, agent).
+	Spawn bool
 }
 
 // Manual is a parsed manual template.

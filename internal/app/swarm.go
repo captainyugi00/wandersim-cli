@@ -2,8 +2,10 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"path/filepath"
+	"sync/atomic"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
@@ -14,8 +16,8 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/consent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
-	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/router"
@@ -61,9 +63,12 @@ type swarm struct {
 // from the built-in prompt and the user's, and, when env is set, reads
 // the environment of the directory it works in.
 type stepAgents struct {
-	rt       *stack
-	store    *diskstore.Store
-	tools    func(dir string) (*tools.Set, func(), error)
+	rt    *stack
+	store *diskstore.Store
+	tools func(dir string) (*tools.Set, func(), error)
+	// may says whether an agent may start agents itself (swarm.nesting);
+	// nil means none may. The others do not get the spawn tools.
+	may      func(domain.AgentID) bool
 	guard    func(chat.Tools, domain.AgentID) chat.Tools
 	manual   func(domain.AgentID) (string, error)
 	settings func() chat.Settings
@@ -104,6 +109,9 @@ func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step, d
 	if s.guard != nil {
 		agentTools = s.guard(agentTools, id)
 	}
+	// Hidden outside the gate: a call to a hidden tool fails as unknown
+	// at once instead of asking the user about it.
+	agentTools = spawnable(agentTools, id, s.may)
 	conv := &chat.Conversation{
 		Session: sess, Provider: s.rt.provider, Agent: id, Events: s.rt.events, Clock: s.rt.clock, IDs: s.rt.ids,
 		Prompts: s.prompts, Tools: agentTools, Inbox: box,
@@ -117,6 +125,15 @@ func (s stepAgents) Spawn(ctx context.Context, id domain.AgentID, _ plan.Step, d
 		release()
 	}
 	return &executor.Conversation{Conv: conv, Settings: set, Done: done}, nil
+}
+
+// spawnable is t for agent, without the spawn tools unless may lets
+// agent start agents.
+func spawnable(t chat.Tools, agent domain.AgentID, may func(domain.AgentID) bool) chat.Tools {
+	if may != nil && may(agent) {
+		return t
+	}
+	return tools.Hide(t, tools.Spawning)
 }
 
 // newSwarm wires the swarm over rt. Command verifiers run in workspace,
@@ -191,30 +208,51 @@ func (s *swarm) executor(session domain.SessionID, run domain.RunID, events rout
 // close releases the swarm store.
 func (s *swarm) close() { _ = s.store.Close() }
 
-// newRouter routes the shell's prompts: agentic ones to the swarm, after
-// the consent card when swarm.ask_first is set; the rest to single.
-// Swarm events carry session()'s ID. A prompt runs only while ready
-// returns nil: without an API key it fails before anything starts.
+// newRouter runs the shell's turns on single and the swarms the model
+// asks for through the spawn tools: planned by planner, put to asker
+// when swarm.ask_first is set, run on sw under mgr. Swarm events carry
+// session()'s ID. A prompt runs only while ready returns nil: without an
+// API key it fails before anything starts. A background run's report is
+// posted to its caller's mailbox.
 func newRouter(
-	cfg config.Swarm, sw *swarm, planner plan.Planner, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker intent.Asker,
+	cfg config.Config, sw *swarm, planner plan.Planner, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker consent.Asker,
 	ready func(context.Context) error,
 ) (*router.Router, error) {
-	lexicon, err := intent.LoadLexicon(assets.FS())
-	if err != nil {
-		return nil, err
-	}
 	text, err := router.LoadText(assets.FS())
 	if err != nil {
 		return nil, err
 	}
 	return &router.Router{
-		Detector: intent.Detector{Classifier: lexicon, Threshold: float64(cfg.IntentThreshold)},
-		Planner:  planner, Asker: asker, AskFirst: cfg.AskFirst, Validate: sw.suite.Validate,
+		Planner: planner, Asker: asker, AskFirst: cfg.Swarm.AskFirst, Validate: sw.suite.Validate,
 		Run: func(ctx context.Context, p plan.Plan, run domain.RunID, events router.Publisher) (executor.Result, error) {
 			return sw.executor(session(), run, events).Run(ctx, p)
 		},
 		Runs: mgr, Session: session, Single: single, Text: text, Ready: ready,
+		MaxAgents: cfg.Swarm.MaxAgents, Nesting: cfg.Swarm.Nesting, AnswerRunes: cfg.Swarm.AnswerRunes,
+		Deliver: sw.rt.mail.Post, MaxLetter: int(cfg.Mailbox.MaxLetter),
 	}, nil
+}
+
+// spawnHost lets the toolsets, built before the router, start swarms
+// through it once it exists.
+type spawnHost struct{ r atomic.Pointer[router.Router] }
+
+// errNoRouter is a spawn before the router is wired.
+var errNoRouter = errors.New("app: swarms are not wired yet")
+
+// Spawn implements tools.Spawner.
+func (h *spawnHost) Spawn(ctx context.Context, req tools.SpawnRequest) (string, error) {
+	r := h.r.Load()
+	if r == nil {
+		return "", errNoRouter
+	}
+	return r.Spawn(ctx, req)
+}
+
+// MaySpawn reports whether agent may start agents (swarm.nesting).
+func (h *spawnHost) MaySpawn(agent domain.AgentID) bool {
+	r := h.r.Load()
+	return r != nil && r.MaySpawn(agent)
 }
 
 // newRuns returns the session's run manager: at most swarm.max_runs

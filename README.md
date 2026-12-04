@@ -215,12 +215,29 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |
 | `ctrl+s` | open `/status`: every setting in effect and where it came from |
-| `ctrl+g` | send a running swarm to the background: the turn ends, the swarm goes on; `/workflows` follows it |
+| `ctrl+g` | send a running swarm to the background: the turn ends, the swarm goes on and its report reaches the agent's next turn; `/workflows` follows it |
 | `s` (in `/workflows`) | open the swarm selector when several swarms run |
 | `shift+tab` | open `/permissions`, which changes the permission mode the mode line shows |
 | `up` / `down` / `enter` in the thread list | move through `main`, the agents and their commands; `enter` opens one; `esc` or typing returns to the prompt |
 | `ctrl+k` | in the thread list, stop the selected command (press twice) |
 | `ctrl+c` | quit |
+
+### Swarms
+
+The agent decides when a task is worth other agents: no keyword starts
+them. Ask for one in your own words ("use a swarm to map this repo"),
+or let it judge. It has two tools: `swarm` plans a task into layers of
+parallel steps, each run and checked by its own agent; `agent` starts a
+single sub-agent for a side task. With `swarm.ask_first` (the default)
+a card asks you first: `enter` starts the proposed number of agents,
+digits or `left`/`right` change it, `esc` declines and the agent carries
+on alone. Writing agents work in git worktrees; their verified work is
+merged onto one branch you review in `/diff`, and your checkout is never
+touched. The agent gets the run's report back (each step's answer, the
+checks, the branch) and can sum it up or follow up. `swarm.max_runs`,
+`swarm.max_agents` and `api.max_concurrent` bound the work;
+`swarm.nesting` (default 0) lets sub-agents start agents of their own.
+Watch them with the dock, `/workflows`, `/agents` and `/world`.
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in
 `~/.wandersim/config.json`, or `WANDERSIM_<SECTION>__<KEY>` environment
