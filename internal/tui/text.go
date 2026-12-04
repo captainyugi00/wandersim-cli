@@ -143,6 +143,9 @@ type Text struct {
 	UnknownCommand string `json:"unknown_command"`
 	CommandUsage   string `json:"command_usage"`
 	Busy           string `json:"busy"`
+	// WaitsForTurn tags a command that waits for the running turn, in
+	// the palette and the queue.
+	WaitsForTurn string `json:"waits_for_turn"`
 	// The queue of prompts sent while a turn runs: its title (count),
 	// its keys (edit, drop, clear), the overflow line, and the notice
 	// when it is full (size, drop key).

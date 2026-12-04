@@ -148,7 +148,8 @@ func (m *Model) paletteLines() []string {
 	first, last := cur.Window()
 	opts := make([]kit.Option, 0, last-first)
 	for _, h := range hits[first:last] {
-		opts = append(opts, kit.Option{Label: h.Spec.Usage(), Detail: h.Spec.Description})
+		tag := m.waitsTag(commands.Prefix + string(h.Spec.Name))
+		opts = append(opts, kit.Option{Label: h.Spec.Usage(), Detail: h.Spec.Description, Tag: tag})
 	}
 	sel := k.Select(kit.Select{
 		Question: t.PaletteTitle, Hint: t.PaletteHint, Position: k.Position(cur),
@@ -229,8 +230,11 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 	case commands.Restyle:
 		m.opts.Kit = o.Kit
 	case commands.Stream:
-		if m.turn == nil {
+		switch {
+		case m.turn == nil:
 			return m.stream(o.Run)
+		case o.Aside:
+			return m.streamAside(o.Run)
 		}
 		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Busy, Tone: kit.ToneMuted})
 	case commands.Loop:

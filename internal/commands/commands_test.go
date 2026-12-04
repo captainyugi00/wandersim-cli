@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"testing"
+	"testing/fstest"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 )
@@ -180,7 +181,9 @@ func TestShippedCatalogue(t *testing.T) {
 	}
 }
 
-func TestMidTurn(t *testing.T) {
+// TestClass pins every built-in command's class: docs/commands.md has
+// the reasons, one row each.
+func TestClass(t *testing.T) {
 	cat, err := LoadCatalogue(assets.FS())
 	if err != nil {
 		t.Fatal(err)
@@ -193,23 +196,59 @@ func TestMidTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	afterTurn := []Name{"clear", "compact", "loop", "resume", "rewind"}
+	for name := range cat {
+		want := ClassInstant
+		if slices.Contains(afterTurn, name) {
+			want = ClassAfterTurn
+		}
+		if got := s.Class(Prefix + string(name)); got != want {
+			t.Errorf("/%s is %s, want %s", name, got, want)
+		}
+	}
 	for _, tt := range []struct {
 		line string
-		want bool
+		want Class
 	}{
-		{"/help", true},
-		{"/color forest", true},
-		{"/context", true},
-		{"/agents", true},
-		{"/clear", false},
-		{"/compact", false},
-		{"/loop 5m check", false},
-		{"/resume", false},
-		{"/nope", true},      // unknown: runs at once to show the error
-		{"/rename 'x", true}, // unparsable: the same
+		{"/color forest", ClassInstant},
+		{"/loop 5m check", ClassAfterTurn},
+		{"/nope", ClassInstant},      // unknown: runs at once to show the error
+		{"/rename 'x", ClassInstant}, // unparsable: the same
 	} {
-		if got := s.MidTurn(tt.line); got != tt.want {
-			t.Errorf("MidTurn(%q) = %v, want %v", tt.line, got, tt.want)
+		if got := s.Class(tt.line); got != tt.want {
+			t.Errorf("Class(%q) = %s, want %s", tt.line, got, tt.want)
+		}
+	}
+}
+
+func TestClassWaits(t *testing.T) {
+	for _, tt := range []struct {
+		class Class
+		waits bool
+	}{
+		{ClassInstant, false},
+		{ClassAfterTurn, true},
+		{Class(9), true}, // anything unknown is the safe choice
+	} {
+		if got := tt.class.Waits(); got != tt.waits {
+			t.Errorf("%s.Waits() = %v", tt.class, got)
+		}
+	}
+}
+
+func TestCatalogueNeedsClass(t *testing.T) {
+	for _, tt := range []struct {
+		json string
+		ok   bool
+	}{
+		{`{"x": {"description": "x", "class": "instant"}}`, true},
+		{`{"x": {"description": "x", "class": "after_turn"}}`, true},
+		{`{"x": {"description": "x"}}`, false},
+		{`{"x": {"description": "x", "class": "sometimes"}}`, false},
+	} {
+		_, err := LoadCatalogue(fstest.MapFS{CatalogueFile: {Data: []byte(tt.json)}})
+		if (err == nil) != tt.ok {
+			t.Errorf("%s: %v", tt.json, err)
 		}
 	}
 }

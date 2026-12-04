@@ -96,10 +96,8 @@ Decisions:
 - **Up takes back before it recalls.** On an empty prompt, `up` pulls
   the last queued message while the queue has any; after that it walks
   the history as before. A pulled message queues again at the end.
-- **Commands.** A command marked `"mid_turn": true` in `commands.json`
-  (views and display changes: `/help`, `/color`, `/usage`, `/context`,
-  `/world`, `/agents`, `/diff`, `/update`) runs at once. Every other
-  command queues with the prompts and runs in order.
+- **Commands.** Most commands run at once; the few that would cut into
+  the conversation wait. See [Commands while a turn runs](#commands-while-a-turn-runs).
 - **Shell state only.** The queue is not written to the transcript
   until each message is sent, and it does not survive a restart:
   sessions are config plus the on-disk transcript, and a message that
@@ -113,6 +111,67 @@ Decisions:
   Terminal keeps `alt+enter` for full screen unless you unbind it).
   `shift+enter` and `ctrl+j` still insert a new line; `alt+enter` moved
   from new line to send-now.
+
+### Commands while a turn runs
+
+Every command has a `class` in `commands.json`, and the catalogue does
+not load without one:
+
+- **`instant`** runs at once, any time. It does not send to the main
+  conversation, and it changes neither its history nor the running
+  turn's settings.
+- **`after_turn`** waits for the turn to end, then runs in order with
+  the queued prompts. While a turn runs, the palette tags it with a dim
+  "waits for the turn", and so does its row in the queue.
+
+Typing `/` while busy opens the palette as usual. A view that fills the
+screen (`/workflows`, `/agents`, `/world`, `/status`…) opens over the
+running turn, which keeps streaming underneath; `esc` closes the view
+and leaves the turn alone. A line that names no command runs at once,
+so its error shows straight away. Send-now (`ctrl+enter`) still
+interrupts the turn and runs an `after_turn` command ahead of the queue.
+
+The running turn reads its settings once, when it starts
+(`control.Controller.Send` snapshots model, effort, system prompt and
+goal). So a command that changes settings is safe mid-turn: the change
+takes effect from the next turn, and the running one finishes as it
+started.
+
+| command | class | why |
+|---|---|---|
+| `/help` | instant | prints the catalogue |
+| `/status` | instant | a view of the settings in effect |
+| `/usage` | instant | a live view of the spend and meters |
+| `/context` | instant | a view of the last request's footprint |
+| `/config` | instant | edits the settings file, which the next launch reads; the form is a view |
+| `/workflows` | instant | a view; opens over the turn |
+| `/world` | instant | a view; opens over the turn |
+| `/agents` | instant | a view; a message to an agent goes to that agent, not the main conversation |
+| `/diff` | instant | a view of the worktrees |
+| `/permissions` | instant | a rule change applies from the next tool call, which is what you want while a turn keeps asking |
+| `/kill` | instant | stops an agent's command after asking; the turn sees the command end as it would on its own |
+| `/merge` | instant | applies a finished run's branch to the checkout; the main conversation's history is untouched |
+| `/btw` | instant | a side question: its answer streams beside the turn, in its own entry, and is never stored |
+| `/color` | instant | repaints the shell |
+| `/prompts` | instant | the running turn keeps the system prompt it started with; edits apply from the next turn |
+| `/mcp` | instant | a view of the servers |
+| `/login` | instant | the key is read per call; the running turn's next call uses the new key |
+| `/logout` | instant | the same: the next call runs without the key |
+| `/update` | instant | installs the next release beside the running binary; nothing restarts mid-turn |
+| `/goal` | instant | the goal rides in the system prompt, which the turn reads once; it applies from the next turn |
+| `/model` | instant | the turn keeps the model it started on; the next turn uses the new one. The footer shows the new model at once |
+| `/effort` | instant | the same as `/model`, for reasoning effort |
+| `/rename` | instant | changes the session's metadata, not its history; the store serialises the write with the turn's |
+| `/compact` | after_turn | replaces the context the turn is building on |
+| `/clear` | after_turn | marks a fresh context in the history |
+| `/rewind` | after_turn | rolls history and files back under the running turn |
+| `/resume` | after_turn | swaps the session the turn writes to |
+| `/loop` | after_turn | sends prompts to the main conversation |
+
+A side question asked while a turn runs streams as an aside
+(`commands.Stream{Aside: true}`): `esc` interrupts the turn first, and
+once no turn runs, the next `esc` stops the side question. A side
+question asked with nothing running streams as a turn, as before.
 
 ## Swarms
 
@@ -191,8 +250,10 @@ apply.
 
 1. Add its entry to `internal/assets/data/commands.json`: description,
    then args, each with a name, kind (`text`, `choice` or `number`),
-   `required`, and `choices` for the choice kind. Set `"mid_turn": true`
-   if it is safe to run while a turn runs; otherwise it queues.
+   `required`, and `choices` for the choice kind. Set its `class`:
+   `"instant"` if it is safe while a turn runs, `"after_turn"` if it
+   sends to the conversation or changes its history. Add a row to the
+   [class table](#commands-while-a-turn-runs) and to `TestClass`.
 2. Implement `commands.Command`. Its `Run` returns an `Outcome`:
    `Notice`, `Listing`, `Submit`, `Quit` or `None`. The shell applies
    the outcome; a command never draws.
@@ -301,7 +362,8 @@ answers over the current context, with no tools. The answer streams like
 a turn, but neither the question nor the answer is stored, so later
 turns never see them. Its tokens are still metered (`Session.Spend`).
 `/compact` and `/btw` share `chat.Conversation.Aside`, the one-off
-request behind both. A side question runs once the current turn ends.
+request behind both. A side question asked while a turn runs streams
+beside it at once (see [the class table](#commands-while-a-turn-runs)).
 
 ## Goals
 

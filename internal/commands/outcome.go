@@ -48,6 +48,10 @@ type Restyle struct{ Kit *kit.Kit }
 // interrupts it, and a failure can be retried.
 type Stream struct {
 	Run func(ctx context.Context) iter.Seq2[domain.Chunk, error]
+	// Aside marks a stream that leaves the conversation alone, such as
+	// a side question: while a turn runs it streams beside the turn
+	// instead of waiting, and nothing queued waits for it.
+	Aside bool
 }
 
 // Replay replaces the transcript on screen with a stored one, as when a

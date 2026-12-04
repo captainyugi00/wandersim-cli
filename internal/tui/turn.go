@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"iter"
+	"slices"
 	"time"
 
 	tea "charm.land/bubbletea/v2"
@@ -77,16 +78,64 @@ func (m *Model) startTurn(text string) tea.Cmd {
 
 // stream runs src as the current turn, shown as a live entry.
 func (m *Model) stream(src source) tea.Cmd {
+	m.turn = m.open(src)
+	m.failed = nil
+	return tea.Batch(m.turn.pull(), m.animate(m.turn.entry), m.opts.Prompts.listen(m.turn.ctx, m.turn.id))
+}
+
+// streamAside runs src beside the turn, as for /btw while a turn runs:
+// its answer streams into an entry of its own below the turn's, and
+// neither waits for the other.
+func (m *Model) streamAside(src source) tea.Cmd {
+	t := m.open(src)
+	m.asides = append(m.asides, t)
+	return tea.Batch(t.pull(), m.animate(t.entry))
+}
+
+// open starts pulling src and shows its live entry at the bottom.
+func (m *Model) open(src source) *turn {
 	ctx, cause := context.WithCancelCause(m.opts.context())
 	cancel := func() { cause(nil) }
 	m.turnSeq++
 	entry := m.newEntry()
 	next, stop := iter.Pull2(src(ctx))
-	m.turn = &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel, cause: cause}
 	m.transcript.Append(entry)
 	m.transcript.Bottom()
-	m.failed = nil
-	return tea.Batch(m.turn.pull(), m.animate(entry), m.opts.Prompts.listen(ctx, m.turnSeq))
+	return &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel, cause: cause}
+}
+
+// onAsideChunk applies a side stream's chunk. A side stream ends on its
+// own: it fails without a retry and never drains the queue.
+func (m *Model) onAsideChunk(t *turn, msg chunkMsg) tea.Cmd {
+	var (
+		state   turnState
+		failure string
+	)
+	switch {
+	case !msg.more:
+		state = stateDone
+	case msg.err != nil && t.interrupted && errors.Is(msg.err, context.Canceled):
+		state = stateInterrupted
+	case msg.err != nil:
+		state, failure = stateFailed, msg.err.Error()
+	default:
+		t.entry.apply(msg.chunk, m.opts.now())
+		return t.pull()
+	}
+	t.cancel()
+	t.stop()
+	t.entry.finish(state, failure)
+	m.asides = slices.DeleteFunc(m.asides, func(a *turn) bool { return a == t })
+	m.refreshInfo()
+	return nil
+}
+
+// aside is the side stream numbered id, if it still runs.
+func (m *Model) aside(id int) *turn {
+	if i := slices.IndexFunc(m.asides, func(a *turn) bool { return a.id == id }); i >= 0 {
+		return m.asides[i]
+	}
+	return nil
 }
 
 // newEntry starts an assistant turn's live entry.
@@ -103,6 +152,9 @@ func (m *Model) newEntry() *LiveEntry {
 
 // onChunk applies a pulled chunk and asks for the next one.
 func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
+	if a := m.aside(msg.id); a != nil {
+		return m.onAsideChunk(a, msg)
+	}
 	t := m.turn
 	if t == nil || msg.id != t.id {
 		return nil
@@ -170,11 +222,17 @@ func (m *Model) endTurn(state turnState, failure string) {
 }
 
 // interrupt stops the running turn; its stream ends with the context's
-// error, which finishes the turn as interrupted.
+// error, which finishes the turn as interrupted. With no turn running
+// it stops the side streams instead, so esc twice stops both.
 func (m *Model) interrupt() {
 	if m.turn != nil {
 		m.turn.interrupted = true
 		m.turn.cancel()
+		return
+	}
+	for _, a := range m.asides {
+		a.interrupted = true
+		a.cancel()
 	}
 }
 

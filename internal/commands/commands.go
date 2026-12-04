@@ -75,10 +75,41 @@ type Entry struct {
 	Args        []Arg  `json:"args"`
 	// Messages are the command's own copy, by key, as format strings.
 	Messages map[string]string `json:"messages"`
-	// MidTurn marks a command that is safe while a turn runs, such as a
-	// view or a theme change: it runs at once. Any other command typed
-	// while a turn runs waits in the shell's queue for its turn.
-	MidTurn bool `json:"mid_turn"`
+	// Class says whether the command runs at once while a turn runs or
+	// waits for it. Every catalogue entry sets it.
+	Class Class `json:"class"`
+}
+
+// Class is when a command typed while a turn runs gets to run.
+type Class uint8
+
+// Command classes. The zero value waits, so a command nobody classed
+// never cuts into a turn.
+const (
+	// ClassAfterTurn waits in the shell's queue for the turn to end and
+	// runs in order with the queued prompts: it sends to the
+	// conversation or changes its history.
+	ClassAfterTurn Class = iota
+	// ClassInstant runs at once, any time: it neither sends to the
+	// conversation nor changes its history or the running turn's
+	// settings, such as a view or a theme change.
+	ClassInstant
+)
+
+var classes = enum.New[Class]("command class", "after_turn", "instant")
+
+func (c Class) String() string                { return classes.Name(c) }
+func (c *Class) UnmarshalText(b []byte) error { return classes.Unmarshal(c, b) }
+
+// Waits reports whether a command of class c, typed while a turn runs,
+// waits for the turn to end.
+func (c Class) Waits() bool {
+	switch c {
+	case ClassInstant:
+		return false
+	case ClassAfterTurn:
+	}
+	return true
 }
 
 // Msg formats the message key. A missing key renders as the key itself,
@@ -106,9 +137,20 @@ func LoadCatalogue(fsys fs.FS) (Catalogue, error) {
 	if err := dec.Decode(&c); err != nil {
 		return nil, fmt.Errorf("commands: %s: %w", CatalogueFile, err)
 	}
+	// Every command decides its class: the zero value is the safe one,
+	// but a command left out of the decision is a mistake.
+	var classed map[Name]struct {
+		Class *Class `json:"class"`
+	}
+	if err := json.Unmarshal(raw, &classed); err != nil {
+		return nil, fmt.Errorf("commands: %s: %w", CatalogueFile, err)
+	}
 	for name, e := range c {
 		if e.Description == "" {
 			return nil, fmt.Errorf("commands: %s: %q needs a description", CatalogueFile, name)
+		}
+		if classed[name].Class == nil {
+			return nil, fmt.Errorf("commands: %s: %q needs a class (%s or %s)", CatalogueFile, name, ClassInstant, ClassAfterTurn)
 		}
 		for _, a := range e.Args {
 			if (a.Kind == ArgChoice) != (len(a.Choices) > 0) {
@@ -218,16 +260,18 @@ func (s *Set) Spec(name Name) (Spec, bool) {
 	return s.specs[i], true
 }
 
-// MidTurn reports whether the command line input may run while a turn
-// runs. A line that does not name a known command runs at once too, so
-// its error shows straight away.
-func (s *Set) MidTurn(input string) bool {
+// Class is the class of the command line input. A line that does not
+// name a known command is instant, so its error shows straight away.
+func (s *Set) Class(input string) Class {
 	name, _, err := Parse(input)
 	if err != nil {
-		return true
+		return ClassInstant
 	}
 	spec, ok := s.Spec(name)
-	return !ok || spec.MidTurn
+	if !ok {
+		return ClassInstant
+	}
+	return spec.Class
 }
 
 // argSep separates a command's name from its arguments.
