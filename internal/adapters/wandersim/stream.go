@@ -72,6 +72,15 @@ type usage struct {
 	} `json:"completion_tokens_details"`
 }
 
+// max returns the field-wise maximum of two reports.
+func (u usage) max(o usage) usage {
+	u.PromptTokens = max(u.PromptTokens, o.PromptTokens)
+	u.CompletionTokens = max(u.CompletionTokens, o.CompletionTokens)
+	u.PromptTokensDetails.CachedTokens = max(u.PromptTokensDetails.CachedTokens, o.PromptTokensDetails.CachedTokens)
+	u.CompletionTokensDetails.ReasoningTokens = max(u.CompletionTokensDetails.ReasoningTokens, o.CompletionTokensDetails.ReasoningTokens)
+	return u
+}
+
 // toDomain maps the count onto domain.Usage, where output and thinking
 // are disjoint and both priced at the output rate: reasoning tokens are
 // taken out of completion_tokens so they are not counted twice. A
@@ -120,7 +129,10 @@ type decoder struct {
 	calls    []*pendingCall
 	finish   string
 	finished bool
-	usage    *domain.Usage
+	// usage is the total emitted so far; nil until the API reports one.
+	usage *domain.Usage
+	// seen folds every usage report the API sent.
+	seen usage
 	// called counts the tool calls emitted.
 	called int
 	// text and thinking estimate usage when the API reports none.
@@ -188,11 +200,43 @@ func (d *decoder) event(data string) bool {
 		}
 	}
 	if c.Usage != nil {
-		u := c.Usage.toDomain()
-		d.usage = &u
-		return d.yield(domain.UsageChunk{Usage: u}, nil)
+		return d.report(*c.Usage)
 	}
 	return true
+}
+
+// report folds one usage report in. Reports in a stream are running
+// totals, not increments, and the API may repeat one: wandersim sends
+// the final count on the last content chunk and again on a trailing
+// chunk with no choices, the second without the token details. Each
+// field keeps the largest value seen, and only the growth since the
+// last report is emitted, so the Accumulator's sum is the true total
+// however many reports arrive.
+func (d *decoder) report(u usage) bool {
+	d.seen = d.seen.max(u)
+	total := d.seen.toDomain()
+	var before domain.Usage
+	if d.usage != nil {
+		before = *d.usage
+	}
+	d.usage = &total
+	grown := growth(before, total)
+	if grown == (domain.Usage{}) {
+		return true
+	}
+	return d.yield(domain.UsageChunk{Usage: grown}, nil)
+}
+
+// growth is how much each field rose from before to after. A field that
+// fell, which happens when a later report splits reasoning out of the
+// completion count, contributes nothing rather than a negative count.
+func growth(before, after domain.Usage) domain.Usage {
+	return domain.Usage{
+		InputTokens:       max(after.InputTokens-before.InputTokens, 0),
+		CachedInputTokens: max(after.CachedInputTokens-before.CachedInputTokens, 0),
+		OutputTokens:      max(after.OutputTokens-before.OutputTokens, 0),
+		ThinkingTokens:    max(after.ThinkingTokens-before.ThinkingTokens, 0),
+	}
 }
 
 // delta forwards reasoning and text as they arrive and buffers tool

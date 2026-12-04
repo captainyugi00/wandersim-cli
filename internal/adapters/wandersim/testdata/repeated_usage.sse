@@ -1,0 +1,8 @@
+data: {"id":"c1","object":"chat.completion.chunk","model":"glm-5.3-flash","choices":[{"index":0,"delta":{"role":"assistant","content":""},"finish_reason":null}]}
+
+data: {"id":"c1","object":"chat.completion.chunk","model":"glm-5.3-flash","choices":[{"index":0,"delta":{"index":0,"content":"pong"},"finish_reason":"stop","logprobs":null}],"usage":{"prompt_tokens":142,"total_tokens":145,"completion_tokens":3,"prompt_tokens_details":{"cached_tokens":40},"completion_tokens_details":{"reasoning_tokens":0},"cost":0}}
+
+data: {"choices":[],"object":"chat.completion.chunk","usage":{"completion_tokens":3,"prompt_tokens":142,"total_tokens":145,"cost":0},"model":"glm-5.3-flash"}
+
+data: [DONE]
+
