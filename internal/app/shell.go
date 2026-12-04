@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync/atomic"
 	"time"
 
@@ -196,7 +197,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	rew.ctl = ctl
 	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace))
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys)
 	if err != nil {
 		return nil, err
 	}
@@ -326,8 +327,9 @@ func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), er
 // implementation here and its entry in assets/data/commands.json.
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
-	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost,
+	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost, keys tui.Keymap,
 ) (*commands.Set, error) {
+	swarmsKey := strings.Join(keys.ViewKeys(commands.ViewSwarms), "/")
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -344,6 +346,9 @@ func newCommands(
 	if err != nil {
 		return nil, err
 	}
+	agents := agentsHost{Roster: rt.roster, mail: rt.mail, trees: trees}
+	flows := &workflowsHost{worlds: worlds, live: rt.roster, events: rt.events, clock: rt.clock, agents: agents}
+	agentsLayout := commands.AgentsLayout{Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows}
 	panel := commands.Panel{Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std()}
 	var set *commands.Set
 	set, err = commands.NewSet(cat,
@@ -371,15 +376,18 @@ func newCommands(
 		commands.Context(ctl, commands.Grid{Cols: cfg.UI.ContextGrid.Cols, Rows: cfg.UI.ContextGrid.Rows}),
 		commands.Usage(meterReading{rt.meter, cfg.Runtime.MemoryBudget}, panel),
 		commands.World(worlds, worlds.limits()),
-		commands.Agents(agentsHost{Roster: rt.roster, mail: rt.mail, trees: trees}, commands.AgentsLayout{
-			Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows,
-		}),
+		commands.Workflows(flows, flows.layout(cfg, swarmsKey)),
+		commands.Agents(agents, agentsLayout),
 		commands.Update(up, panel),
 		commands.Login(rt.keys, rt.keyCheck(), account(cfg)),
 		commands.Logout(rt.keys, account(cfg)),
 		commands.Status(status, secrets, panel),
 	)
 	worlds.focus = func(ctx context.Context, id domain.AgentID) commands.Outcome { return commands.Focus(ctx, set, id) }
+	flows.focus = func(host commands.AgentsHost, id domain.AgentID) commands.Outcome {
+		spec, _ := set.Spec(commands.AgentsName)
+		return commands.FocusView(host, spec, agentsLayout, id)
+	}
 	return set, err
 }
 

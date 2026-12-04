@@ -33,6 +33,11 @@ func (m *Model) viewKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd, b
 	if bound && act == ActQuit {
 		return nil, false
 	}
+	if a, ok := m.panel.(commands.Actor); ok {
+		if va, bound := m.opts.Keys.ResolveView(msg.String()); bound && a.Act(va) {
+			return m.preview(), true
+		}
+	}
 	if nav, ok := navFor[act]; ok && bound {
 		out, done := m.panel.Nav(m.opts.context(), nav)
 		if done {

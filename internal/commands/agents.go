@@ -52,15 +52,10 @@ func Agents(host AgentsHost, lay AgentsLayout) Command {
 			}
 			return Notice{Text: spec.Msg("sent_to", id), Tone: kit.ToneMuted}
 		}
-		v := newAgentsView(host, spec, lay)
 		if id != "" {
-			if _, ok := host.Get(id); !ok {
-				return Notice{Text: spec.Msg("unknown", id), Tone: kit.ToneDanger}
-			}
-			v.focus(id)
-			v.direct = true
+			return FocusView(host, spec, lay, id)
 		}
-		return Open{View: v}
+		return Open{View: newAgentsView(host, spec, lay)}
 	}}
 }
 
@@ -412,6 +407,18 @@ func livenessTone(l domain.Liveness) kit.Tone {
 		return kit.ToneDim
 	}
 	return kit.ToneMuted
+}
+
+// FocusView opens the live focus view of agent id in host directly, as
+// /agents <agent> does with the live roster: esc closes it.
+func FocusView(host AgentsHost, spec Spec, lay AgentsLayout, id domain.AgentID) Outcome {
+	if _, ok := host.Get(id); !ok {
+		return Notice{Text: spec.Msg("unknown", id), Tone: kit.ToneDanger}
+	}
+	v := newAgentsView(host, spec, lay)
+	v.focus(id)
+	v.direct = true
+	return Open{View: v}
 }
 
 // Focus returns the outcome that opens /agents on agent, for other

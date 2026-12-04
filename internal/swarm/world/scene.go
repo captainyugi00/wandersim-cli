@@ -34,7 +34,13 @@ type SceneOptions struct {
 	Plan *Plan
 	// Source adds events of its own, such as the demo's.
 	Source Source
+	// Accept, when set, keeps only the feed's events it returns true
+	// for, such as one swarm run's out of the whole bus.
+	Accept func(domain.Event) bool
 }
+
+// accepts reports whether the scene shows e.
+func (o SceneOptions) accepts(e domain.Event) bool { return o.Accept == nil || o.Accept(e) }
 
 // Scene is a world on screen: it drains the feed on every tick, steps
 // the world at the capped frame rate, and renders through a pixel
@@ -122,8 +128,10 @@ func (s *Scene) drain(now time.Time) int {
 			if !ok {
 				return n
 			}
-			s.world.Apply(e)
-			n++
+			if s.opts.accepts(e) {
+				s.world.Apply(e)
+				n++
+			}
 			continue
 		default:
 		}
@@ -150,20 +158,34 @@ func (s *Scene) Animating() bool {
 // Wait blocks until an event arrives, the scene closes or ctx ends. It
 // reports whether the shell should tick again.
 func (s *Scene) Wait(ctx context.Context) bool {
-	select {
-	case e, ok := <-s.opts.Feed:
-		if !ok {
+	for {
+		select {
+		case e, ok := <-s.opts.Feed:
+			if !ok {
+				return false
+			}
+			if !s.opts.accepts(e) {
+				continue
+			}
+			s.mu.Lock()
+			s.pending = append(s.pending, e)
+			s.mu.Unlock()
+			return true
+		case <-s.stop:
+			return false
+		case <-ctx.Done():
 			return false
 		}
-		s.mu.Lock()
-		s.pending = append(s.pending, e)
-		s.mu.Unlock()
-		return true
-	case <-s.stop:
-		return false
-	case <-ctx.Done():
-		return false
 	}
+}
+
+// Prime applies events at once, before the first frame: the state a
+// scene opened late starts from.
+func (s *Scene) Prime(events []domain.Event) {
+	for _, e := range events {
+		s.world.Apply(e)
+	}
+	s.version++
 }
 
 // Close releases the feed and wakes a pending Wait.
@@ -180,6 +202,13 @@ func (s *Scene) Close() {
 func (s *Scene) Select(delta int) {
 	s.world.Select(delta)
 	s.version++
+}
+
+// Pick selects agent id, if the world has it.
+func (s *Scene) Pick(id domain.AgentID) {
+	if s.world.Pick(id) {
+		s.version++
+	}
 }
 
 // Selected is the selected agent, or "" when none is.
@@ -216,6 +245,16 @@ func (s *Scene) worldRows(height int) (rows int, dialogue bool) {
 		return min(cfg.Rows, avail), true
 	}
 	return max(1, min(cfg.Rows, height-censusRows)), false
+}
+
+// Height is how many lines Lines renders in height rows (0: the
+// configured size).
+func (s *Scene) Height(height int) int {
+	rows, dialogue := s.worldRows(height)
+	if dialogue {
+		return rows + s.chromeRows()
+	}
+	return rows + censusRows
 }
 
 // censusRows is the census line above the world.

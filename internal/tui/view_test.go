@@ -81,6 +81,45 @@ func openView(t *testing.T, open func() commands.View) (*Model, *int) {
 	return m, &refreshed
 }
 
+// actorView takes the swarms key while it wants it.
+type actorView struct {
+	listView
+	acts []commands.ViewAction
+	pass bool
+}
+
+func (v *actorView) Act(a commands.ViewAction) bool {
+	if v.pass {
+		return false
+	}
+	v.acts = append(v.acts, a)
+	return true
+}
+
+func TestViewKeysGoToActors(t *testing.T) {
+	v := &actorView{}
+	m, _ := openView(t, func() commands.View { return v })
+	keys := m.opts.Keys.ViewKeys(commands.ViewSwarms)
+	if len(keys) == 0 {
+		t.Fatal("the keymap binds the swarms key")
+	}
+	press(m, keys[0])
+	if len(v.acts) != 1 || v.acts[0] != commands.ViewSwarms || v.typed != "" {
+		t.Fatalf("the bound key is the view's action, not text: %v %q", v.acts, v.typed)
+	}
+	v.pass = true
+	press(m, keys[0])
+	if v.typed != keys[0] {
+		t.Fatalf("a view that passes gets the key as text: %q", v.typed)
+	}
+	plain := &listView{}
+	m, _ = openView(t, func() commands.View { return plain })
+	press(m, keys[0])
+	if plain.typed != keys[0] {
+		t.Fatal("views without actions type the key")
+	}
+}
+
 // pagedView records the pages and wheel scrolls it is given.
 type pagedView struct {
 	listView

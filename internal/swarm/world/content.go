@@ -107,6 +107,14 @@ type DemoText struct {
 	Handoffs   []string   `json:"handoffs"`
 	Failures   []string   `json:"failures"`
 	FailRate   float64    `json:"fail_rate"`
+	// Tokens caps the tokens one made-up model call spends, at
+	// MicrosPerMTok micro-dollars per million; zero spends none.
+	Tokens        int64 `json:"tokens"`
+	MicrosPerMTok int64 `json:"micros_per_mtok"`
+	// Run labels a demo swarm by its number; Task is what it claims to
+	// do.
+	Run  string `json:"run"`
+	Task string `json:"task"`
 }
 
 type contentFile struct {

@@ -413,6 +413,21 @@ func (w *World) Select(delta int) {
 	w.busy = true
 }
 
+// Pick selects agent id and reports whether the selection changed.
+func (w *World) Pick(id domain.AgentID) bool {
+	a, ok := w.agents[id]
+	if !ok || a == w.selected {
+		return false
+	}
+	if prev := w.selected; prev != nil {
+		prev.room.dirty = true
+	}
+	w.selected = a
+	a.room.dirty = true
+	w.busy = true
+	return true
+}
+
 // ToggleThinking shows or hides thinking in the dialogue box.
 func (w *World) ToggleThinking() { w.showThinking = !w.showThinking }
 

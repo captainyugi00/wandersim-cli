@@ -55,6 +55,10 @@ func (c Config) Validate() error {
 		v.fail("ui.queue.drain", "unknown drain policy")
 	}
 	v.statusBar("ui.status_bar", c.UI.StatusBar)
+	v.positive("ui.workflows.side_min_width", c.UI.Workflows.SideMinWidth)
+	v.between("ui.workflows.list_ratio", c.UI.Workflows.ListRatio, minRatio, maxRatio)
+	v.positive("ui.workflows.list_min_rows", c.UI.Workflows.ListMinRows)
+	v.positive("ui.workflows.selector_width", c.UI.Workflows.SelectorWidth)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

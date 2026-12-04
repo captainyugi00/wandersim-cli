@@ -103,6 +103,33 @@ type Scroller interface {
 	Scroll(lines int) bool
 }
 
+// ViewAction is a key a view binds for itself, beyond navigation and
+// paging: the keymap's "views" section names its keys, so a view never
+// hardcodes one.
+type ViewAction uint8
+
+// View actions.
+const (
+	// ViewSwarms opens or closes a view's swarm selector.
+	ViewSwarms ViewAction = iota
+)
+
+var viewActions = enum.New[ViewAction]("view action", "swarms")
+
+func (a ViewAction) String() string                { return viewActions.Name(a) }
+func (a *ViewAction) UnmarshalText(b []byte) error { return viewActions.Unmarshal(a, b) }
+
+// ViewActions lists every view action.
+func ViewActions() []ViewAction { return viewActions.All() }
+
+// Actor is a view with keys of its own. The shell offers it a bound
+// view action before treating the key as typed text; Act reports
+// whether the view used it (a view may pass, for instance while its
+// input takes text).
+type Actor interface {
+	Act(a ViewAction) bool
+}
+
 // Clicker is a view that reacts to a click on one of its lines.
 type Clicker interface {
 	Click(ctx context.Context, line int) (out Outcome, done bool)

@@ -1,0 +1,20 @@
+// workflows swarm 3  running  4 agents · 3 active · 1 done · 0 failed · 1m · $0.0005 swarm 3 of 3
+╭──────────────────────────────────────────────────────────────────────────╮     layer    status       live   time  tokens  cost      doing           
+│ ○ ○ ○                          swarms (3)                            [x] │-01  layer-1   working     stale  1m    100     $0.00005  patch the parser
+├──────────────────────────────────────────────────────────────────────────┤-03  layer-1   done        live   0s    300     $0.00015  patch the parser
+│   swarm 1   running   4 agents · 3 active · 0 failed  1m                 │-02  layer-2   verifying   live   1m    200     $0.0001   patch the parser
+│   swarm 2   running   4 agents · 3 active · 0 failed  1m                 │-04  layer-2   working     live   1m    400     $0.0002   patch the parser
+│ › swarm 3   running   4 agents · 3 active · 0 failed  1m                 │
+╰──────────────────────────────────────────────────────────────────────────╯
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+~                                                                  │
+  ↑↓ swarm · enter shows it · esc closes
