@@ -247,7 +247,6 @@
     "project_dir": ".wandersim/prompts",
     "default": "",
     "assign": {},
-    "dismissed": [],
     "editor": {
       "windows": ["notepad"],
       "default": ["vi"]

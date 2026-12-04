@@ -1,0 +1,24 @@
+{
+  "families": [
+    {
+      "programs": ["powershell"],
+      "name": "Windows PowerShell 5.1",
+      "syntax": "Use PowerShell, not POSIX: Get-ChildItem -Recurse -Filter, Select-String, Get-Content, Measure-Object -Line, Select-Object -First. There is no find, wc, grep, head or sort -u, and 5.1 has no && or ||: chain with ; and test $?."
+    },
+    {
+      "programs": ["pwsh"],
+      "name": "PowerShell 7",
+      "syntax": "Use PowerShell, not POSIX: Get-ChildItem -Recurse -Filter, Select-String, Get-Content, Measure-Object -Line; there is no find, wc, grep, head or sort -u. && and || work."
+    },
+    {
+      "programs": ["cmd"],
+      "name": "cmd.exe",
+      "syntax": "Use cmd.exe syntax: dir /s /b, findstr, type, %VAR%; chain with & or &&."
+    },
+    {
+      "programs": ["sh", "bash", "zsh", "dash", "ash", "ksh"],
+      "name": "POSIX sh",
+      "syntax": "Use POSIX sh: find, grep, wc, sed, pipes, && and $(...)."
+    }
+  ]
+}

@@ -138,6 +138,10 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
+	env, err := newEnvironment(ctx, rt, trees, d.Workspace)
+	if err != nil {
+		return nil, err
+	}
 	rules := permission.NewRuleSet(cfg.Permissions)
 	perms := newPermissions(rules, config.File{Path: d.Settings}, toolset.For(mainAgent).Specs())
 	// Step agents can write to the main agent too; their letters join
@@ -158,7 +162,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		conv := &chat.Conversation{
 			Session: sess, Provider: rt.provider, Agent: mainAgent, Events: rt.events, Clock: rt.clock, IDs: rt.ids,
 			Prompts: builtin, Tools: permission.Guard(toolset.Consenting(sess.ID(), mainAgent, gate), gate, mainAgent),
-			Inbox: mainBox,
+			Inbox: mainBox, Env: env.at(""),
 		}
 		return control.Binding{ID: sess.ID(), Conv: conv, Store: sess, Close: sess.Close}
 	}
@@ -181,7 +185,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	settings := chat.Settings{Model: model, Effort: cfg.Model.Effort, MaxSteps: cfg.Swarm.MaxSteps}
 	ctl = control.New(bind(sess), rt.gov, rt.models, settings, control.Options{
 		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
-		Restore: rew.restore, Prompt: book.System, Warn: book.Warn,
+		Restore: rew.restore, Prompt: book.System,
 	})
 	facts := statusFacts{
 		workspace: d.Workspace, trees: trees, roster: rt.roster, procs: rt.procs, backend: apiBackend{mode: cfg.API.Provider, keys: rt.keys},
@@ -192,7 +196,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		set := ctl.Settings()
 		in := tui.Info{
 			Model: string(set.Model.ID), Session: ctl.Name(), Goal: set.Goal, Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
-			Context: ctl.ContextUsed(), NoPrompt: set.Warn, NoKey: noKey(ctx, cfg.API.Provider, rt.keys),
+			Context: ctl.ContextUsed(), NoKey: noKey(ctx, cfg.API.Provider, rt.keys),
 		}
 		facts.fill(&in)
 		return in
@@ -225,6 +229,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		},
 		settings: func() chat.Settings { return swarmSettings(ctl.Settings(), cfg.Swarm) },
 		prompts:  builtin,
+		env:      env.at,
 	})
 	if err != nil {
 		return nil, err
@@ -317,7 +322,7 @@ func (k *toolkit) rooted(dir string, cps fsbroker.Checkpointer) (*tools.Set, *fs
 	if err != nil {
 		return nil, nil, err
 	}
-	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools, k.rt.procs)), k.shared...)
+	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools, k.rt.procs, k.rt.host)), k.shared...)
 	set, err := tools.NewSet(k.cat, all...)
 	if err != nil {
 		_ = br.Close()

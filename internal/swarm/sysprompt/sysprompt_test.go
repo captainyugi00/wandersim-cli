@@ -130,30 +130,6 @@ func TestAssignAndDefault(t *testing.T) {
 	}
 }
 
-func TestWarnAndDismiss(t *testing.T) {
-	b, s := book(t, config.Prompts{Dismissed: []domain.ModelID{"kimi"}}, domain.Prompt{Name: "coder", Body: "C"})
-	if !b.Warn("glm") || b.Warn("kimi") {
-		t.Fatal("warn unless dismissed")
-	}
-	if err := b.Assign("glm", "coder"); err != nil || b.Warn("glm") {
-		t.Fatal("a prompt ends the warning")
-	}
-	s.fail = true
-	if err := b.Dismiss("deepseek"); !errors.Is(err, errDisk) || !b.Warn("deepseek") {
-		t.Fatal("a failed save keeps warning")
-	}
-	s.fail = false
-	if err := b.Dismiss("deepseek"); err != nil || b.Warn("deepseek") {
-		t.Fatal(err)
-	}
-	if got := s.saved[dismissedKey].([]domain.ModelID); !slices.Equal(got, []domain.ModelID{"kimi", "deepseek"}) {
-		t.Fatalf("saved %v", got)
-	}
-	if err := b.Dismiss("deepseek"); err != nil {
-		t.Fatal("dismissing twice is a no-op")
-	}
-}
-
 func TestCreateAndDelete(t *testing.T) {
 	ctx := context.Background()
 	b, s := book(t, config.Prompts{Default: "shared", Assign: map[domain.ModelID]domain.PromptName{"glm": "shared"}},

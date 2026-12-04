@@ -98,7 +98,6 @@
   "queue_more": "+%d more",
   "queue_full": "the queue is full at %d · %s drops the last",
   "no_editor": "no editor is set · set $EDITOR or prompts.editor",
-  "no_prompt": "%s has no system prompt · /prompts sets one or dismisses this",
   "no_key": "no API key · nothing runs · /login or set %s",
   "welcome_login": "// no API key: prompts will not run until you sign in. /login signs in, or set %s. no account yet? %s",
   "header_mock": "MOCK",

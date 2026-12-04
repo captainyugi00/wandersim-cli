@@ -27,8 +27,6 @@ type PromptHost interface {
 	SetDefault(name domain.PromptName) error
 	Create(ctx context.Context, name domain.PromptName, body string) (domain.Prompt, error)
 	Delete(ctx context.Context, name domain.PromptName) error
-	// Dismiss turns off the missing-prompt warning for a model.
-	Dismiss(model domain.ModelID) error
 	// Model is the current model.
 	Model() domain.Model
 }
@@ -43,7 +41,8 @@ type PromptBrowser struct {
 	Where string
 }
 
-// Prompts browses the prompt library and assigns prompts to models. With
+// Prompts browses the prompt library and assigns prompts to models. A
+// model's prompt adds to the built-in one. With
 // an action it creates, edits or deletes a prompt, assigns one to the
 // current model, or sets the default. New and edit open the prompt in
 // the user's editor.
@@ -60,12 +59,6 @@ func Prompts(host PromptHost, b PromptBrowser) Command {
 			return Open{View: v}
 		case "assign":
 			return assignPrompt(host, spec, name)
-		case "dismiss":
-			model := host.Model().ID
-			if err := host.Dismiss(model); err != nil {
-				return failed(err)
-			}
-			return Notice{Text: spec.Msg("dismissed", model), Tone: kit.ToneMuted}
 		case "default":
 			if err := host.SetDefault(name); err != nil {
 				return failed(err)
@@ -219,7 +212,7 @@ func (v *promptsView) current(k *kit.Kit) string {
 	p, ok := v.host.For(model)
 	switch {
 	case !ok:
-		return k.Paint(kit.ToneDanger, v.spec.Msg("model_none", model))
+		return k.Paint(kit.ToneMuted, v.spec.Msg("model_none", model))
 	case v.host.Assigned(model) == "":
 		return k.Paint(kit.ToneMuted, v.spec.Msg("model_default", model, p.Name))
 	}

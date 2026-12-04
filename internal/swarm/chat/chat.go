@@ -36,16 +36,17 @@ var ErrStepLimit = errors.New("chat: turn exceeded its step limit")
 type Settings struct {
 	Model  domain.Model
 	Effort domain.Effort
-	// Prompt is the system prompt the user chose for the model, sent
-	// first and as written; empty means none.
+	// Prompt is the system prompt the user chose for the model, sent as
+	// written after the built-in one; empty means none.
 	Prompt string
 	// System is what the CLI adds after it: the runtime manual.
 	System   string
 	MaxSteps int
 	// Goal is the session's goal, kept in the system prompt.
 	Goal string
-	// Warn tells the model the user chose no system prompt for it.
-	Warn bool
+	// Env is the environment block: the conversation fills it from Env
+	// once per turn, so it is current and stays the same for the turn.
+	Env string
 }
 
 // Conversation is one agent talking to one model inside a session.
@@ -59,6 +60,9 @@ type Conversation struct {
 	IDs      ports.IDSource
 	// Prompts frame what the CLI adds to requests, such as the goal.
 	Prompts Prompts
+	// Env, when set, describes where the agent runs (OS, shell,
+	// directory, git, date, model) for the system prompt.
+	Env func(ctx context.Context, model domain.ModelID) string
 	// Inbox, when set, is the agent's mailbox. Its letters join the
 	// conversation at turn boundaries: before each model call, and after
 	// an answer, which then continues the turn.
@@ -108,7 +112,7 @@ func (c *Conversation) Footprint(ctx context.Context, s Settings) (domain.Footpr
 	if err != nil {
 		return domain.Footprint{}, err
 	}
-	return c.request(s, domain.Context(history)).Footprint(), nil
+	return c.request(c.current(ctx, s), domain.Context(history)).Footprint(), nil
 }
 
 // Spend meters usage no stored message carries, such as a swarm's
@@ -120,6 +124,7 @@ func (c *Conversation) Spend(s Settings, u domain.Usage) { c.Session.Spend(c.Age
 // offered and nothing is stored; the call's usage is metered.
 func (c *Conversation) Aside(ctx context.Context, s Settings, instruction string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
+		s = c.current(ctx, s)
 		_, history, err := c.Session.Transcript(ctx)
 		if err != nil {
 			yield(nil, err)
@@ -148,6 +153,7 @@ func (c *Conversation) Aside(ctx context.Context, s Settings, instruction string
 // Send runs a turn for the user's text under settings s.
 func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
+		s = c.current(ctx, s)
 		_, history, err := c.Session.Transcript(ctx)
 		if err != nil {
 			yield(nil, err)

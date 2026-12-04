@@ -61,9 +61,6 @@ type Options struct {
 	// Prompt returns the system prompt the user chose for a model; empty
 	// means none. Nil keeps the starting settings' prompt.
 	Prompt func(model domain.ModelID) string
-	// Warn reports whether the model must be told it runs without a
-	// system prompt. Nil never warns.
-	Warn func(model domain.ModelID) bool
 }
 
 // ErrNoTurn is returned when a rewind names no prompt in the context.
@@ -171,9 +168,6 @@ func (c *Controller) Settings() chat.Settings {
 	c.mu.Unlock()
 	if c.opts.Prompt != nil {
 		s.Prompt = c.opts.Prompt(s.Model.ID)
-	}
-	if c.opts.Warn != nil {
-		s.Warn = c.opts.Warn(s.Model.ID)
 	}
 	return s
 }

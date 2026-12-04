@@ -101,7 +101,11 @@ func NewSet(cat Catalogue, impls ...Tool) (*Set, error) {
 		if err := s.reg.Register(t.Name(), t); err != nil {
 			return nil, err
 		}
-		s.specs = append(s.specs, domain.ToolSpec{Name: t.Name(), Description: e.Description, Schema: e.Schema, Effect: e.Effect, PerSite: e.PerSite})
+		desc := e.Description
+		if d, ok := t.(described); ok {
+			desc = d.describe(desc)
+		}
+		s.specs = append(s.specs, domain.ToolSpec{Name: t.Name(), Description: desc, Schema: e.Schema, Effect: e.Effect, PerSite: e.PerSite})
 	}
 	for name := range cat {
 		if !s.reg.Has(name) {
@@ -222,6 +226,13 @@ func (t callTool[A]) Name() domain.ToolName { return t.name }
 
 func (t callTool[A]) Run(ctx context.Context, c Call) (string, error) {
 	return decoded(c, func(a A) (string, error) { return t.run(ctx, c, a) })
+}
+
+// described is a tool whose description depends on where it runs: its
+// catalogue description is a format that describe fills.
+type described struct {
+	Tool
+	describe func(catalogue string) string
 }
 
 // decoded decodes c's arguments and passes them to fn.

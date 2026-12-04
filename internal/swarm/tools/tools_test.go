@@ -92,7 +92,7 @@ func everyTool(t *testing.T, br *fsbroker.Broker, dir string, cfg config.Tools) 
 		t.Fatal(err)
 	}
 	browser := Browser(BrowserOptions{Browser: newFakeBrowser(scripts), Slots: free{}, Scripts: scripts, Config: config.Defaults().Browser})
-	return append(append(append(Files(br, cfg), Shell(dir, free{}, cfg, nil)), Self(rt)...), browser...)
+	return append(append(append(Files(br, cfg), Shell(dir, free{}, cfg, nil, nativeHost(t, cfg))), Self(rt)...), browser...)
 }
 
 func call(t *testing.T, s *Set, name domain.ToolName, args any) domain.ToolResult {

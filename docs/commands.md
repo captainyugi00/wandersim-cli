@@ -420,17 +420,20 @@ are the shell's `page_up`, `page_down`, `home` and `end` bindings in
 
 ## System prompts
 
-Each model runs with a system prompt the user writes. Prompts are
-markdown files, one per prompt, named `<name>.md`:
+Every model runs the CLI's built-in system prompt
+(`assets/data/system.md`): who the agent is, how it works, and where it
+runs. Prompts the user writes add to it; they never replace it. User
+prompts are markdown files, one per prompt, named `<name>.md`:
 
 - `~/.wandersim/prompts` (`prompts.dir`, under the state directory)
 - `.wandersim/prompts` in the workspace (`prompts.project_dir`); a
   project prompt wins over a user prompt of the same name
 
 A file may open with front matter between `---` lines carrying `name:`
-and `description:`. The rest is the prompt, sent first and as written.
-The CLI only appends its generated runtime manual (`swarm/manual`) and
-the session goal, if any.
+and `description:`. The rest is the prompt, sent as written right after
+the built-in one, before the runtime manual (`swarm/manual`), the
+environment block and the session goal (see docs/architecture.md,
+"System prompt").
 
 `/prompts` lists the library with a preview of the prompt under the
 cursor and says which prompt the current model runs with. `enter`
@@ -444,7 +447,6 @@ takes it away. Typing filters.
 | `/prompts delete <name>` | deletes it; models that used it lose it |
 | `/prompts assign [name]` | gives the current model the prompt; no name takes it away |
 | `/prompts default [name]` | the prompt of models without their own; no name clears it |
-| `/prompts dismiss` | stops warning that the current model has no prompt |
 
 The editor is `$VISUAL`, else `$EDITOR`, else `prompts.editor` for the
 OS. The shell hands it the terminal and rereads the library when it
@@ -452,13 +454,9 @@ exits. Assignments (`prompts.assign`, model to prompt) and the default
 (`prompts.default`) are saved to the settings file. The prompt follows
 the active model, so `/model` and `/resume` switch it too.
 
-Running without a prompt is never silent. While the active model has
-none (no prompt of its own and no default), a banner above the prompt
-names the model and points at `/prompts`, and the request carries the
-`no_prompt` notice from `prompts.json`, so the agent tells the user in
-its first reply. Both stop once a prompt is assigned, or after
-`/prompts dismiss`, which turns the warning off for the current model
-and saves that in `prompts.dismissed`.
+A model without a prompt of its own or a default runs the built-in
+prompt alone, and nothing warns about it. The former `prompts.dismissed`
+setting is ignored, with a warning at startup.
 
 ## MCP servers
 

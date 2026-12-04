@@ -2,7 +2,8 @@
 // system prompt: what the CLI is, the middleware it runs on, its tools,
 // its limits and the user's commands. The prose is an embedded template;
 // every list and number comes from the registries and the config, so the
-// manual is generated, never maintained by hand.
+// manual is generated, never maintained by hand. It also renders the
+// environment block (Env): where an agent runs, refreshed every turn.
 package manual
 
 import (
@@ -36,12 +37,15 @@ type Data struct {
 type Manual struct{ t *template.Template }
 
 // Load parses the template from the assets.
-func Load(fsys fs.FS) (Manual, error) {
-	raw, err := fs.ReadFile(fsys, File)
+func Load(fsys fs.FS) (Manual, error) { return parse(fsys, File) }
+
+// parse reads and parses the template file name.
+func parse(fsys fs.FS, name string) (Manual, error) {
+	raw, err := fs.ReadFile(fsys, name)
 	if err != nil {
 		return Manual{}, err
 	}
-	t, err := template.New(File).Option("missingkey=error").Parse(string(raw))
+	t, err := template.New(name).Option("missingkey=error").Parse(string(raw))
 	if err != nil {
 		return Manual{}, fmt.Errorf("manual: %w", err)
 	}
@@ -49,9 +53,12 @@ func Load(fsys fs.FS) (Manual, error) {
 }
 
 // Render generates the manual for d.
-func (m Manual) Render(d Data) (string, error) {
+func (m Manual) Render(d Data) (string, error) { return m.render(d) }
+
+// render executes the template over data, trimmed.
+func (m Manual) render(data any) (string, error) {
 	var b strings.Builder
-	if err := m.t.Execute(&b, d); err != nil {
+	if err := m.t.Execute(&b, data); err != nil {
 		return "", fmt.Errorf("manual: %w", err)
 	}
 	return strings.TrimSpace(b.String()), nil

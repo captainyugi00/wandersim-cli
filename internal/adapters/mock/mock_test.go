@@ -229,9 +229,9 @@ func TestNewValidates(t *testing.T) {
 }
 
 func TestNotesOpenTheFirstReply(t *testing.T) {
-	notes, err := LoadNotes(assets.FS())
-	if err != nil || len(notes) == 0 {
-		t.Fatalf("%v %v", notes, err)
+	// The shipped scenes need no notes; they must still load.
+	if _, err := LoadNotes(assets.FS()); err != nil {
+		t.Fatal(err)
 	}
 	p, err := New(Options{Scenes: []Scene{{Name: "f", Text: "answer"}}, Notes: []Note{{When: "no prompt", Text: "heads up"}}, IDs: &seqIDs{}})
 	if err != nil {

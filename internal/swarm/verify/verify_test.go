@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"testing"
@@ -227,7 +228,7 @@ func TestShellRunner(t *testing.T) {
 		if dir == "" {
 			dir = shared
 		}
-		return tools.Shell(dir, slots{}, cfg, nil)
+		return tools.Shell(dir, slots{}, cfg, nil, tools.Host{Argv: cfg.ShellFor(runtime.GOOS)})
 	})
 	v := Commands(map[string]string{"build": "echo built"}, r)[0]
 	if got := v.Verify(context.Background(), Target{Agent: "a"}, nil); !got.Passed {

@@ -3,6 +3,5 @@
   "btw": "A side question from the user, asked while the work goes on. Answer it briefly, using the conversation so far for context. Neither the question nor your answer will be kept in the conversation. Do not call tools.",
   "goal": "The user's goal for this session: %s\nKeep it in view. Prefer steps that move toward it, and say so when a request seems to lead away from it.",
   "mail_user": "The user joined your conversation while you work and says: %s\nAnswer them briefly, take what they say into account, and carry on with your task.",
-  "mail_peer": "A message from agent %s, sent while you work: %s\nTake it into account and carry on with your task; reply with send_message if it needs an answer.",
-  "no_prompt": "Notice: the user has not chosen a system prompt for the model %s. In your first reply, tell the user in one short sentence, and say that /prompts lets them write one and assign it to this model."
+  "mail_peer": "A message from agent %s, sent while you work: %s\nTake it into account and carry on with your task; reply with send_message if it needs an answer."
 }
