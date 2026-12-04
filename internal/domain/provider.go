@@ -23,3 +23,6 @@ func (m ProviderMode) String() string                { return providerModes.Name
 func (m ProviderMode) Valid() bool                   { return providerModes.Valid(m) }
 func (m ProviderMode) MarshalText() ([]byte, error)  { return []byte(m.String()), nil }
 func (m *ProviderMode) UnmarshalText(b []byte) error { return providerModes.Unmarshal(m, b) }
+
+// ProviderModes lists every provider mode, in order.
+func ProviderModes() []ProviderMode { return providerModes.All() }

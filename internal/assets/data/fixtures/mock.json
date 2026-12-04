@@ -30,8 +30,8 @@
     {
       "name": "default",
       "match": [],
-      "thinking": "No specific intent detected. Answer briefly and explain that responses are scripted until the wandersim API is connected.",
-      "text": "This answer comes from the **mock provider**: it streams scripted thinking and text token by token, so the interface behaves exactly as it will with a real model.\n\nOnce the wandersim API is wired in, the same stream carries real output with no UI changes."
+      "thinking": "No specific intent detected. Answer briefly and explain that responses are scripted because api.provider is mock.",
+      "text": "This answer comes from the **mock provider**: it streams scripted thinking and text token by token, so the interface behaves exactly as it will with a real model.\n\nIt answers only because `api.provider` is set to `mock`; the default, `wandersim`, sends every prompt to the real model."
     }
   ]
 }

@@ -251,6 +251,44 @@ func TestNotReadyRunsNothing(t *testing.T) {
 	}
 }
 
+// thinkingPlanner streams a thought through Observe, then plans with
+// the scripted planner.
+type thinkingPlanner struct{ plan.Planner }
+
+func (p thinkingPlanner) Plan(ctx context.Context, r plan.Request) (plan.Plan, error) {
+	if r.Observe != nil && !r.Observe(domain.ThinkingDelta{Text: "slicing"}) {
+		return plan.Plan{}, context.Canceled
+	}
+	return p.Planner.Plan(ctx, r)
+}
+
+// TestPlanningStreamsIntoTheTurn: the planning call's thinking is part
+// of the turn, and a consumer that stops while it plans ends the turn
+// without anything more being yielded.
+func TestPlanningStreamsIntoTheTurn(t *testing.T) {
+	r, _ := newRouter(t, nil, fakeRun(nil))
+	r.AskFirst = false
+	r.Planner = thinkingPlanner{r.Planner}
+	var first domain.Chunk
+	for c, err := range r.Send(context.Background(), agenticTask) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		if first == nil {
+			first = c
+		}
+	}
+	if first != (domain.ThinkingDelta{Text: "slicing"}) {
+		t.Fatalf("first chunk %#v, want the planner's thinking", first)
+	}
+	for c, err := range r.Send(context.Background(), agenticTask) {
+		if err != nil || c != (domain.ThinkingDelta{Text: "slicing"}) {
+			t.Fatalf("first: %#v %v", c, err)
+		}
+		break // stop at the thinking: must not panic or start a run
+	}
+}
+
 // TestStopEarlyJoinsRun: a consumer that stops mid-run cancels the swarm
 // and leaves nothing running (goleak checks).
 func TestStopEarlyJoinsRun(t *testing.T) {

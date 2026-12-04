@@ -92,12 +92,12 @@ func (h *workflowsHost) focusIn(host commands.AgentsHost, agent domain.AgentID) 
 // sceneOf builds run's world from what r knows of it: its plan, laid
 // out from its agents' layers and steps, and each agent's status, then
 // follows feed for news of the run.
-func (h *workflowsHost) sceneOf(r *roster.Roster, run domain.RunID, feed <-chan domain.Event, unsubscribe func()) *world.Scene {
+func (h *workflowsHost) sceneOf(r *roster.Roster, run domain.RunID, demo bool, feed <-chan domain.Event, unsubscribe func()) *world.Scene {
 	agents, total := r.RunAgents(run, 0, 0)
 	agents, _ = r.RunAgents(run, 0, max(total, len(agents)))
 	o := h.worlds.options()
 	plan := planOf(agents)
-	o.Plan, o.Feed, o.Unsubscribe = &plan, feed, unsubscribe
+	o.Plan, o.Feed, o.Unsubscribe, o.Demo = &plan, feed, unsubscribe, demo
 	o.Accept = func(e domain.Event) bool { return inRun(e, run) }
 	s := world.NewScene(o)
 	prime := make([]domain.Event, 0, len(agents))
@@ -154,7 +154,7 @@ func (s *liveSwarms) Scene(run domain.RunID) (commands.RunScene, error) {
 	if err != nil {
 		return nil, err
 	}
-	return s.h.sceneOf(s.h.live, run, sub.C(), sub.Close), nil
+	return s.h.sceneOf(s.h.live, run, false, sub.C(), sub.Close), nil
 }
 
 func (s *liveSwarms) Focus(_ context.Context, agent domain.AgentID) commands.Outcome {
@@ -201,7 +201,7 @@ func (d *demoSwarms) Scene(run domain.RunID) (commands.RunScene, error) {
 	d.mu.Lock()
 	d.feeds[feed] = run
 	d.mu.Unlock()
-	return d.h.sceneOf(d.roster, run, feed, func() {
+	return d.h.sceneOf(d.roster, run, true, feed, func() {
 		d.mu.Lock()
 		delete(d.feeds, feed)
 		d.mu.Unlock()

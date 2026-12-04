@@ -282,7 +282,8 @@ hides its thinking, and `enter` opens the agent in `/agents` to watch it
 closely and talk to it. Messages between agents appear as speech
 bubbles over the speaker. `/world demo [n]` plays a seeded synthetic
 swarm of `n` agents (bounded by `world.demo` in the config), to see the
-view without a real task. `esc` closes it.
+view without a real task; its census line starts with `DEMO`, and it
+never touches the bus, the roster or the meter. `esc` closes it.
 
 `/world` stays the bus-wide picture: every agent of every swarm in one
 world. `/workflows` is the per-swarm screen below, with the same world
@@ -321,7 +322,9 @@ It follows the newest running swarm (its *run*, see
 With no swarm yet it says how to start one. `/workflows demo [agents]
 [runs]` plays several seeded synthetic swarms at once (bounded by
 `world.demo` in the config) on a roster of their own, to try the screen
-without a real task.
+without a real task. Demo runs are named `demo swarm <n>`, their worlds
+are marked `DEMO`, and none of it reaches the real roster, `/agents` or
+the meter.
 
 ## Agents
 

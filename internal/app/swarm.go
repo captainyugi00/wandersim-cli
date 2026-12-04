@@ -9,8 +9,10 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
@@ -188,14 +190,10 @@ func (s *swarm) close() { _ = s.store.Close() }
 // Swarm events carry session()'s ID. A prompt runs only while ready
 // returns nil: without an API key it fails before anything starts.
 func newRouter(
-	cfg config.Swarm, sw *swarm, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker intent.Asker,
+	cfg config.Swarm, sw *swarm, planner plan.Planner, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker intent.Asker,
 	ready func(context.Context) error,
 ) (*router.Router, error) {
 	lexicon, err := intent.LoadLexicon(assets.FS())
-	if err != nil {
-		return nil, err
-	}
-	planner, err := newPlanner()
 	if err != nil {
 		return nil, err
 	}
@@ -234,13 +232,37 @@ func (a heldAsker) Ask(ctx context.Context, r permission.Request) (domain.Decisi
 	return a.Asker.Ask(ctx, r)
 }
 
-// newPlanner returns the planner: scripted until the wandersim API lands.
-func newPlanner() (plan.Planner, error) {
-	scripts, err := plan.LoadScripts(assets.FS())
+// plannerDeps are what a planner is built from: the stack's provider
+// (gate, retries) and model slots, the swarm's plan check, the model and
+// effort to plan with, and where planning usage is metered.
+type plannerDeps struct {
+	cfg      config.Config
+	provider ports.Provider
+	gov      *governor.Governor
+	check    func(plan.Plan) error
+	call     func() plan.Call
+	spend    func(domain.Usage)
+}
+
+// modelPlanner plans with the model through the stack's provider, so the
+// account-wide gate, retries and metering apply to planning calls too.
+func modelPlanner(d plannerDeps) (plan.Planner, error) {
+	prompts, err := plan.LoadPrompts(assets.FS())
 	if err != nil {
 		return nil, err
 	}
-	return plan.NewScripted(scripts)
+	s := d.cfg.Swarm
+	o := plan.ModelOptions{
+		Provider: d.provider, Call: d.call, Prompts: prompts, Check: d.check, Spend: d.spend,
+		Limits: plan.Limits{MaxAgents: s.MaxAgents, Proposed: s.Planner.Proposed, MaxSteps: s.MaxSteps, Attempts: s.Planner.Attempts},
+	}
+	if d.gov != nil {
+		o.Slot = func(ctx context.Context) (func(), error) {
+			release, err := d.gov.Acquire(ctx, governor.ClassModel, 1)
+			return release, err
+		}
+	}
+	return plan.NewModel(o)
 }
 
 // swarmSettings are step agents' settings: the main agent's model and

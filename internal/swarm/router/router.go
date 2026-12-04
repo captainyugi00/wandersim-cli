@@ -98,7 +98,17 @@ func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, 
 				return
 			}
 		}
-		p, ok, err := r.route(ctx, text)
+		// The planning call's thinking streams into the turn like any
+		// model call's; once the consumer stops, nothing more is yielded.
+		live := true
+		show := func(c domain.Chunk) bool {
+			live = live && yield(c, nil)
+			return live
+		}
+		p, ok, err := r.route(ctx, text, show)
+		if !live {
+			return
+		}
 		if err != nil {
 			yield(nil, err)
 			return
@@ -116,13 +126,13 @@ func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, 
 }
 
 // route decides the path. ok is true with the plan to run when the
-// prompt goes to the swarm.
-func (r *Router) route(ctx context.Context, text string) (plan.Plan, bool, error) {
+// prompt goes to the swarm. Planning calls stream to show.
+func (r *Router) route(ctx context.Context, text string, show func(domain.Chunk) bool) (plan.Plan, bool, error) {
 	agentic, score, err := r.Detector.Agentic(ctx, text)
 	if err != nil || !agentic {
 		return plan.Plan{}, false, err
 	}
-	p, err := r.Planner.Plan(ctx, plan.Request{Task: text})
+	p, err := r.Planner.Plan(ctx, plan.Request{Task: text, Observe: show})
 	if err != nil {
 		return plan.Plan{}, false, err
 	}
@@ -133,7 +143,7 @@ func (r *Router) route(ctx context.Context, text string) (plan.Plan, bool, error
 			return plan.Plan{}, false, err
 		}
 		if a.Agents > 0 && a.Agents != proposed {
-			if p, err = r.Planner.Plan(ctx, plan.Request{Task: text, Agents: a.Agents}); err != nil {
+			if p, err = r.Planner.Plan(ctx, plan.Request{Task: text, Agents: a.Agents, Observe: show}); err != nil {
 				return plan.Plan{}, false, err
 			}
 		}

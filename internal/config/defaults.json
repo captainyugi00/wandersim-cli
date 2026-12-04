@@ -129,6 +129,10 @@
       "build": "go build ./...",
       "test": "go test ./...",
       "lint": "go vet ./..."
+    },
+    "planner": {
+      "attempts": 3,
+      "proposed": 8
     }
   },
   "mock": {

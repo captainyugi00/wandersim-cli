@@ -102,15 +102,23 @@ model's own) is `model_error`. A documented status without that body
 still maps to its code; other statuses become `*ports.StatusError`.
 `Retry-After` is honoured. Only 429, 502 and 503 retry (`mw/resilience`).
 
-**Models.** Catalogue models the API lists keep their catalogue order,
+**Models.** The catalogue is `assets/data/models.json`
+(`wandersim.LoadCatalogue`): real prices and context windows, shared by
+both modes. Catalogue models the API lists keep their catalogue order,
 pricing, context, tags and `vision`; ids the catalogue lacks follow,
 unpriced, with `api.default_context`; catalogue ids the key cannot call
 are dropped.
 
 **Choosing the provider** ([ADR 0006](adr/0006-per-call-provider-selection.md),
 [ADR 0008](adr/0008-no-key-fails-loudly.md)). `api.provider` is
-`wandersim` (default) or `mock`; there is no fallback between them. With
-`wandersim`, `upstream.Switch` asks the `ports.KeySource` on every call,
+`wandersim` (default) or `mock`; there is no fallback between them.
+Everything that depends on the mode, the provider and the swarm planner,
+comes from that mode's backend, registered in `internal/app/backends.go`
+([ADR 0009](adr/0009-scripted-code-only-in-mock-mode.md)); startup fails
+if a mode lacks one, and in `wandersim` mode the mock is never built. An
+archtest keeps the mock adapter and the template planner out of every
+other production file. With `wandersim`, the provider
+(`upstream.Only`) asks the `ports.KeySource` on every call,
 and `Models` too: without a key the call fails with `ports.ErrNoAPIKey`
 before any request is built. The shell's router asks `upstream.Ready`
 before every prompt, so a keyless turn fails before intent detection,
@@ -523,12 +531,37 @@ cycles (the error names the steps in the cycle). `Plan.Validate`
 checks a plan made elsewhere: no empty layers, and every dependency in
 an earlier layer.
 
-Planners implement `plan.Planner`: `Plan(ctx, Request{Task, Agents})`.
-Until the wandersim API lands, `plan.Scripted` plans from templates in
-`assets/data/fixtures/plans.json`, picked by whole words in the task
-like the mock's scenes. Template steps marked `fan` are copied so the
-plan has one step per agent the user asked for; dependencies on a
-fanned step cover every copy. `plan.View` draws a plan as a site-style
+Step IDs hold only lowercase ASCII letters, digits, `.`, `-` and `_`:
+they name agents (`run/step`), worktrees and branches.
+
+Planners implement `plan.Planner`: `Plan(ctx, Request{Task, Agents,
+Observe})`. Which one runs is chosen per provider mode at the
+composition root (docs/adr/0009); nothing scripted runs with the
+wandersim provider.
+
+- `plan.Model` (provider `wandersim`) asks the session's model and
+  effort for the plan as one JSON object
+  (`{"layers": [{"steps": [{id, category, brief, deps, scope}]}]}`),
+  with the prompts in `assets/data/planner.json`. The request goes
+  through the stack's provider, so the account-wide gate, retries and
+  resumption apply, and holds a governor model slot. The answer may wrap
+  the JSON in prose or a code fence: the first object with layers is
+  read. The plan must pass `Plan.Validate`, have exactly `Agents` steps
+  when the user chose a size (else at most `swarm.planner.proposed`,
+  and never more than `swarm.max_agents` when that is set), and pass
+  the verifier suite. An invalid answer is sent back with the reason,
+  up to `swarm.planner.attempts` answers; then the turn fails with
+  `plan.ErrNoPlan`. There is no template fallback. The call's thinking
+  streams into the turn through `Observe`, and its usage is metered to
+  the session's main agent at the session's model's prices. No
+  `response_format` is sent: the API does not document one.
+- `plan.Scripted` (provider `mock` only) plans from templates in
+  `assets/data/fixtures/plans.json`, picked by whole words in the task
+  like the mock's scenes. Template steps marked `fan` are copied so the
+  plan has one step per agent the user asked for; dependencies on a
+  fanned step cover every copy.
+
+`plan.View` draws a plan as a site-style
 tree with the brand kit, one open folder per layer and the category as
 a chip; its copy lives in `assets/data/plan.json`.
 

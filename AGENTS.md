@@ -13,8 +13,11 @@ wandersim API (OpenAI-compatible, `internal/adapters/wandersim`) answers
 with a key (`/login`, or `WANDERSIM_API_KEY`); without one every turn fails
 loudly with an error card, never falling back to the mock (docs/adr/0008).
 The scripted mock provider runs only with `api.provider: "mock"`, shown as
-MOCK on screen. Tests never need a key: they set the mock explicitly
-(`mockConfig()` in `internal/app`).
+MOCK on screen. Every mode-dependent component (provider, swarm planner)
+comes from its mode's backend in `internal/app/backends.go`
+(docs/adr/0009): with the API, swarms are planned by the model, and
+nothing scripted can answer. Tests never need a key: they set the mock
+explicitly (`mockConfig()` in `internal/app`).
 
 ## Commands
 

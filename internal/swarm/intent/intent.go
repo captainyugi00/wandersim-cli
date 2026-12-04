@@ -1,9 +1,10 @@
 // Package intent decides when a prompt calls for agentic coding, and
 // defines the consent question the shell asks before a swarm starts.
 //
-// Until a model classifies prompts, a lexicon does: each listed word
-// carries a weight, the evidence it gives that the prompt is a coding
-// task, and the words a prompt contains combine as a noisy-or. A prompt
+// A lexicon classifies prompts in every provider mode (it scores, it
+// never answers): each listed word carries a weight, the evidence it
+// gives that the prompt is a coding task, and the words a prompt
+// contains combine as a noisy-or. A prompt
 // is agentic when its score reaches the configured threshold
 // (swarm.intent_threshold).
 package intent

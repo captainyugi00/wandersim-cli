@@ -111,6 +111,10 @@ func (c *Conversation) Footprint(ctx context.Context, s Settings) (domain.Footpr
 	return c.request(s, domain.Context(history)).Footprint(), nil
 }
 
+// Spend meters usage no stored message carries, such as a swarm's
+// planning call, as this agent's at s's model.
+func (c *Conversation) Spend(s Settings, u domain.Usage) { c.Session.Spend(c.Agent, s.Model, u) }
+
 // Aside streams a one-off answer to instruction over the current
 // context: a summary for /compact, a side question for /btw. No tools are
 // offered and nothing is stored; the call's usage is metered.

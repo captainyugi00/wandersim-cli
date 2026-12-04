@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
@@ -19,12 +20,23 @@ type seqIDs struct{ n atomic.Int64 }
 
 func (s *seqIDs) NewID() string { return "c" + strconv.FormatInt(s.n.Add(1), 10) }
 
+// script loads the catalogue and the scenes.
+func script(tb testing.TB) ([]domain.Model, []Scene) {
+	tb.Helper()
+	models, err := wandersim.LoadCatalogue(assets.FS())
+	if err != nil {
+		tb.Fatal(err)
+	}
+	scenes, err := Load(assets.FS())
+	if err != nil {
+		tb.Fatal(err)
+	}
+	return models, scenes
+}
+
 func newProvider(t *testing.T, delay time.Duration) *Provider {
 	t.Helper()
-	models, scenes, err := Load(assets.FS())
-	if err != nil {
-		t.Fatal(err)
-	}
+	models, scenes := script(t)
 	p, err := New(Options{Models: models, Scenes: scenes, TokenDelay: delay, IDs: &seqIDs{}})
 	if err != nil {
 		t.Fatal(err)
@@ -268,10 +280,7 @@ func TestTokens(t *testing.T) {
 }
 
 func BenchmarkStream(b *testing.B) {
-	models, scenes, err := Load(assets.FS())
-	if err != nil {
-		b.Fatal(err)
-	}
+	models, scenes := script(b)
 	p, err := New(Options{Models: models, Scenes: scenes, IDs: &seqIDs{}})
 	if err != nil {
 		b.Fatal(err)

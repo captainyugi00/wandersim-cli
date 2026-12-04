@@ -7,7 +7,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
@@ -57,18 +56,6 @@ func (l *lazyTransport) Close() error {
 		return l.tr.Close()
 	}
 	return nil
-}
-
-// providers wires the model backends: the wandersim API behind the
-// account-wide gate and the retry middleware, the mock behind its own
-// retry middleware, and the switch that picks one per call.
-func providers(cfg config.Config, catalogue []domain.Model, mock ports.Provider, tr ports.Transport, keys ports.KeySource, gate *upstream.Gate) *upstream.Switch {
-	api := wandersimAPI(cfg, catalogue, tr, keys)
-	gated := resilience.SystemDeps()
-	gated.Gate = gate.Acquire
-	return upstream.NewSwitch(cfg.API.Provider, keys,
-		resilience.Wrap(api, cfg.Retry, gated),
-		resilience.Wrap(mock, cfg.Retry, resilience.SystemDeps()))
 }
 
 // wandersimAPI is the wandersim provider over tr, with the key from keys.

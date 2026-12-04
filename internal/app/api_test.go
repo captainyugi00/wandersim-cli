@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io"
-	"iter"
 	"net/http"
 	"slices"
 	"strings"
@@ -13,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -22,7 +21,7 @@ import (
 )
 
 func TestDefaultModelIsInTheCatalogue(t *testing.T) {
-	models, _, err := mock.Load(assets.FS())
+	models, err := wandersim.LoadCatalogue(assets.FS())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -114,13 +113,27 @@ func streamText(t *testing.T, p ports.Provider) string {
 func TestProvidersWiring(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.API.MaxConcurrent = 3
-	models, _, err := mock.Load(assets.FS())
+	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
+	models, err := wandersim.LoadCatalogue(assets.FS())
 	if err != nil {
 		t.Fatal(err)
 	}
-	scripted := named("mock")
 	api, keys := &slowAPI{}, &settableKeys{}
-	p := providers(cfg, models, scripted, api, keys, upstream.NewGate(cfg.API.MaxConcurrent))
+	providerIn := func(cfg config.Config) ports.Provider {
+		t.Helper()
+		be, err := backendFor(cfg.API.Provider)
+		if err != nil {
+			t.Fatal(err)
+		}
+		p, err := be.provider(providerDeps{
+			cfg: cfg, catalogue: models, transport: api, keys: keys, gate: upstream.NewGate(cfg.API.MaxConcurrent), ids: ports.RandomIDs{},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	p := providerIn(cfg)
 
 	for _, err := range p.Stream(context.Background(), domain.Request{Model: "glm-5.3-flash"}) {
 		if !errors.Is(err, ports.ErrNoAPIKey) {
@@ -132,7 +145,7 @@ func TestProvidersWiring(t *testing.T) {
 	}
 	explicit := cfg
 	explicit.API.Provider = domain.ProviderMock
-	if got := streamText(t, providers(explicit, models, scripted, api, keys, upstream.NewGate(1))); got != "mock" || api.calls.Load() != 0 {
+	if got := streamText(t, providerIn(explicit)); !strings.Contains(got, "mock provider") || api.calls.Load() != 0 {
 		t.Fatalf("explicit mock: %q, %d API calls", got, api.calls.Load())
 	}
 	keys.key.Store("ws_logged_in_mid_session")
@@ -155,18 +168,5 @@ func TestProvidersWiring(t *testing.T) {
 	}
 	if api.open.Load() != 0 {
 		t.Fatalf("%d bodies left open", api.open.Load())
-	}
-}
-
-// named is a provider that answers with its name.
-type named string
-
-func (n named) Models(context.Context) ([]domain.Model, error) { return nil, nil }
-
-func (n named) Stream(context.Context, domain.Request) iter.Seq2[domain.Chunk, error] {
-	return func(yield func(domain.Chunk, error) bool) {
-		if yield(domain.TextDelta{Text: string(n)}, nil) {
-			yield(domain.DoneChunk{}, nil)
-		}
 	}
 }

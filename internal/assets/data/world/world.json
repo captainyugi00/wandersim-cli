@@ -51,7 +51,8 @@
     "failed": "%d failed",
     "empty": "no agents yet: run a swarm task, or try /world demo",
     "who": "%s · %s · %s",
-    "thinking_hidden": "thinking hidden · enter shows it"
+    "thinking_hidden": "thinking hidden · enter shows it",
+    "demo": "DEMO · made-up agents"
   },
   "demo": {
     "session": "demo",

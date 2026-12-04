@@ -39,7 +39,7 @@ func TestRouterRunsTheSwarm(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(mgr.Close)
-	route, err := newRouter(cfg.Swarm, r.sw, mgr, func() domain.SessionID { return "main-session" }, single, agree(6), nil)
+	route, err := newRouter(cfg.Swarm, r.sw, mustScripted(t), mgr, func() domain.SessionID { return "main-session" }, single, agree(6), nil)
 	if err != nil {
 		t.Fatal(err)
 	}
