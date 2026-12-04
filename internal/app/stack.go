@@ -68,6 +68,12 @@ type stack struct {
 	mail *mailbox.Mailboxes
 	// roster keeps every agent's live state for /agents.
 	roster *roster.Roster
+	// keys is the wandersim API key: the environment's, or the one
+	// /login saved.
+	keys ports.KeyStore
+	// modelsWith lists the wandersim catalogue with the key from src;
+	// /login checks a key with it before saving.
+	modelsWith func(ctx context.Context, src ports.KeySource) ([]domain.Model, error)
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
@@ -144,11 +150,13 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,
 			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
 		}),
-		journal: jour,
-		changes: executor.NewChanges(),
-		mail:    mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
-		roster:  agents,
-		pages:   tui.NewPageFeed(cfg.UI.Page.Pending),
+		journal:    jour,
+		changes:    executor.NewChanges(),
+		mail:       mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
+		roster:     agents,
+		pages:      tui.NewPageFeed(cfg.UI.Page.Pending),
+		keys:       newKeys(cfg.Auth, stateDir),
+		modelsWith: noAPI,
 	}, nil
 }
 

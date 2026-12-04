@@ -32,6 +32,9 @@ type Info struct {
 	// NoPrompt is set while the model runs without a system prompt and
 	// the user has not dismissed the warning; a banner says so.
 	NoPrompt bool
+	// NoKey is set while the mock answers because no API key is set; a
+	// banner points at /login.
+	NoKey bool
 }
 
 // InfoMsg replaces the header and status information.
@@ -56,6 +59,8 @@ type Options struct {
 	UI   config.UI
 	Keys Keymap
 	Text Text
+	// Links are the wandersim pages the API error guidance points at.
+	Links config.Links
 	// Runner answers submitted prompts. Without one, prompts are only
 	// echoed into the transcript.
 	Runner Runner
@@ -155,11 +160,19 @@ func New(opts Options) *Model {
 	if opts.Info != nil {
 		m.info = opts.Info()
 	}
-	m.transcript.Append(&NoticeEntry{Text: opts.Text.Welcome, Tone: kit.ToneMuted})
+	m.welcome()
 	for _, w := range opts.Warnings {
 		m.transcript.Append(&NoticeEntry{Text: w, Tone: kit.ToneDanger})
 	}
 	return m
+}
+
+// welcome greets the user, suggesting /login when no key is set.
+func (m *Model) welcome() {
+	m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Welcome, Tone: kit.ToneMuted})
+	if m.info.NoKey {
+		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.WelcomeLogin, Tone: kit.ToneMuted})
+	}
 }
 
 type caretTick struct{ gen int }
@@ -232,7 +245,15 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onEdited(msg)
 	case tea.MouseClickMsg:
 		return m, m.click(msg.Mouse())
+	case taskMsg:
+		return m, m.apply(msg.out)
 	case tea.PasteMsg:
+		if m.panel != nil {
+			// A paste belongs to the open view, like typed text: /login
+			// takes its key this way, so it never reaches the prompt.
+			m.panel.Type(msg.Content)
+			return m, m.preview()
+		}
 		m.editor.Insert(msg.Content)
 		m.syncPalette()
 		return m, m.resetCaret()
@@ -492,7 +513,7 @@ func (m *Model) footerLines() []string {
 	if above == nil {
 		above = m.paletteLines()
 	}
-	for _, line := range []string{m.loopLine(), m.noPromptLine()} {
+	for _, line := range []string{m.loopLine(), m.noPromptLine(), m.noKeyLine()} {
 		if line != "" {
 			above = append(above, line)
 		}
@@ -601,8 +622,21 @@ func (m *Model) noPromptLine() string {
 	if !m.info.NoPrompt {
 		return ""
 	}
+	return m.banner(fmt.Sprintf(m.opts.Text.NoPrompt, m.info.Model))
+}
+
+// noKeyLine is the banner above the prompt while the mock answers
+// because no API key is set.
+func (m *Model) noKeyLine() string {
+	if !m.info.NoKey {
+		return ""
+	}
+	return m.banner(m.opts.Text.NoKey)
+}
+
+// banner is a warning line above the prompt.
+func (m *Model) banner(text string) string {
 	k := m.opts.Kit
-	text := fmt.Sprintf(m.opts.Text.NoPrompt, m.info.Model)
 	return k.Truncate(k.Paint(kit.ToneDanger, k.Glyphs().Section+" "+text), m.width)
 }
 

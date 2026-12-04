@@ -229,9 +229,13 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 		m.replay(o.Messages)
 	case commands.Reset:
 		m.transcript.Clear()
-		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Welcome, Tone: kit.ToneMuted})
+		m.welcome()
 	case commands.Edit:
 		return m.editFile(o)
+	case commands.Task:
+		return m.runTask(o)
+	case commands.Failure:
+		m.fail(o.Err)
 	case commands.Batch:
 		cmds := make([]tea.Cmd, 0, len(o))
 		for _, each := range o {
@@ -242,6 +246,16 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 	}
 	m.refreshInfo()
 	return nil
+}
+
+// taskMsg carries the outcome of a finished task.
+type taskMsg struct{ out commands.Outcome }
+
+// runTask runs a task off the update loop; its outcome comes back as a
+// taskMsg.
+func (m *Model) runTask(t commands.Task) tea.Cmd {
+	ctx := m.opts.context()
+	return func() tea.Msg { return taskMsg{out: t.Run(ctx)} }
 }
 
 // commandError words a command failure for the transcript.

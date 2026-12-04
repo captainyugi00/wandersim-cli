@@ -105,7 +105,17 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 			m.endTurn(stateInterrupted, "")
 			return m.afterLoopRun(stateInterrupted)
 		}
-		m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, msg.err, m.retryKey()))
+		// An API error is named by its card's title; the card below says
+		// what to do.
+		card, api := m.guidance(msg.err)
+		var reason any = msg.err
+		if api {
+			reason = card.Title
+		}
+		m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, reason, m.retryKey()))
+		if api {
+			m.transcript.Append(card)
+		}
 		m.failed = t.src
 		return m.afterLoopRun(stateFailed)
 	}

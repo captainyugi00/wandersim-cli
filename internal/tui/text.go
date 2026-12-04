@@ -88,6 +88,12 @@ type Text struct {
 	NoEditor string `json:"no_editor"`
 	// NoPrompt is the banner shown while the model has no system prompt.
 	NoPrompt string `json:"no_prompt"`
+	// NoKey is the banner shown while the mock answers because no API
+	// key is set; WelcomeLogin follows the welcome then.
+	NoKey        string `json:"no_key"`
+	WelcomeLogin string `json:"welcome_login"`
+	// API is the guidance for errors from the wandersim API.
+	API APIText `json:"api"`
 }
 
 // LoadText decodes the UI copy. Unknown or empty fields are errors, so a
@@ -97,13 +103,29 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := decodeStrict(fsys, TextFile, &t); err != nil {
 		return Text{}, err
 	}
-	v := reflect.ValueOf(t)
-	for i := range v.NumField() {
-		if v.Field(i).String() == "" {
-			return Text{}, fmt.Errorf("tui: %s: %q is empty", TextFile, v.Type().Field(i).Tag.Get("json"))
-		}
+	if err := nonEmpty(reflect.ValueOf(t), ""); err != nil {
+		return Text{}, err
 	}
 	return t, nil
+}
+
+// nonEmpty fails on the first empty string field of v, nested structs
+// included; path names the struct for the error.
+func nonEmpty(v reflect.Value, path string) error {
+	for i := range v.NumField() {
+		name := path + v.Type().Field(i).Tag.Get("json")
+		f := v.Field(i)
+		if f.Kind() == reflect.Struct {
+			if err := nonEmpty(f, name+"."); err != nil {
+				return err
+			}
+			continue
+		}
+		if f.String() == "" {
+			return fmt.Errorf("tui: %s: %q is empty", TextFile, name)
+		}
+	}
+	return nil
 }
 
 func decodeStrict(fsys fs.FS, name string, v any) error {

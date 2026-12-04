@@ -60,10 +60,12 @@ type Set struct {
 	Arrow     string `json:"arrow"`
 	Separator string `json:"separator"`
 	// Of joins a position and a count: "3/42".
-	Of          string `json:"of"`
-	Ellipsis    string `json:"ellipsis"`
-	Check       string `json:"check"`
-	Cross       string `json:"cross"`
+	Of       string `json:"of"`
+	Ellipsis string `json:"ellipsis"`
+	Check    string `json:"check"`
+	Cross    string `json:"cross"`
+	// Mask stands in for each character of a secret being typed.
+	Mask        string `json:"mask"`
 	ButtonOpen  string `json:"button_open"`
 	ButtonClose string `json:"button_close"`
 	Tree        Tree   `json:"tree"`

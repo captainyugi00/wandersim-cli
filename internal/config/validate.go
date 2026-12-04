@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"strings"
 )
 
@@ -218,6 +219,7 @@ func (c Config) Validate() error {
 			v.fail("mcp.servers."+string(name), "%v", err)
 		}
 	}
+	c.Auth.validate(&v)
 	return errors.Join(v.errs...)
 }
 
@@ -240,6 +242,22 @@ func (a API) validate(v *validator) {
 		if !json.Valid(val) {
 			v.fail("api.effort.values."+effort.String(), "must be JSON")
 		}
+	}
+}
+
+// validate checks where /login keeps the key: the key file must stay
+// inside the state directory.
+func (a Auth) validate(v *validator) {
+	v.nonEmpty("auth.key_prefix", a.KeyPrefix)
+	v.positiveDur("auth.check_timeout", a.CheckTimeout)
+	if !filepath.IsLocal(filepath.FromSlash(a.KeyFile)) {
+		v.fail("auth.key_file", "must be a path inside the state directory")
+	}
+	for path, link := range map[string]string{
+		"auth.links.dashboard": a.Links.Dashboard, "auth.links.billing": a.Links.Billing,
+		"auth.links.support": a.Links.Support, "auth.links.sign_up": a.Links.SignUp,
+	} {
+		v.nonEmpty(path, link)
 	}
 }
 

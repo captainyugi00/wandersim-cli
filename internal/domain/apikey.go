@@ -20,6 +20,20 @@ func (k APIKey) Reveal() string { return string(k) }
 // Empty reports whether no key is set.
 func (k APIKey) Empty() bool { return strings.TrimSpace(string(k)) == "" }
 
+// Shaped reports whether k looks like a key: prefix, then more, with no
+// spaces or control characters. It says nothing of whether the API
+// accepts it.
+func (k APIKey) Shaped(prefix string) bool {
+	s := string(k)
+	return strings.HasPrefix(s, prefix) && len(s) > len(prefix) && !strings.ContainsFunc(s, isSpaceOrControl)
+}
+
+// isSpaceOrControl matches spaces and ASCII control characters.
+func isSpaceOrControl(r rune) bool { return r <= ' ' || r == asciiDelete }
+
+// asciiDelete is the DEL control character.
+const asciiDelete = 0x7f
+
 // String returns the redacted key: its prefix and last characters.
 func (k APIKey) String() string {
 	s := string(k)
