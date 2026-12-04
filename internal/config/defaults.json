@@ -109,6 +109,7 @@
     "ask_first": true,
     "intent_threshold": 0.6,
     "max_agents": 0,
+    "max_runs": 4,
     "retry_budget": 2,
     "max_steps": 24,
     "worktrees": ["implement", "test", "document"],
@@ -189,6 +190,7 @@
   "roster": {
     "history": "16KiB",
     "max_agents": 2048,
+    "max_runs": 64,
     "preview_runes": 80
   },
   "mcp": {

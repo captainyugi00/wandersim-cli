@@ -87,6 +87,7 @@ func (c Config) Validate() error {
 	v.between("context.auto_compact_at", float64(c.Context.AutoCompactAt), minRatio, maxRatio)
 	v.between("swarm.intent_threshold", float64(c.Swarm.IntentThreshold), minRatio, maxRatio)
 	v.notNegative("swarm.max_agents", c.Swarm.MaxAgents)
+	v.positive("swarm.max_runs", c.Swarm.MaxRuns)
 	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
 	v.positive("swarm.max_steps", c.Swarm.MaxSteps)
 	for _, cat := range c.Swarm.Worktrees {
@@ -157,6 +158,7 @@ func (c Config) Validate() error {
 	v.positiveSize("mailbox.max_letter", c.Mailbox.MaxLetter)
 	v.positiveSize("roster.history", c.Roster.History)
 	v.positive("roster.max_agents", c.Roster.MaxAgents)
+	v.positive("roster.max_runs", c.Roster.MaxRuns)
 	v.positive("roster.preview_runes", c.Roster.PreviewRunes)
 	v.positiveDur("browser.call_timeout", c.Browser.CallTimeout)
 	v.positiveSize("browser.max_result", c.Browser.MaxResult)
@@ -209,10 +211,11 @@ func (c Config) Validate() error {
 	v.nonEmpty("worktree.branch_prefix", c.Worktree.BranchPrefix)
 	v.nonEmpty("worktree.git", c.Worktree.Git)
 	v.positiveDur("worktree.git_timeout", c.Worktree.GitTimeout)
-	if c.Worktree.MaxActive < minActiveWorktrees {
+	if floor := max(minActiveWorktrees, c.Swarm.MaxRuns+1); c.Worktree.MaxActive < floor {
 		v.fail("worktree.max_active",
-			"must be at least %d: a swarm run holds one worktree for its merged work until it ends, "+
-				"so with fewer its first writing agent would wait for a free worktree forever", minActiveWorktrees)
+			"must be at least %d (swarm.max_runs + 1): every swarm run holds one worktree for its merged work "+
+				"until it ends, so with fewer the runs could hold them all and their writing agents would wait "+
+				"for a free worktree forever", floor)
 	}
 	v.nonEmpty("worktree.author_name", c.Worktree.AuthorName)
 	v.nonEmpty("worktree.author_email", c.Worktree.AuthorEmail)

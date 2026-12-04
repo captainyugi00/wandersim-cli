@@ -207,6 +207,7 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |
 | `ctrl+s` | open `/status`: every setting in effect and where it came from |
+| `ctrl+g` | send a running swarm to the background: the turn ends, the swarm goes on |
 | `ctrl+c` | quit |
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in

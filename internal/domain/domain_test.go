@@ -28,6 +28,19 @@ func TestEnumRoundTrip(t *testing.T) {
 	}
 }
 
+func TestRunStatus(t *testing.T) {
+	for _, s := range RunStatuses() {
+		var back RunStatus
+		b, _ := s.MarshalText()
+		if err := back.UnmarshalText(b); err != nil || back != s || !s.Valid() {
+			t.Fatalf("%s: %v %v", b, back, err)
+		}
+		if want := s == RunDone || s == RunFailed || s == RunCancelled; s.Terminal() != want {
+			t.Fatalf("%s terminal = %v", s, s.Terminal())
+		}
+	}
+}
+
 func TestEnumJSONInStruct(t *testing.T) {
 	m := Model{ID: "glm-5.3-abliterated", Tags: []ModelTag{TagAbliterated}}
 	b, err := json.Marshal(m)

@@ -235,3 +235,36 @@ func (l Liveness) String() string                { return livenesses.Name(l) }
 func (l Liveness) Valid() bool                   { return livenesses.Valid(l) }
 func (l Liveness) MarshalText() ([]byte, error)  { return []byte(l.String()), nil }
 func (l *Liveness) UnmarshalText(b []byte) error { return livenesses.Unmarshal(l, b) }
+
+// RunStatus is where a swarm run stands.
+type RunStatus uint8
+
+// Run statuses, in the order a run passes through them.
+const (
+	// RunPlanning: accepted, setting up (worktrees) before its plan runs.
+	RunPlanning RunStatus = iota
+	// RunRunning: its agents are working.
+	RunRunning
+	// RunVerifying: every active agent is running its checks.
+	RunVerifying
+	// RunDone: every layer passed.
+	RunDone
+	// RunFailed: a layer failed, or the run could not start.
+	RunFailed
+	// RunCancelled: stopped by the user or the shell.
+	RunCancelled
+)
+
+var runStatuses = enum.New[RunStatus]("run status",
+	"planning", "running", "verifying", "done", "failed", "cancelled")
+
+func (s RunStatus) String() string                { return runStatuses.Name(s) }
+func (s RunStatus) Valid() bool                   { return runStatuses.Valid(s) }
+func (s RunStatus) MarshalText() ([]byte, error)  { return []byte(s.String()), nil }
+func (s *RunStatus) UnmarshalText(b []byte) error { return runStatuses.Unmarshal(s, b) }
+
+// RunStatuses lists every run status in order.
+func RunStatuses() []RunStatus { return runStatuses.All() }
+
+// Terminal reports whether the run has ended.
+func (s RunStatus) Terminal() bool { return s >= RunDone }

@@ -13,7 +13,9 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
 )
 
 func TestMain(m *testing.M) { goleak.VerifyTestMain(m) }
@@ -41,7 +43,7 @@ func (k *asker) Consent(_ context.Context, q intent.Question) (intent.Answer, er
 // fakeRun publishes a plan's events as an executor would and succeeds,
 // or fails with err.
 func fakeRun(err error) RunFunc {
-	return func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+	return func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
 		pub.Publish(domain.PlanReady{Task: p.Task, Layers: executor.Progress(p, "r")})
 		var res executor.Result
 		for _, l := range p.Layers {
@@ -81,10 +83,16 @@ func newRouter(t *testing.T, ask *asker, run RunFunc) (*Router, *single) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	labels, err := runs.LoadLabels(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	mgr := runs.New(runs.Options{Max: 2, Clock: ports.SystemClock{}, IDs: ports.RandomIDs{}, Labels: labels})
+	t.Cleanup(mgr.Close)
 	s := &single{}
 	r := &Router{
 		Detector: intent.Detector{Classifier: lex, Threshold: 0.6},
-		Planner:  pl, AskFirst: true, Run: run, Single: s, Text: text,
+		Planner:  pl, AskFirst: true, Run: run, Runs: mgr, Single: s, Text: text,
 	}
 	if ask != nil {
 		r.Asker = ask
@@ -134,9 +142,9 @@ func TestRouting(t *testing.T) {
 			}
 			var planned plan.Plan
 			run := r.Run
-			r.Run = func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+			r.Run = func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
 				planned = p
-				return run(ctx, p, pub)
+				return run(ctx, p, id, pub)
 			}
 			progress, text, err := collect(t, r.Send(context.Background(), tc.text))
 			if err != nil {
@@ -199,8 +207,8 @@ func TestSummaryNamesTheBranch(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			run := fakeRun(tc.err)
-			r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
-				res, err := run(ctx, p, pub)
+			r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
+				res, err := run(ctx, p, id, pub)
 				res.Work = tc.work
 				return res, err
 			})
@@ -228,7 +236,7 @@ func TestConsentErrorEndsTurn(t *testing.T) {
 // and leaves nothing running (goleak checks).
 func TestStopEarlyJoinsRun(t *testing.T) {
 	started := make(chan struct{})
-	r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+	r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
 		pub.Publish(domain.PlanReady{Layers: executor.Progress(p, "r")})
 		close(started)
 		<-ctx.Done()
@@ -249,5 +257,85 @@ func TestStopEarlyJoinsRun(t *testing.T) {
 func TestLoadText(t *testing.T) {
 	if _, err := LoadText(assets.FS()); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// blockingRun publishes its plan, signals started, and runs until ctx
+// ends.
+func blockingRun(started chan<- domain.RunID) RunFunc {
+	return func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
+		pub.Publish(domain.PlanReady{Meta: domain.Meta{Run: id}, Layers: executor.Progress(p, string(id))})
+		started <- id
+		<-ctx.Done()
+		return executor.Result{}, ctx.Err()
+	}
+}
+
+// firstProgress pulls a turn until its first progress, then stops it
+// the way the shell does: cancel with cause, then stop the iterator.
+func firstProgress(t *testing.T, r *Router, cause error) {
+	t.Helper()
+	ctx, cancel := context.WithCancelCause(context.Background())
+	next, stop := iter.Pull2(r.Send(ctx, agenticTask))
+	for {
+		c, err, more := next()
+		if err != nil || !more {
+			t.Fatalf("turn ended early: %v", err)
+		}
+		if _, ok := c.(domain.SwarmProgress); ok {
+			break
+		}
+	}
+	cancel(cause)
+	stop()
+}
+
+// TestBackgroundKeepsTheRun: a turn ended with domain.ErrBackground lets
+// its run go on; a plain interrupt cancels it.
+func TestBackgroundKeepsTheRun(t *testing.T) {
+	started := make(chan domain.RunID, 2)
+	r, _ := newRouter(t, nil, blockingRun(started))
+	r.AskFirst = false
+	firstProgress(t, r, domain.ErrBackground)
+	id := <-started
+	run, ok := r.Runs.Get(id)
+	if !ok {
+		t.Fatal("a backgrounded run must stay live")
+	}
+	select {
+	case <-run.Done():
+		t.Fatal("a backgrounded run must not end with its turn")
+	default:
+	}
+	// A second swarm runs beside it, and stopping its turn cancels it.
+	firstProgress(t, r, context.Canceled)
+	second := <-started
+	if _, ok := r.Runs.Get(second); ok {
+		t.Fatal("an interrupted turn must cancel and join its run")
+	}
+	run.Cancel()
+	<-run.Done()
+	if run.Status() != domain.RunCancelled {
+		t.Fatalf("status %s", run.Status())
+	}
+}
+
+// TestRunLimit: past swarm.max_runs a swarm prompt fails with ErrLimit
+// instead of queueing.
+func TestRunLimit(t *testing.T) {
+	started := make(chan domain.RunID, 3)
+	r, _ := newRouter(t, nil, blockingRun(started))
+	r.AskFirst = false
+	for range r.Runs.Max() {
+		firstProgress(t, r, domain.ErrBackground)
+		<-started
+	}
+	_, _, err := collect(t, r.Send(context.Background(), agenticTask))
+	if !errors.Is(err, runs.ErrLimit) {
+		t.Fatalf("err = %v, want ErrLimit", err)
+	}
+	for _, run := range r.Runs.Live() {
+		run.Cancel()
+		<-run.Done()
 	}
 }

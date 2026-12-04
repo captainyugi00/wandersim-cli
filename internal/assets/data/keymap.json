@@ -109,5 +109,8 @@
   ],
   "status": [
     "ctrl+s"
+  ],
+  "background": [
+    "ctrl+g"
   ]
 }

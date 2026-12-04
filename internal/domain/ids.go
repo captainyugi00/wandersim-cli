@@ -14,6 +14,8 @@ type (
 	// TabID names a browser tab (its CDP target id).
 	TabID      string
 	WorktreeID string
+	// RunID names one swarm run: its plan, agents and worktrees.
+	RunID string
 )
 
 // ID is the constraint satisfied by every typed identifier.

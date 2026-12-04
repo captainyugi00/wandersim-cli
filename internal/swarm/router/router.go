@@ -17,6 +17,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
 )
 
 // TextFile holds the router's copy.
@@ -57,11 +58,11 @@ type Single interface {
 }
 
 // Publisher receives a swarm's events.
-type Publisher interface{ Publish(e domain.Event) int }
+type Publisher = runs.Publisher
 
-// RunFunc runs a validated plan, publishing its events to progress as
-// well as wherever the run publishes them.
-type RunFunc func(ctx context.Context, p plan.Plan, progress Publisher) (executor.Result, error)
+// RunFunc runs a validated plan as run, publishing its events to
+// events (which reach the bus and the turn's progress).
+type RunFunc func(ctx context.Context, p plan.Plan, run domain.RunID, events Publisher) (executor.Result, error)
 
 // Router implements the shell's Runner.
 type Router struct {
@@ -74,8 +75,12 @@ type Router struct {
 	// Validate checks a plan before it runs (the verifier suite).
 	Validate func(plan.Plan) error
 	Run      RunFunc
-	Single   Single
-	Text     Text
+	// Runs owns the session's swarm runs and caps how many are live.
+	Runs *runs.Manager
+	// Session names the session runs belong to; nil leaves it empty.
+	Session func() domain.SessionID
+	Single  Single
+	Text    Text
 }
 
 // Send implements the shell's Runner: it routes text and streams the
@@ -95,7 +100,7 @@ func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, 
 			}
 			return
 		}
-		r.swarm(ctx, p, yield)
+		r.swarm(ctx, text, p, yield)
 	}
 }
 
@@ -130,29 +135,30 @@ func (r *Router) route(ctx context.Context, text string) (plan.Plan, bool, error
 	return p, true, nil
 }
 
-// outcome is how a run ended.
-type outcome struct {
-	res executor.Result
-	err error
-}
-
-// swarm runs p while yielding its progress, then a summary. The run is
-// cancelled and joined if the consumer stops early, so nothing outlives
-// the turn.
-func (r *Router) swarm(ctx context.Context, p plan.Plan, yield func(domain.Chunk, error) bool) {
-	ctx, cancel := context.WithCancel(ctx)
+// swarm starts p as a run of task and yields its progress, then a
+// summary. If the consumer stops early the run is cancelled and joined,
+// so nothing outlives the turn, unless the turn's context ended with
+// domain.ErrBackground: then the run carries on under the manager.
+func (r *Router) swarm(ctx context.Context, task string, p plan.Plan, yield func(domain.Chunk, error) bool) {
 	tr := newTracker()
-	done := make(chan outcome, 1)
-	var wg sync.WaitGroup
-	wg.Add(1)
-	go func() {
-		defer wg.Done()
-		res, err := r.Run(ctx, p, tr)
-		done <- outcome{res, err}
-	}()
+	var session domain.SessionID
+	if r.Session != nil {
+		session = r.Session()
+	}
+	run, err := r.Runs.Start(ctx, session, task, tr, func(ctx context.Context, id domain.RunID, events runs.Publisher) (string, error) {
+		res, err := r.Run(ctx, p, id, events)
+		return r.summary(res, err), err
+	})
+	if err != nil {
+		yield(nil, err)
+		return
+	}
 	defer func() {
-		cancel()
-		wg.Wait()
+		if errors.Is(context.Cause(ctx), domain.ErrBackground) {
+			return
+		}
+		run.Cancel()
+		<-run.Done()
 	}()
 	for {
 		select {
@@ -160,35 +166,35 @@ func (r *Router) swarm(ctx context.Context, p plan.Plan, yield func(domain.Chunk
 			if !yield(tr.snapshot(), nil) {
 				return
 			}
-		case o := <-done:
+		case <-run.Done():
 			if !yield(tr.snapshot(), nil) {
 				return
 			}
-			r.finish(ctx, o, yield)
+			summary, err := run.Result()
+			if run.Status() == domain.RunCancelled {
+				yield(nil, err)
+				return
+			}
+			yield(domain.TextDelta{Text: summary}, nil)
 			return
 		}
 	}
 }
 
-// finish yields the run's summary, or its error when ctx ended.
-func (r *Router) finish(ctx context.Context, o outcome, yield func(domain.Chunk, error) bool) {
-	if o.err != nil && ctx.Err() != nil {
-		yield(nil, o.err)
-		return
-	}
-	if o.err != nil {
+// summary is a run's one-line outcome and where its work is.
+func (r *Router) summary(res executor.Result, err error) string {
+	if err != nil {
 		var layer domain.LayerID
-		if n := len(o.res.Layers); n > 0 {
-			layer = o.res.Layers[n-1].Layer
+		if n := len(res.Layers); n > 0 {
+			layer = res.Layers[n-1].Layer
 		}
-		yield(domain.TextDelta{Text: fmt.Sprintf(r.Text.Failed, layer, o.err) + r.work(o.res.Work)}, nil)
-		return
+		return fmt.Sprintf(r.Text.Failed, layer, err) + r.work(res.Work)
 	}
 	agents := 0
-	for _, l := range o.res.Layers {
+	for _, l := range res.Layers {
 		agents += len(l.Steps)
 	}
-	yield(domain.TextDelta{Text: fmt.Sprintf(r.Text.Finished, agents, len(o.res.Layers)) + r.work(o.res.Work)}, nil)
+	return fmt.Sprintf(r.Text.Finished, agents, len(res.Layers)) + r.work(res.Work)
 }
 
 // work says where a run's result is: the branch holding the agents'

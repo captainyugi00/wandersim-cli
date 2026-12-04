@@ -225,7 +225,15 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	cleanup = append(cleanup, sw.close)
-	route, err := newRouter(cfg.Swarm, sw, ctl.ID, ctl, prompts)
+	// Runs outlive the turns that start them (a turn can send its swarm
+	// to the background); they are cancelled and joined before the
+	// swarm, worktrees and stack close.
+	mgr, err := newRuns(cfg.Swarm, rt)
+	if err != nil {
+		return nil, err
+	}
+	cleanup = append(cleanup, mgr.Close)
+	route, err := newRouter(cfg.Swarm, sw, mgr, ctl.ID, ctl, prompts)
 	if err != nil {
 		return nil, err
 	}

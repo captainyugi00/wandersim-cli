@@ -17,6 +17,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/router"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/verify"
 )
@@ -164,17 +165,17 @@ func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.
 	return &swarm{rt: rt, store: store, suite: suite, text: text}, nil
 }
 
-// executor returns an executor running plans for session. Its events
-// go to the bus and, when set, to progress.
-func (s *swarm) executor(session domain.SessionID, progress router.Publisher) *executor.Executor {
-	events := fanout{s.rt.events}
-	if progress != nil {
-		events = append(events, progress)
+// executor returns an executor running one run for session, publishing
+// to events (the run's publisher: the bus and the turn's progress), or
+// to the bus alone when events is nil. An empty run mints one.
+func (s *swarm) executor(session domain.SessionID, run domain.RunID, events router.Publisher) *executor.Executor {
+	if events == nil {
+		events = s.rt.events
 	}
 	return executor.New(executor.Options{
 		Spawner: s.agents, Verifier: s.suite, Pool: s.rt.gov, Slots: s.rt.gov, Changes: s.rt.changes, Leases: s.rt.live,
 		Workspaces: s.spaces, Writers: s.writers,
-		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session,
+		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session, Run: run,
 		RetryBudget: s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
 	})
 }
@@ -185,7 +186,7 @@ func (s *swarm) close() { _ = s.store.Close() }
 // newRouter routes the shell's prompts: agentic ones to the swarm, after
 // the consent card when swarm.ask_first is set; the rest to single.
 // Swarm events carry session()'s ID.
-func newRouter(cfg config.Swarm, sw *swarm, session func() domain.SessionID, single router.Single, asker intent.Asker) (*router.Router, error) {
+func newRouter(cfg config.Swarm, sw *swarm, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker intent.Asker) (*router.Router, error) {
 	lexicon, err := intent.LoadLexicon(assets.FS())
 	if err != nil {
 		return nil, err
@@ -201,11 +202,22 @@ func newRouter(cfg config.Swarm, sw *swarm, session func() domain.SessionID, sin
 	return &router.Router{
 		Detector: intent.Detector{Classifier: lexicon, Threshold: float64(cfg.IntentThreshold)},
 		Planner:  planner, Asker: asker, AskFirst: cfg.AskFirst, Validate: sw.suite.Validate,
-		Run: func(ctx context.Context, p plan.Plan, progress router.Publisher) (executor.Result, error) {
-			return sw.executor(session(), progress).Run(ctx, p)
+		Run: func(ctx context.Context, p plan.Plan, run domain.RunID, events router.Publisher) (executor.Result, error) {
+			return sw.executor(session(), run, events).Run(ctx, p)
 		},
-		Single: single, Text: text,
+		Runs: mgr, Session: session, Single: single, Text: text,
 	}, nil
+}
+
+// newRuns returns the session's run manager: at most swarm.max_runs
+// swarms at once, labelled by the rules in runs.json, announced on the
+// bus.
+func newRuns(cfg config.Swarm, rt *stack) (*runs.Manager, error) {
+	labels, err := runs.LoadLabels(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	return runs.New(runs.Options{Max: cfg.MaxRuns, Events: rt.events, Clock: rt.clock, IDs: rt.ids, Labels: labels}), nil
 }
 
 // heldAsker asks for permission with the asking agent's liveness lease

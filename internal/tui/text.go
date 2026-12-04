@@ -99,6 +99,10 @@ type Text struct {
 	ConsentSingled  string `json:"consent_singled"`
 	SwarmLayer      string `json:"swarm_layer"`
 	SwarmMore       string `json:"swarm_more"`
+	// SwarmBackground hints at the key that sends a swarm to the
+	// background; Backgrounded ends a turn sent there.
+	SwarmBackground string `json:"swarm_background"`
+	Backgrounded    string `json:"backgrounded"`
 	// Commands.
 	PaletteTitle   string `json:"palette_title"`
 	PaletteHint    string `json:"palette_hint"`

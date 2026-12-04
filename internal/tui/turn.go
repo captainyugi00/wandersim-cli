@@ -33,13 +33,16 @@ func (f RunnerFunc) Send(ctx context.Context, text string) iter.Seq2[domain.Chun
 type source func(ctx context.Context) iter.Seq2[domain.Chunk, error]
 
 type turn struct {
-	id          int
-	src         source
-	entry       *LiveEntry
-	next        func() (domain.Chunk, error, bool)
-	stop        func()
-	ctx         context.Context
-	cancel      context.CancelFunc
+	id     int
+	src    source
+	entry  *LiveEntry
+	next   func() (domain.Chunk, error, bool)
+	stop   func()
+	ctx    context.Context
+	cancel context.CancelFunc
+	// cause ends the turn's context with a cause, such as
+	// domain.ErrBackground.
+	cause       context.CancelCauseFunc
 	interrupted bool
 	// asking is the open permission question, if any.
 	asking *pendingAsk
@@ -71,11 +74,12 @@ func (m *Model) startTurn(text string) tea.Cmd {
 
 // stream runs src as the current turn, shown as a live entry.
 func (m *Model) stream(src source) tea.Cmd {
-	ctx, cancel := context.WithCancel(m.opts.context())
+	ctx, cause := context.WithCancelCause(m.opts.context())
+	cancel := func() { cause(nil) }
 	m.turnSeq++
 	entry := m.newEntry()
 	next, stop := iter.Pull2(src(ctx))
-	m.turn = &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel}
+	m.turn = &turn{id: m.turnSeq, src: src, entry: entry, next: next, stop: stop, ctx: ctx, cancel: cancel, cause: cause}
 	m.transcript.Append(entry)
 	m.transcript.Bottom()
 	m.failed = nil
@@ -87,6 +91,9 @@ func (m *Model) newEntry() *LiveEntry {
 	e := newLiveEntry(&m.opts.Text, &m.showThinking)
 	e.swarmRows = m.opts.UI.SwarmRows
 	e.render = m.opts.Markdown
+	if keys := m.opts.Keys.Keys(ActBackground); len(keys) > 0 {
+		e.backgroundKey = keys[0]
+	}
 	return e
 }
 
@@ -143,6 +150,19 @@ func (m *Model) interrupt() {
 		m.turn.interrupted = true
 		m.turn.cancel()
 	}
+}
+
+// background ends a running swarm's turn and lets the swarm go on: the
+// turn's context ends with domain.ErrBackground, which the router reads
+// as "keep the run". Other turns are left alone.
+func (m *Model) background() tea.Cmd {
+	t := m.turn
+	if t == nil || !t.entry.swarming() {
+		return nil
+	}
+	t.cause(domain.ErrBackground)
+	m.endTurn(stateBackground, "")
+	return tea.Batch(m.afterLoopRun(stateBackground), m.drain(stateBackground))
 }
 
 // animTick drives spinners and the rise motion while anything moves.

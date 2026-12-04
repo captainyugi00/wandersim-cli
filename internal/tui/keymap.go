@@ -56,6 +56,9 @@ const (
 	ActClearQueue
 	// ActStatus opens the effective configuration.
 	ActStatus
+	// ActBackground lets a running swarm go on in the background and
+	// ends its turn.
+	ActBackground
 )
 
 var actions = enum.New[Action]("action",
@@ -63,7 +66,7 @@ var actions = enum.New[Action]("action",
 	"word_left", "word_right", "home", "end", "backspace", "delete", "delete_word",
 	"clear", "scroll_up", "scroll_down", "page_up", "page_down", "top", "bottom",
 	"toggle_thinking", "retry", "complete", "toggle_page", "page_prev", "page_next", "agents",
-	"send_now", "unqueue", "clear_queue", "status")
+	"send_now", "unqueue", "clear_queue", "status", "background")
 
 func (a Action) String() string                { return actions.Name(a) }
 func (a *Action) UnmarshalText(b []byte) error { return actions.Unmarshal(a, b) }
