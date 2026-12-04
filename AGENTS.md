@@ -10,7 +10,7 @@ a Go + Bubble Tea terminal app with an in-process Go middleware that bounds
 and measures every agent action, and a layered agent swarm for multi-step
 coding tasks. All HTTP goes through a shared `wreq` Python sidecar. The
 wandersim API (OpenAI-compatible, `internal/adapters/wandersim`) answers
-when `WANDERSIM_API_KEY` is set; without a key a scripted mock provider
+when a key is set (`/login`, or `WANDERSIM_API_KEY`); without a key a scripted mock provider
 drives the UI, chosen per call (docs/adr/0006). Tests never need a key.
 
 ## Commands

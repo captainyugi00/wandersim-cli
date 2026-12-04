@@ -5,7 +5,7 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 22/22
+? commands (↑↓ · tab completes · enter runs · esc closes) 24/24
   /permissions [rule] [tool] · manage which tools run without as
   /prompts [action] [name] · write system prompts and pick one p
   /rename <name> · rename the session

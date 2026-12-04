@@ -5,14 +5,14 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 11/22
+? commands (↑↓ · tab completes · enter runs · esc closes) 11/24
   /context · see what fills the context window
   /diff · every worktree's changes, live, file by file like a pu
   /effort [level] · set reasoning effort
   /goal [goal] · set a goal the agent keeps in view
 › /help [command] · list commands, or describe one              
+  /login · sign in with your wandersim API key
+  /logout · forget the saved API key
   /loop <prompt> · run a prompt on an interval, or self-paced
-  /mcp [action] [name] [target] · manage MCP servers
-  /model [id] · pick the model
 > / 
  WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 

@@ -12,24 +12,29 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
-// newKeys opens the API key store: the environment variable first, then
-// the key file /login saves under the state directory.
-func newKeys(cfg config.Auth, stateDir string) *keystore.Store {
+// newKeys opens the API key store: the environment variable api.key_env
+// first, then the key file /login saves under the state directory.
+func newKeys(cfg config.Config, stateDir string) *keystore.Store {
 	return keystore.New(keystore.Options{
-		Env: cfg.KeyEnv, Dir: stateDir, File: filepath.FromSlash(cfg.KeyFile), Prefix: cfg.KeyPrefix,
+		Env: cfg.API.KeyEnv, Dir: stateDir, File: filepath.FromSlash(cfg.Auth.KeyFile), Prefix: cfg.Auth.KeyPrefix,
 	})
 }
 
 // account is what /login and /logout say about keys.
-func account(cfg config.Auth) commands.Account {
+func account(cfg config.Config) commands.Account {
+	a := cfg.Auth
 	return commands.Account{
-		Env: cfg.KeyEnv, Prefix: cfg.KeyPrefix, Timeout: cfg.CheckTimeout.Std(),
-		Dashboard: cfg.Links.Dashboard, SignUp: cfg.Links.SignUp,
+		Env: cfg.API.KeyEnv, Prefix: a.KeyPrefix, Timeout: a.CheckTimeout.Std(),
+		Dashboard: a.Links.Dashboard, SignUp: a.Links.SignUp,
 	}
 }
 
-// noKey reports whether no API key is set, so the mock answers.
-func noKey(ctx context.Context, keys ports.KeySource) bool {
+// noKey reports whether the mock answers because no API key is set:
+// the provider is auto and there is no key.
+func noKey(ctx context.Context, mode domain.ProviderMode, keys ports.KeySource) bool {
+	if mode != domain.ProviderAuto {
+		return false
+	}
 	_, err := keys.APIKey(ctx)
 	return errors.Is(err, ports.ErrNoAPIKey)
 }
@@ -39,13 +44,6 @@ type fixedKey domain.APIKey
 
 // APIKey implements ports.KeySource.
 func (k fixedKey) APIKey(context.Context) (domain.APIKey, error) { return domain.APIKey(k), nil }
-
-// errNoAPI is returned while no wandersim provider is wired to check a
-// key with.
-var errNoAPI = errors.New("app: the wandersim API is not wired in this build yet, so the key was not checked or saved")
-
-// noAPI lists no models: there is no wandersim provider to ask yet.
-func noAPI(context.Context, ports.KeySource) ([]domain.Model, error) { return nil, errNoAPI }
 
 // keyCheck returns /login's checker, which lists the models a key can
 // use through the stack's modelsWith, read at each check.

@@ -25,14 +25,14 @@ import (
 // four characters may ever show.
 const leakedSecret = "ws_neverprintthis0451"
 
-// TestKeyNeverLeaks signs in through the wired shell, runs a turn, has a
-// key refused, and signs out, then searches the screen, every bus
+// TestKeyNeverLeaks runs a turn, signs in through the wired shell, has
+// a key refused, and signs out, then searches the screen, every bus
 // event, the journal and every file the CLI wrote for the key.
 func TestKeyNeverLeaks(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
-	t.Setenv(cfg.Auth.KeyEnv, "")
+	t.Setenv(cfg.API.KeyEnv, "")
 	ctx := context.Background()
 	d := testDirs(t)
 	sh, err := newShell(ctx, cfg, d)
@@ -76,6 +76,9 @@ func TestKeyNeverLeaks(t *testing.T) {
 	if !strings.Contains(ansi.Strip(m.View().Content), "/login") {
 		t.Fatal("with no key, the shell points at /login")
 	}
+	// The turn runs before signing in, so the mock answers it and the
+	// test never reaches the network.
+	do(line("hello there")...)
 	do(line("/login")...)
 	do(tea.PasteMsg{Content: leakedSecret}, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "signed in · ws_…0451") || strings.Contains(s, "no wandersim API key") {
@@ -84,7 +87,6 @@ func TestKeyNeverLeaks(t *testing.T) {
 	if k, err := sh.rt.keys.APIKey(ctx); err != nil || k.Reveal() != leakedSecret {
 		t.Fatalf("saved %v %v", k, err)
 	}
-	do(line("hello there")...)
 	do(line("/login")...)
 	do(tea.PasteMsg{Content: "ws_wrongkeyvalue7777"}, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
 	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "401 invalid_api_key") {

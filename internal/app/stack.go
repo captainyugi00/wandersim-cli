@@ -43,12 +43,10 @@ type stack struct {
 	provider ports.Provider
 	// transport is the one wreq sidecar transport every API call shares.
 	transport ports.Transport
-	// keys supplies the wandersim API key, read on every call.
-	keys   ports.KeySource
-	store  *diskstore.Store
-	events *bus.Bus[domain.Event]
-	meter  *meter.Meter
-	gov    *governor.Governor
+	store     *diskstore.Store
+	events    *bus.Bus[domain.Event]
+	meter     *meter.Meter
+	gov       *governor.Governor
 	// live tracks agent heartbeats and reaps hung agents.
 	live *liveness.Tracker
 	// obscura is the one browser process every agent shares; it starts
@@ -68,8 +66,8 @@ type stack struct {
 	mail *mailbox.Mailboxes
 	// roster keeps every agent's live state for /agents.
 	roster *roster.Roster
-	// keys is the wandersim API key: the environment's, or the one
-	// /login saved.
+	// keys is the wandersim API key, read on every call: the
+	// environment's, or the one /login saved.
 	keys ports.KeyStore
 	// modelsWith lists the wandersim catalogue with the key from src;
 	// /login checks a key with it before saving.
@@ -135,28 +133,28 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	agents := roster.New(roster.OptionsFrom(cfg.Roster))
 	agents.Follow(everything.C())
 	tr := &lazyTransport{cfg: cfg.Transport, stateDir: stateDir}
-	keys := systemKeys(cfg.API)
+	keys := newKeys(cfg, stateDir)
+	gate := upstream.NewGate(cfg.API.MaxConcurrent)
 	return &stack{
 		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
-		provider:  providers(cfg, models, scripted, tr, keys, upstream.NewGate(cfg.API.MaxConcurrent)),
-		transport: tr,
-		keys:      keys,
-		events:    events,
-		meter:     m,
-		gov:       governor.New(ctx, cfg.Runtime, nil),
-		live:      live,
-		obscura:   browserProc,
+		provider:   providers(cfg, models, scripted, tr, keys, gate),
+		modelsWith: modelsWith(cfg, models, tr, gate),
+		transport:  tr,
+		keys:       keys,
+		events:     events,
+		meter:      m,
+		gov:        governor.New(ctx, cfg.Runtime, nil),
+		live:       live,
+		obscura:    browserProc,
 		browser: cdp.New(obscuraSource{browserProc}, cdp.Options{
 			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,
 			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
 		}),
-		journal:    jour,
-		changes:    executor.NewChanges(),
-		mail:       mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
-		roster:     agents,
-		pages:      tui.NewPageFeed(cfg.UI.Page.Pending),
-		keys:       newKeys(cfg.Auth, stateDir),
-		modelsWith: noAPI,
+		journal: jour,
+		changes: executor.NewChanges(),
+		mail:    mailbox.New(mailbox.OptionsFrom(cfg.Mailbox, clock)),
+		roster:  agents,
+		pages:   tui.NewPageFeed(cfg.UI.Page.Pending),
 	}, nil
 }
 

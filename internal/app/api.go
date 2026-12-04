@@ -2,9 +2,7 @@ package app
 
 import (
 	"context"
-	"os"
 	"path/filepath"
-	"strings"
 	"sync"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
@@ -16,27 +14,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/sidecar"
 )
-
-// envKeys reads the API key from the environment variable api.key_env,
-// on every call.
-//
-// It is a stand-in: #156 replaces it with the real key store (the
-// environment, then a key file, saved by /login).
-type envKeys struct {
-	name   string
-	getenv func(string) string
-}
-
-var _ ports.KeySource = envKeys{}
-
-// APIKey implements ports.KeySource.
-func (k envKeys) APIKey(context.Context) (domain.APIKey, error) {
-	key := domain.APIKey(strings.TrimSpace(k.getenv(k.name)))
-	if key.Empty() {
-		return "", ports.ErrNoAPIKey
-	}
-	return key, nil
-}
 
 // lazyTransport is the process's one wreq transport (docs/adr/0002).
 // The sidecar sources are installed, and the transport built, on the
@@ -87,12 +64,7 @@ func (l *lazyTransport) Close() error {
 // account-wide gate and the retry middleware, the mock behind its own
 // retry middleware, and the switch that picks one per call.
 func providers(cfg config.Config, catalogue []domain.Model, mock ports.Provider, tr ports.Transport, keys ports.KeySource, gate *upstream.Gate) *upstream.Switch {
-	api := wandersim.New(wandersim.Options{
-		Transport: tr, Keys: keys, BaseURL: cfg.API.BaseURL, Catalogue: catalogue,
-		DefaultContext: cfg.API.DefaultContext, MaxTokens: cfg.API.MaxTokens,
-		EffortField: cfg.API.Effort.Field, EffortValues: cfg.API.Effort.Values,
-		MaxEvent: int(cfg.API.MaxEvent), MaxResponse: int64(cfg.API.MaxResponse),
-	})
+	api := wandersimAPI(cfg, catalogue, tr, keys)
 	gated := resilience.SystemDeps()
 	gated.Gate = gate.Acquire
 	return upstream.NewSwitch(cfg.API.Provider, keys,
@@ -100,5 +72,26 @@ func providers(cfg config.Config, catalogue []domain.Model, mock ports.Provider,
 		resilience.Wrap(mock, cfg.Retry, resilience.SystemDeps()))
 }
 
-// systemKeys is the key source the CLI runs with.
-func systemKeys(cfg config.API) ports.KeySource { return envKeys{name: cfg.KeyEnv, getenv: os.Getenv} }
+// wandersimAPI is the wandersim provider over tr, with the key from keys.
+func wandersimAPI(cfg config.Config, catalogue []domain.Model, tr ports.Transport, keys ports.KeySource) *wandersim.Provider {
+	return wandersim.New(wandersim.Options{
+		Transport: tr, Keys: keys, BaseURL: cfg.API.BaseURL, Catalogue: catalogue,
+		DefaultContext: cfg.API.DefaultContext, MaxTokens: cfg.API.MaxTokens,
+		EffortField: cfg.API.Effort.Field, EffortValues: cfg.API.Effort.Values,
+		MaxEvent: int(cfg.API.MaxEvent), MaxResponse: int64(cfg.API.MaxResponse),
+	})
+}
+
+// modelsWith lists the API's models with the key from src, past the
+// switch and retries, so /login checks the key it is given and a
+// refused key fails at once.
+func modelsWith(cfg config.Config, catalogue []domain.Model, tr ports.Transport, gate *upstream.Gate) func(context.Context, ports.KeySource) ([]domain.Model, error) {
+	return func(ctx context.Context, src ports.KeySource) ([]domain.Model, error) {
+		release, err := gate.Acquire(ctx)
+		if err != nil {
+			return nil, err
+		}
+		defer release()
+		return wandersimAPI(cfg, catalogue, tr, src).Models(ctx)
+	}
+}

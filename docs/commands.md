@@ -357,8 +357,9 @@ connect through the wreq sidecar (`ports.Transport`), never `net/http`.
 
 The CLI talks to [wandersim.lol](https://wandersim.lol) with your
 account's API key, the `ws_` key shown once at sign-up and re-rolled on
-the dashboard. Until a key is set, the mock provider answers: the
-welcome says so, and a banner above the prompt points at `/login`.
+the dashboard. Until a key is set, the mock provider answers (with
+`api.provider` auto, the default): the welcome says so, and a banner
+above the prompt points at `/login`.
 
 `/login` opens a masked entry. Paste or type the key: it shows as
 bullets, never as text, and it never reaches the prompt or its history.
@@ -370,7 +371,7 @@ saved key.
 
 Where the key lives, first wins:
 
-1. the environment variable `WANDERSIM_API_KEY` (`auth.key_env`), as
+1. the environment variable `WANDERSIM_API_KEY` (`api.key_env`), as
    the wandersim docs recommend. `/login` warns that it wins over a
    saved key, and `/logout` that it stays until you unset it.
 2. the key file `~/.wandersim/api_key` (`auth.key_file`, under the state
