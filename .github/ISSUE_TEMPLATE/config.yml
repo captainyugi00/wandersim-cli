@@ -1,5 +1,11 @@
 blank_issues_enabled: false
 contact_links:
+  - name: Questions and ideas
+    url: https://github.com/captainyugi00/wandersim-cli/discussions
+    about: Ask how to use the CLI or propose something before opening an issue.
+  - name: Security vulnerability
+    url: https://github.com/captainyugi00/wandersim-cli/security/advisories/new
+    about: Report it privately, never in a public issue.
   - name: Community (Discord / Telegram)
     url: https://wandersim.lol/#questions
     about: Questions about the wandersim API itself.
