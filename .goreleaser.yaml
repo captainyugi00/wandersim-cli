@@ -48,6 +48,23 @@ checksum:
   name_template: checksums.txt
   algorithm: sha256
 
+# Keyless cosign signature of checksums.txt: the release workflow's GitHub
+# OIDC identity signs it through Sigstore, and the bundle (signature,
+# certificate and transparency-log proof) is uploaded next to it as
+# checksums.txt.sigstore.json. Verifying the checksums file this way
+# covers every archive it lists. Snapshot builds skip it (--skip=sign).
+signs:
+  - id: checksums
+    cmd: cosign
+    artifacts: checksum
+    signature: "${artifact}.sigstore.json"
+    args:
+      - sign-blob
+      - --bundle=${signature}
+      - --yes
+      - ${artifact}
+    output: true
+
 # release-please writes the notes and creates the release; GoReleaser
 # only attaches the archives and checksums to it.
 changelog:

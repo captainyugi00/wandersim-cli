@@ -58,7 +58,8 @@ jobs:
         with:
           distribution: goreleaser
           version: "~> v2"
-          args: release --snapshot --clean
+          # Signing needs the release workflow's OIDC identity.
+          args: release --snapshot --clean --skip=sign
       - name: version is stamped
         shell: bash
         run: |
@@ -91,6 +92,40 @@ jobs:
       - name: go against the real sidecar
         shell: bash
         run: WANDERSIM_TEST_PYTHON="$(python -c 'import sys; print(sys.executable)')" go test -race -count=1 -run TestRealSidecar -v ./internal/adapters/wreq/
+
+  # The browser adapter (internal/adapters/obscura and cdp) against a real
+  # obscura (docs/adr/0005), pinned and checked against the release's
+  # SHA256SUMS. To bump it, change both values below from that file.
+  obscura:
+    name: obscura (real browser)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      OBSCURA_VERSION: v0.2.8
+      OBSCURA_ASSET: obscura-x86_64-linux.tar.gz
+      OBSCURA_SHA256: f651a7f478affbc386d2b1a64b8583893b7d81760fb00de7b1ce75a7f8c244ec
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: install obscura
+        shell: bash
+        run: |
+          dir="$RUNNER_TEMP/obscura"
+          mkdir -p "$dir"
+          curl -fsSL --retry 3 -o "$dir/$OBSCURA_ASSET" \
+            "https://github.com/h4ckf0r0day/obscura/releases/download/$OBSCURA_VERSION/$OBSCURA_ASSET"
+          echo "$OBSCURA_SHA256  $dir/$OBSCURA_ASSET" | sha256sum -c -
+          tar -xzf "$dir/$OBSCURA_ASSET" -C "$dir"
+          "$dir/obscura" --version
+          echo "$dir" >> "$GITHUB_PATH"
+      - name: test against obscura
+        shell: bash # pipefail: a failing test must fail the job despite tee
+        run: |
+          WANDERSIM_OBSCURA_IT=1 go test -race -count=1 -run TestAgainstObscura -v ./internal/adapters/cdp/ | tee obscura.txt
+          # The test skips when obscura is missing; here that is a failure.
+          grep -q -- '--- PASS: TestAgainstObscura' obscura.txt
 
   budget:
     name: resource budget

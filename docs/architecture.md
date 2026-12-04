@@ -313,7 +313,11 @@ any address that is not loopback and sends the start's bearer token.
   drops, the next call reconnects. The old tabs are gone, and calls on
   them fail with `ports.ErrNoTab`.
 - Tests run against a fake CDP server. `WANDERSIM_OBSCURA_IT=1` also
-  runs one test against a real obscura on `PATH`.
+  runs one test against a real obscura on `PATH`; CI's `obscura (real
+  browser)` job does that on every PR with a pinned, checksum-verified
+  Linux release. obscura writes every number as a float (`42.0`), so
+  `Evaluate` rewrites integral ones (`42`) to keep results decodable into
+  Go integers.
 
 Agents use it through twelve `browser_*` tools in `swarm/tools`, all
 with the `net` effect, so each call passes the permission gate and

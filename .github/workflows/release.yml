@@ -2,9 +2,17 @@ name: release
 
 # release-please keeps a release PR open on main (version bump and
 # CHANGELOG from Conventional Commits). Merging it tags vX.Y.Z and creates
-# the GitHub Release; GoReleaser then attaches the archives, checksums and
-# a build provenance attestation. Both run in this one workflow because a
-# tag pushed with GITHUB_TOKEN does not trigger other workflows.
+# the GitHub Release; GoReleaser then attaches the archives, checksums.txt
+# and its keyless cosign bundle (checksums.txt.sigstore.json), and the run
+# attests build provenance for every archive. Both run in this one
+# workflow because a tag pushed with GITHUB_TOKEN does not trigger other
+# workflows.
+#
+# release-please uses the RELEASE_PLEASE_TOKEN secret when it exists (a
+# fine-grained PAT or GitHub App token), else GITHUB_TOKEN. Pull requests
+# opened with GITHUB_TOKEN do not trigger workflows, and main requires
+# checks, so the release PR can only merge once that secret is set
+# (CONTRIBUTING.md, "CI on the release PR").
 #
 # workflow_dispatch rebuilds the assets of an existing tag, for example
 # after a failed GoReleaser run.
@@ -40,6 +48,7 @@ jobs:
       - uses: googleapis/release-please-action@v4
         id: rp
         with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN }}
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
@@ -62,6 +71,9 @@ jobs:
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
+      # GoReleaser signs checksums.txt with it (.goreleaser.yaml, signs),
+      # keyless through Sigstore with this job's OIDC token (id-token).
+      - uses: sigstore/cosign-installer@v4.1.4
       - uses: goreleaser/goreleaser-action@v6
         with:
           distribution: goreleaser

@@ -104,5 +104,9 @@ instructions.
 - Browser tools need the `obscura` binary installed by the user. Without
   it, everything else works, and browser tools say how to install it.
 - Tests use a fake process and a fake CDP server. An integration test
-  runs against a real obscura only when one is on `PATH`.
+  (`WANDERSIM_OBSCURA_IT=1`) runs against a real obscura only when one is
+  on `PATH`. CI's `obscura (real browser)` job downloads a pinned obscura
+  release for Linux x86_64, checks it against the release's `SHA256SUMS`
+  and runs that test on every PR. This is CI fetching a test fixture; the
+  CLI itself still never downloads obscura.
 - A new browser engine would need a new ADR that supersedes this one.
