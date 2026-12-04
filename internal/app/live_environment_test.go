@@ -70,7 +70,7 @@ func TestLiveFirstShellCallFitsTheShell(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	kit, err := newToolkit(cfg, rt)
+	kit, err := newToolkit(cfg, rt, &spawnHost{})
 	if err != nil {
 		t.Fatal(err)
 	}

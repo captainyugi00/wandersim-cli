@@ -80,6 +80,36 @@ func TestBackgroundEndsTheTurnNotTheSwarm(t *testing.T) {
 	}
 }
 
+// TestSwarmCardShowsTheRun: a swarm tool call's line names its run once
+// the run has a label. A background run shows no progress, and once its
+// call has returned the background key leaves the turn alone.
+func TestSwarmCardShowsTheRun(t *testing.T) {
+	m := testModel(t, &script{chunks: []domain.Chunk{
+		domain.ToolCallChunk{Call: swarmCall},
+		domain.SwarmProgress{Call: swarmCall.ID, Label: "refactor session"},
+		domain.ToolResultChunk{Result: domain.ToolResult{CallID: swarmCall.ID, Content: "{}"}},
+		domain.TextDelta{Text: "it runs"},
+	}})
+	typeText(m, "go")
+	_, cmd := m.Update(keyMsg("enter"))
+	for range 4 {
+		if !firstChunk(m, cmd) {
+			t.Fatal("no chunk pulled")
+		}
+		cmd = m.turn.pull()
+	}
+	s := screen(m)
+	if !strings.Contains(s, "✓ swarm refactor session") || strings.Contains(s, "refactor the session package") ||
+		strings.Contains(s, "in the background") {
+		t.Fatalf("the card names the run, with no progress or hint:\n%s", s)
+	}
+	m.Update(keyMsg("ctrl+g"))
+	if m.turn == nil {
+		t.Fatal("a turn whose swarm call returned must keep running")
+	}
+	m.endTurn(stateInterrupted, "")
+}
+
 // TestBackgroundIgnoresPlainTurns: without a swarm the key does nothing.
 func TestBackgroundIgnoresPlainTurns(t *testing.T) {
 	m := testModel(t, &script{chunks: []domain.Chunk{domain.TextDelta{Text: "hi"}}})

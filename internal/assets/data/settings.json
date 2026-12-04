@@ -7,7 +7,7 @@
   {"key": "model.default", "kind": "choice", "label": "default model", "description": "the model new sessions start with; /model changes the current one"},
   {"key": "model.effort", "kind": "choice", "label": "default effort", "description": "reasoning effort new sessions start with; /effort changes the current one"},
   {"key": "context.auto_compact_at", "kind": "value", "label": "auto-compact at", "description": "context fill, from 0 to 1, after which a turn compacts automatically"},
-  {"key": "swarm.ask_first", "kind": "toggle", "label": "ask before a swarm", "description": "ask before a prompt starts a multi-agent plan"},
+  {"key": "swarm.ask_first", "kind": "toggle", "label": "ask before a swarm", "description": "ask before the model starts a swarm or a sub-agent"},
   {"key": "swarm.max_agents", "kind": "value", "label": "max agents", "description": "agents alive at once; 0 lets the governor decide"},
   {"key": "swarm.max_runs", "kind": "value", "label": "max swarms", "description": "swarms that may run at once; below worktree.max_active"},
   {"key": "swarm.max_steps", "kind": "value", "label": "max steps", "description": "model calls one turn may make before it stops"},

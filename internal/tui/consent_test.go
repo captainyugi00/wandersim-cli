@@ -8,13 +8,16 @@ import (
 	"testing"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
-	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/consent"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/teaexec"
 )
 
-// swarmProgress is a fixed swarm mid-run.
-var swarmProgress = domain.SwarmProgress{Layers: []domain.LayerProgress{
+// swarmCall is the swarm tool call the model makes.
+var swarmCall = domain.ToolCall{ID: "c1", Name: "swarm", Args: []byte(`{"task":"refactor the session package"}`)}
+
+// swarmProgress is a fixed swarm mid-run, started by swarmCall.
+var swarmProgress = domain.SwarmProgress{Call: swarmCall.ID, Label: "refactor session", Layers: []domain.LayerProgress{
 	{Layer: "layer-1", Status: domain.AgentDone, Done: 1, Total: 1, Steps: []domain.StepProgress{
 		{Step: "survey", Agent: "r/survey", Brief: "map the code", Status: domain.AgentDone, Note: "verified"},
 	}},
@@ -27,18 +30,25 @@ var swarmProgress = domain.SwarmProgress{Layers: []domain.LayerProgress{
 	}()},
 }}
 
-// consenting is a Runner that asks the swarm question, then reports the
-// answer and, for a swarm, one progress snapshot.
+// consenting is a Runner whose model calls the swarm tool: the tool
+// asks the swarm question, then reports the answer and, for a swarm,
+// one progress snapshot.
 type consenting struct{ prompts *Prompts }
 
 func (c consenting) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
-		a, err := c.prompts.Consent(ctx, intent.Question{Task: text, Score: 0.9, Agents: 4})
+		if !yield(domain.ToolCallChunk{Call: swarmCall}, nil) {
+			return
+		}
+		a, err := c.prompts.Consent(ctx, consent.Question{Task: text, Agents: 4})
 		if err != nil {
 			yield(nil, err)
 			return
 		}
 		if a.Swarm && !yield(swarmProgress, nil) {
+			return
+		}
+		if !yield(domain.ToolResultChunk{Result: domain.ToolResult{CallID: swarmCall.ID}}, nil) {
 			return
 		}
 		yield(domain.TextDelta{Text: fmt.Sprintf("swarm=%v agents=%d", a.Swarm, a.Agents)}, nil)

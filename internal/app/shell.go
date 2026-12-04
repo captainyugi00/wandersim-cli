@@ -6,6 +6,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"time"
@@ -28,6 +29,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/manual"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
@@ -42,7 +44,11 @@ type shell struct {
 	// trees are the agents' git worktrees; the swarm executor creates
 	// one per agent.
 	trees *agentTrees
-	close func()
+	// runner runs the shell's turns, as the prompt line does; runs are
+	// its swarms.
+	runner tui.Runner
+	runs   *runs.Manager
+	close  func()
 }
 
 // dirs are where a shell keeps state and where its agents work.
@@ -60,8 +66,18 @@ type dirs struct {
 }
 
 // newShell builds the shell model on a fresh stack and session.
-func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err error) {
-	var cleanup []func()
+func newShell(ctx context.Context, cfg config.Config, d dirs) (*shell, error) {
+	rt, err := newStack(ctx, cfg, d.State)
+	if err != nil {
+		return nil, err
+	}
+	return shellOn(ctx, rt, cfg, d)
+}
+
+// shellOn builds the shell model on rt, which it owns from then on: it
+// is closed with the shell, or at once if building fails.
+func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shell, err error) {
+	cleanup := []func(){rt.close}
 	closeAll := func() {
 		for i := len(cleanup) - 1; i >= 0; i-- {
 			cleanup[i]()
@@ -72,11 +88,6 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 			closeAll()
 		}
 	}()
-	rt, err := newStack(ctx, cfg, d.State)
-	if err != nil {
-		return nil, err
-	}
-	cleanup = append(cleanup, rt.close)
 	model, err := rt.model(cfg.Model.Default)
 	if err != nil {
 		return nil, err
@@ -119,7 +130,9 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	// through the shell. The coding tools plug in here as Tools.
 	prompts := tui.NewPrompts()
 	cps := checkpoint.New(filepath.Join(d.State, checkpointDir), rt.clock)
-	kit, err := newToolkit(cfg, rt)
+	// The spawn tools reach the router once it is wired below.
+	spawn := &spawnHost{}
+	kit, err := newToolkit(cfg, rt, spawn)
 	if err != nil {
 		return nil, err
 	}
@@ -216,16 +229,18 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	ctl.SetSystem(guide)
-	// Agentic prompts go to the swarm. Step agents get the session's
-	// swarm gate, their own manual, and, when they write, tools rooted
-	// in a worktree of their own.
+	// The model starts swarms with the spawn tools. Step agents get the
+	// session's swarm gate, their own manual, the spawn tools only while
+	// swarm.nesting allows, and, when they write, tools rooted in a
+	// worktree of their own.
 	sw, err := newSwarm(rt, d.State, d.Workspace, broker, trees, stepAgents{
 		tools: kit.at(toolset),
+		may:   spawn.MaySpawn,
 		guard: func(t chat.Tools, id domain.AgentID) chat.Tools {
 			return permission.Guard(t, swarmGate.Load(), id)
 		},
 		manual: func(id domain.AgentID) (string, error) {
-			return runtimeManual(cfg, id, toolset.For(id).Specs(), cmds.Specs())
+			return runtimeManual(cfg, id, spawnable(toolset.For(id), id, spawn.MaySpawn).Specs(), cmds.Specs())
 		},
 		settings: func() chat.Settings { return swarmSettings(ctl.Settings(), cfg.Swarm) },
 		prompts:  builtin,
@@ -256,10 +271,11 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
-	route, err := newRouter(cfg.Swarm, sw, planner, mgr, ctl.ID, ctl, prompts, ready)
+	route, err := newRouter(cfg, sw, planner, mgr, ctl.ID, ctl, prompts, ready)
 	if err != nil {
 		return nil, err
 	}
+	spawn.r.Store(route)
 	dock, stopDock := newDockSource(rt.roster, rt.procs, rt.clock, cfg.UI.Dock)
 	cleanup = append(cleanup, stopDock)
 	m := tui.New(tui.Options{
@@ -269,13 +285,13 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
 		Warnings: d.Warnings,
 	})
-	return &shell{model: m, rt: rt, trees: trees, close: closeAll}, nil
+	return &shell{model: m, rt: rt, trees: trees, runner: route, runs: mgr, close: closeAll}, nil
 }
 
 // newTools builds the coding toolset over a broker rooted at workspace
 // that checkpoints every change into cps.
 func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.Store) (*tools.Set, *fsbroker.Broker, error) {
-	kit, err := newToolkit(cfg, rt)
+	kit, err := newToolkit(cfg, rt, &spawnHost{})
 	if err != nil {
 		return nil, nil, err
 	}
@@ -283,7 +299,8 @@ func newTools(cfg config.Config, rt *stack, workspace string, cps *checkpoint.St
 }
 
 // toolkit builds coding toolsets: the catalogue and the tools every
-// set shares, plus file and shell tools rooted where an agent works.
+// set shares (self, browser and spawn tools), plus file and shell tools
+// rooted where an agent works.
 type toolkit struct {
 	cfg    config.Config
 	rt     *stack
@@ -291,7 +308,7 @@ type toolkit struct {
 	shared []tools.Tool
 }
 
-func newToolkit(cfg config.Config, rt *stack) (*toolkit, error) {
+func newToolkit(cfg config.Config, rt *stack, spawn tools.Spawner) (*toolkit, error) {
 	cat, err := tools.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
@@ -309,7 +326,8 @@ func newToolkit(cfg config.Config, rt *stack) (*toolkit, error) {
 		return nil, err
 	}
 	browser := tools.Browser(tools.BrowserOptions{Browser: rt.browser, Slots: rt.gov, Scripts: scripts, Safety: safety, Config: cfg.Browser, Pages: rt.pages})
-	return &toolkit{cfg: cfg, rt: rt, cat: cat, shared: append(self, browser...)}, nil
+	shared := append(append(self, browser...), tools.Spawn(spawn)...)
+	return &toolkit{cfg: cfg, rt: rt, cat: cat, shared: shared}, nil
 }
 
 // rooted returns a toolset whose file broker and shell work in dir; the
@@ -429,7 +447,8 @@ func runtimeManual(cfg config.Config, agent domain.AgentID, specs []domain.ToolS
 	for _, c := range cmds {
 		list = append(list, manual.Command{Usage: c.Usage(), Description: c.Description})
 	}
-	return m.Render(manual.Data{Agent: agent, Tools: specs, Commands: list, Config: cfg})
+	spawn := slices.ContainsFunc(specs, func(s domain.ToolSpec) bool { return tools.Spawning(s.Name) })
+	return m.Render(manual.Data{Agent: agent, Tools: specs, Commands: list, Config: cfg, Spawn: spawn})
 }
 
 // runShell runs the interactive shell until the user quits or ctx ends.

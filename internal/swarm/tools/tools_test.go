@@ -92,7 +92,8 @@ func everyTool(t *testing.T, br *fsbroker.Broker, dir string, cfg config.Tools) 
 		t.Fatal(err)
 	}
 	browser := Browser(BrowserOptions{Browser: newFakeBrowser(scripts), Slots: free{}, Scripts: scripts, Config: config.Defaults().Browser})
-	return append(append(append(Files(br, cfg), Shell(dir, free{}, cfg, nil, nativeHost(t, cfg))), Self(rt)...), browser...)
+	all := append(append(append(Files(br, cfg), Shell(dir, free{}, cfg, nil, nativeHost(t, cfg))), Self(rt)...), browser...)
+	return append(all, Spawn(&fakeSpawner{})...)
 }
 
 func call(t *testing.T, s *Set, name domain.ToolName, args any) domain.ToolResult {
@@ -230,7 +231,7 @@ func TestSetPairsCatalogue(t *testing.T) {
 		t.Fatal(err)
 	}
 	specs := s.For("a").Specs()
-	if len(specs) != len(cat) || specs[0].Name != "browser_click" {
+	if len(specs) != len(cat) || specs[0].Name != "agent" {
 		t.Fatalf("specs sorted by name: %+v", specs)
 	}
 	for _, sp := range specs {

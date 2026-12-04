@@ -584,8 +584,15 @@ type Context struct {
 
 // Swarm configures agentic coding.
 type Swarm struct {
-	AskFirst        bool  `json:"ask_first"`
-	IntentThreshold Ratio `json:"intent_threshold"`
+	// AskFirst puts a consent card up before a swarm or sub-agent the
+	// model asked for starts.
+	AskFirst bool `json:"ask_first"`
+	// Nesting is how many levels below the main agent may start swarms
+	// themselves: 0 keeps the swarm and agent tools to the main agent.
+	Nesting int `json:"nesting"`
+	// AnswerRunes caps each step's answer in the report the swarm and
+	// agent tools return to the model.
+	AnswerRunes int `json:"answer_runes"`
 	// MaxAgents caps agents per swarm; 0 means unlimited.
 	MaxAgents int `json:"max_agents"`
 	// MaxRuns caps swarm runs live at once in a session, each with its

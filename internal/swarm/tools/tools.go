@@ -70,6 +70,8 @@ func LoadCatalogue(fsys fs.FS) (Catalogue, error) {
 
 // Call is one invocation of a tool.
 type Call struct {
+	// ID is the model's ID for the call.
+	ID domain.ToolCallID
 	// Session is empty when the set was bound with For.
 	Session domain.SessionID
 	Agent   domain.AgentID
@@ -178,7 +180,7 @@ func (a agentTools) Run(ctx context.Context, call domain.ToolCall) domain.ToolRe
 	if a.consent != nil {
 		ctx = withConsent(ctx, a.consent, call)
 	}
-	out, err := t.Run(ctx, Call{Session: a.session, Agent: a.agent, Args: call.Args})
+	out, err := t.Run(ctx, Call{ID: call.ID, Session: a.session, Agent: a.agent, Args: call.Args})
 	res.Content = out
 	if err != nil {
 		res.IsError = true

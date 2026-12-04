@@ -1,6 +1,7 @@
 # 0009 · Scripted code runs only in mock mode, chosen at the composition root
 
-- Status: accepted
+- Status: accepted; the intent lexicon it lists as shared data is removed by
+  [0010](0010-the-model-starts-swarms.md)
 - Date: 2026-12-04
 - Issue: #189
 

@@ -10,23 +10,23 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
-	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/consent"
 )
 
-// Consent implements intent.Asker: it puts the swarm question in the
+// Consent implements consent.Asker: it puts the swarm question in the
 // running turn and blocks until the user answers or the turn ends.
-func (p *Prompts) Consent(ctx context.Context, q intent.Question) (intent.Answer, error) {
-	a := &ask{question: &q, agreed: make(chan intent.Answer, 1)}
+func (p *Prompts) Consent(ctx context.Context, q consent.Question) (consent.Answer, error) {
+	a := &ask{question: &q, agreed: make(chan consent.Answer, 1)}
 	select {
 	case p.asks <- a:
 	case <-ctx.Done():
-		return intent.Answer{}, ctx.Err()
+		return consent.Answer{}, ctx.Err()
 	}
 	select {
 	case ans := <-a.agreed:
 		return ans, nil
 	case <-ctx.Done():
-		return intent.Answer{}, ctx.Err()
+		return consent.Answer{}, ctx.Err()
 	}
 }
 
@@ -47,13 +47,13 @@ const decimal = 10
 // consentCard asks whether an agentic prompt runs as a swarm, and with
 // how many agents.
 type consentCard struct {
-	q      intent.Question
+	q      consent.Question
 	choice int
 	agents int
 	// typed is set once a digit replaced the proposed count, so later
 	// digits append.
 	typed      bool
-	answer     *intent.Answer
+	answer     *consent.Answer
 	unanswered bool
 	first      int
 }
@@ -71,7 +71,7 @@ func (m *Model) onConsent(a *ask) {
 }
 
 // agree resolves the open swarm question and listens for the next one.
-func (m *Model) agree(ans intent.Answer) tea.Cmd {
+func (m *Model) agree(ans consent.Answer) tea.Cmd {
 	t := m.turn
 	p := t.asking
 	p.consent.answer = &ans
@@ -84,9 +84,9 @@ func (m *Model) agree(ans intent.Answer) tea.Cmd {
 // choose answers with choice.
 func (m *Model) choose(c *consentCard, choice int) tea.Cmd {
 	if choice == choiceSwarm {
-		return m.agree(intent.Answer{Swarm: true, Agents: c.agents})
+		return m.agree(consent.Answer{Swarm: true, Agents: c.agents})
 	}
-	return m.agree(intent.Answer{})
+	return m.agree(consent.Answer{})
 }
 
 // consentKey handles a key while the swarm question is open: up and
@@ -123,7 +123,7 @@ func (m *Model) consentKey(msg tea.KeyPressMsg, act Action, bound bool) (tea.Cmd
 		}
 		return m.choose(c, c.choice), true
 	case ActInterrupt:
-		return m.agree(intent.Answer{}), true
+		return m.agree(consent.Answer{}), true
 	default:
 		return nil, false
 	}

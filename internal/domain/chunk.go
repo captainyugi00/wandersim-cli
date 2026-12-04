@@ -66,6 +66,11 @@ func (Resumed) isChunk()         {}
 // its plan and every step's agent. Each one replaces the last; the
 // Accumulator ignores it.
 type SwarmProgress struct {
+	// Call is the swarm or agent tool call that started the run, so
+	// the turn shows the run on that call's line.
+	Call ToolCallID
+	// Label is the run's short label.
+	Label  string
 	Layers []LayerProgress
 }
 

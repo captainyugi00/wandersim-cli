@@ -113,6 +113,27 @@ Decisions:
   `shift+enter` and `ctrl+j` still insert a new line; `alt+enter` moved
   from new line to send-now.
 
+## Swarms
+
+No command and no keyword starts a swarm: the agent does, with its
+`swarm` or `agent` tool, when it judges the task worth it or you ask
+for one in your own words (see
+[architecture](architecture.md#spawn-tools-and-consent-swarmrouter-swarmconsent)).
+The tool call's line names the run, and its layers and steps stream
+under it.
+
+| key | does |
+|---|---|
+| `enter` on the consent card | start the agents (`swarm.ask_first`) |
+| digits, `left` / `right` | set how many; a different count re-plans |
+| `up` / `down` | pick start or decline |
+| `esc` on the consent card | decline: the agent is told and carries on alone |
+| `ctrl+g` while it runs | send the run to the background; its report reaches the agent's next turn as a message |
+| `esc` while it runs | cancel the run with the turn |
+
+`/workflows`, `/agents`, `/world` and the dock follow every run,
+however it started; `/diff` shows the branch with its merged work.
+
 ## Adding a command
 
 1. Add its entry to `internal/assets/data/commands.json`: description,

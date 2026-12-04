@@ -22,6 +22,27 @@ type Tools interface {
 	Run(ctx context.Context, call domain.ToolCall) domain.ToolResult
 }
 
+// showKey carries the running turn's show function to a tool.
+type showKey struct{}
+
+// WithShow returns ctx carrying show, for tools run under it: the turn
+// that runs them sets it, and tests may. A nil show hides ctx's turn
+// from work that outlives it.
+func WithShow(ctx context.Context, show func(domain.Chunk) bool) context.Context {
+	return context.WithValue(ctx, showKey{}, show)
+}
+
+// Show returns where a running tool streams chunks into its agent's
+// turn, such as a swarm's progress. It returns false once the turn's
+// consumer has stopped. Call it only on the goroutine running the tool.
+// Outside a turn, it shows nothing and returns true.
+func Show(ctx context.Context) func(domain.Chunk) bool {
+	if show, ok := ctx.Value(showKey{}).(func(domain.Chunk) bool); ok && show != nil {
+		return show
+	}
+	return func(domain.Chunk) bool { return true }
+}
+
 // Publisher receives agent events.
 type Publisher interface{ Publish(e domain.Event) int }
 
@@ -261,17 +282,29 @@ func (c *Conversation) runTools(ctx context.Context, s Settings, calls []domain.
 	out := make([]domain.Message, 0, len(calls))
 	for _, call := range calls {
 		res := domain.ToolResult{CallID: call.ID, Content: errNoTools, IsError: true}
+		// live is false once the turn's consumer stopped taking chunks
+		// a tool showed; nothing more is yielded then.
+		live := true
 		if c.Tools != nil {
 			started := c.Clock.Now()
 			c.emit(domain.ToolStarted{Meta: c.meta(), Call: call})
-			res = c.Tools.Run(ctx, call)
+			show := func(ch domain.Chunk) bool {
+				live = live && yield(ch, nil)
+				return live
+			}
+			res = c.Tools.Run(WithShow(ctx, show), call)
 			res.CallID = call.ID
 			c.emit(domain.ToolFinished{Meta: c.meta(), Result: res, Took: c.Clock.Now().Sub(started)})
 		}
 		msg := c.message(domain.RoleTool)
 		msg.ToolResult = &res
 		if err := c.Session.Append(context.WithoutCancel(ctx), c.Agent, s.Model, msg); err != nil {
-			yield(nil, err)
+			if live {
+				yield(nil, err)
+			}
+			return nil, false
+		}
+		if !live {
 			return nil, false
 		}
 		out = append(out, msg)

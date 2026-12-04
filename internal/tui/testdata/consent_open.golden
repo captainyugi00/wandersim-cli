@@ -1,13 +1,13 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-// ready. type a prompt, or / for commands.
-
 > go
 
-? This looks like multi-step work. Run it as a swarm?
-  › 1 swarm of 4 agents
-    2 single agent
-  ↑↓ choose · ←→ or type a number of agents · enter · esc single
+@ swarm refactor the session package running
+
+? The agent wants to start agents on this. Let it?
+  › 1 start 4 agents
+    2 decline: the agent carries on alone
+  ↑↓ choose · ←→ or digits set the agents · enter · esc declines
 
 ----------------------------------------------------------------
 >   ask anything · / for commands · shift+enter for a new line

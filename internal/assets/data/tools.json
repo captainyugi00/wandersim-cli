@@ -130,6 +130,35 @@
       "additionalProperties": false
     }
   },
+  "swarm": {
+    "effect": "read",
+    "description": "Start a swarm of agents on a task: it is planned into layers of parallel steps (explore, design, implement, test, verify, document), each step run by its own agent and checked by verifiers. Writing agents work in git worktrees and their passing work is merged onto one branch the user reviews; the user's checkout is not touched. Returns the plan, each step's answer, the checks and the branch. Use it for broad exploration, independent subtasks or large changes; answer small questions yourself.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "task": {"type": "string", "description": "The whole task, self-contained: the agents do not see this conversation."},
+        "agents": {"type": "integer", "minimum": 0, "description": "How many agents; 0 lets the planner decide."},
+        "background": {"type": "boolean", "description": "Return at once with the run's id; its report arrives later as a message."}
+      },
+      "required": ["task"],
+      "additionalProperties": false
+    }
+  },
+  "agent": {
+    "effect": "read",
+    "description": "Start one sub-agent on a side task, with no planning: cheaper than a swarm. It gets its own context and your tools, is checked by its category's verifiers, and works in a worktree when it writes. Returns its answer, the checks and the branch.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "brief": {"type": "string", "description": "What to do, self-contained: the agent does not see this conversation."},
+        "category": {"type": "string", "enum": ["explore", "design", "implement", "test", "verify", "document"], "description": "The kind of work; it picks the verifiers."},
+        "scope": {"type": "array", "items": {"type": "string"}, "description": "Path globs the agent may change."},
+        "background": {"type": "boolean", "description": "Return at once; the report arrives later as a message."}
+      },
+      "required": ["brief", "category"],
+      "additionalProperties": false
+    }
+  },
   "list_agents": {
     "effect": "read",
     "description": "List the agents the middleware is tracking, with their liveness (live, stale) and how long each has been silent. Marks which one is you.",

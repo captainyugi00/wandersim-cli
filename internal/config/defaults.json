@@ -125,7 +125,8 @@
   },
   "swarm": {
     "ask_first": true,
-    "intent_threshold": 0.6,
+    "nesting": 0,
+    "answer_runes": 600,
     "max_agents": 0,
     "max_runs": 4,
     "retry_budget": 2,
