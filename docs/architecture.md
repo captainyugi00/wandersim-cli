@@ -528,7 +528,7 @@ terminal is at least `ui.page.min_width` wide, and it takes
 - Under the image, the pane lists the last `ui.page.log_rows` actions.
 - `ctrl+pgup` and `ctrl+pgdown` step through the last `ui.page.history`
   frames. Stepping back holds the view; stepping to the newest frame
-  follows live again. `ctrl+o` hides or shows the pane.
+  follows live again. `alt+p` hides or shows the pane.
 - The pane renders after each update and caches its lines, so `View`
   only reads them. It needs no ticks.
 

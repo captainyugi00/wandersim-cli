@@ -469,7 +469,9 @@ step agent, with its status, liveness (`live`, `stale`, `reaped`), layer
 and latest note. Type to filter by ID. `enter` focuses one:
 
 - its log streams live: answer text, tool calls with their arguments and
-  a mark for each result, status changes, and messages to and from it.
+  each result's mark with the last `ui.output.preview_lines` lines of
+  its output (through the transcript's output component), status
+  changes, and messages to and from it.
   Enter on an empty input shows or hides its thinking.
 - the header shows its status, liveness, layer, step category and, when
   it has a worktree, the lines it changed.
@@ -709,6 +711,71 @@ a dim tag (`· working`, `· 3/5`); `text.json` `tool_lines` names such
 tools and their arguments. A permission granted for the session is a
 dim note, `↳ shell always allowed this session`, not a tool line.
 
+### Tool output
+
+Every command's output shows under its call, as in Claude Code:
+
+```
+✓ shell go test ./...
+  ⎿  … +25 lines (ctrl+o to expand)
+     ok  internal/pkg 26
+     ok  internal/pkg 27
+     ok  internal/pkg 28
+     ok  internal/pkg 29
+     ok  internal/pkg 30
+✗ shell go test ./internal/parse
+  ⎿  building
+     --- FAIL: TestParse
+     exit status 1
+✓ shell git add -A
+  ⎿  (no output)
+✓ grep Render
+  ⎿  4 matches
+     a.go:3: func Render()
+     b.go:9: Render(k)
+     c.go:12: // Render paints
+     … +1 line (ctrl+o to expand)
+```
+
+- While a command runs, its output streams under it: the shell tool
+  shows what it wrote every `tools.shell_stream` as `ToolOutputChunk`s
+  on the turn. Finished, the call keeps its last
+  `ui.output.preview_lines` lines, with a dim `… +N lines` above them
+  when there are more. stderr is in the error style, a failed command's
+  exit status (or the tool's note, such as a timeout) follows in the
+  same style, and a command that wrote nothing says `(no output)`, dim.
+- The result holds the output, with which bytes went to stderr and the
+  exit status (`domain.CommandOutput`), so a resumed session shows it as
+  it was.
+- Other tools show a short preview, set per tool in
+  `internal/assets/data/output.json`: `from` is `head` (first lines),
+  `tail` (last) or `none`; `lines` how many (zero means
+  `ui.output.preview_lines`); `summary` leads with a count, such as
+  `4 matches` for `grep` or `120 lines` for `read_file`. A tool not
+  listed shows no output. A failed call shows its error.
+- `ctrl+o` opens the latest call's whole output inline, and folds it
+  again. With the thread list focused on a command, it opens that
+  command's call instead (or its tail in the list when the call is a
+  step agent's). Clicking a call's line does the same. Output longer
+  than `ui.output.max_inline` lines opens in a pager above the prompt
+  instead: `↑↓ pgup pgdn home end` and the wheel scroll it, and `esc`
+  or `ctrl+o` closes it. A command's pager opens at its end.
+- Output is cleaned before it shows (`internal/brand/output`): escape
+  sequences (CSI, OSC, DCS and the rest, 7-bit and C1) and every other
+  control character are dropped, so output can never move the cursor,
+  retitle the window or write to the clipboard; a carriage return keeps
+  what follows it, as a progress line reads; bidirectional overrides go;
+  tabs expand to `ui.tab_width`; a line past `ui.output.max_line_runes`
+  is cut with an ellipsis. A running call keeps only the newest
+  `ui.output.max_bytes` (still counting the lines it dropped), and the
+  pager at most `ui.output.max_lines`.
+- Each call's output is rendered once per change, width, theme and fold,
+  in a cache apart from its line's, so the spinner's frames do not
+  re-render it.
+
+The thread list's command tails and the tool results in `/agents`
+show output through the same component.
+
 The prompt's hint sits dim after the caret and a space, never under
 it; while an answer runs it names the keys that queue, send now and
 stop.
@@ -766,6 +833,9 @@ Keys:
 - `enter` opens the selected thread: `main` shows the conversation, an
   agent opens its live focus view (`/agents <id>`), a command opens or
   closes the last `ui.dock.tail_rows` lines of its output under it.
+- `ctrl+o` on a command opens or folds its call's output in the
+  transcript, when the call shows there; a step agent's command opens
+  its tail as `enter` does.
 - `esc` returns to the prompt. Typing, or any editing key, returns to
   the prompt and does what it does there, so nothing typed is lost.
 - `ctrl+k` on a running command asks, and a second `ctrl+k` stops it.

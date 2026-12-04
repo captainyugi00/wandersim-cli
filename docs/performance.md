@@ -96,6 +96,8 @@ would take minutes. Numbers are from the CI budget job (ubuntu-latest).
 | `tui.BenchmarkFrameLongTurn`: one frame of a long live turn at 200×50 (200 earlier entries, 60 paragraphs of open thinking, 40 tool calls, a markdown answer), View after every message as Bubble Tea runs it. Before → after #200, measured on main after #192 (#205 later added about 0.1 ms of chrome per View) | tick: 1.4 ms → 0.22 ms (3 910 → 475 allocs); one thinking delta and the tick: 3.0–3.4 ms → 0.39 ms; 8 thinking deltas and the tick: 13.7 ms → 1.6 ms; one answer delta and the tick: 2.5 ms → 0.31 ms; 8 answer deltas and the tick: 11.4 ms → 1.3 ms | #200 |
 | `tui.BenchmarkFrameLongTurn` again with the working line on the turn's last line all through the turn (#217), with the clock moving one frame per tick. Before → after, same machine | tick: 0.30 ms, 866 allocs → 0.31 ms, 846 allocs; one thinking delta and the tick: 0.57 → 0.56 ms; 8 thinking deltas: 2.38 → 2.45 ms; one answer delta: 0.48 → 0.49 ms; 8 answer deltas: 2.53 → 2.04 ms. The line is new on every state, at no frame cost: a tick redraws the entry only when the glyph, the shimmer, the second or a count moved | #217 |
 | `kit.BenchmarkWorkingLine`: render the working line with the full token breakdown, 160 wide | 3.1–3.5 µs, 26 allocs (the count formats; the styles are cut once per kit) | #217 |
+| `tui.BenchmarkFrameLongTurn` with tool output (#216): the same turn, every other tool call now a `go test` command with 20 lines of output under it, plus a running command streaming its output a line per chunk. Before → after on one machine, on main after #219 | tick: 0.29–0.34 ms → 0.32–0.35 ms (860 → 867 allocs); one thinking delta and the tick: 0.63 → 0.69 ms; one answer delta and the tick: 0.55 → 0.55 ms; 8 answer deltas: 2.14 → 2.09–2.23 ms; one output line and the tick: 0.63–0.67 ms (1 773 allocs); 8 output lines and the tick: 2.9 ms (8 thinking deltas: 2.4–2.6 ms) | #216 |
+| `output.BenchmarkTail`: count a 2 000-line command output (110 KB, colored) and clean its last 5 lines, as a collapsed preview does | 7.3 µs, 12 allocs | #216 |
 | `markdown.BenchmarkStreamToken`: append one streamed word to a long markdown answer (headings, lists, a table, a quote, a highlighted code window) and re-render it, width 48 | 22 µs and 108 allocs per token at 5 KB; 31 µs and 110 allocs at 20 KB | #140 |
 | `wordmark.BenchmarkFrame`: one hero frame on a 200×12 grid (field, words, glitch) painted into 12 row strings in theme shades | 63 µs, 12 allocs (one per row) | #9, #207 |
 | `tui.BenchmarkHeroTick`: one hero tick on the welcome screen, 200×50, and the whole screen drawn | 0.28 ms, 425 allocs | #207 |
@@ -133,3 +135,13 @@ next tick (or before any other message), so the turn re-renders at most
 once a frame however fast the model streams. The tick itself is
 scheduled on the wall clock's frame grid (`tea.Every`), so a late frame
 does not push every later one back.
+
+Output under tool calls (#216) keeps that shape. Each call's output has
+its own cache, keyed by kit, width, the output's revision and its fold,
+apart from the call's line: a spinner frame redraws the line, never the
+output under it, and twenty finished commands add nothing to a tick. A
+running command's output is batched by the shell tool
+(`tools.shell_stream`) and coalesced with the other chunks of a frame;
+a new chunk re-renders only that call's preview, which cleans just the
+lines it shows (`output.Tail` reads from the end and counts the rest
+with one byte scan).

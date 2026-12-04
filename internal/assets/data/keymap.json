@@ -89,8 +89,11 @@
   "complete": [
     "tab"
   ],
-  "toggle_page": [
+  "toggle_output": [
     "ctrl+o"
+  ],
+  "toggle_page": [
+    "alt+p"
   ],
   "page_prev": [
     "ctrl+pgup"

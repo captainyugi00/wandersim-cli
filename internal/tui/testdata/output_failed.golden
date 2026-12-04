@@ -1,0 +1,4 @@
+✗ shell go test ./internal/parse
+  ⎿  building
+     --- FAIL: TestParse
+     exit status 1

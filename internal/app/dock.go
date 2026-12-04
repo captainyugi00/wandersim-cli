@@ -91,7 +91,7 @@ func (s *dockSource) Commands() []tui.DockCommand {
 			continue
 		}
 		out = append(out, tui.DockCommand{
-			ID: p.ID, Agent: p.Agent, Command: p.Command, State: p.State, Exit: p.Exit,
+			ID: p.ID, Agent: p.Agent, Call: p.Call, Command: p.Command, State: p.State, Exit: p.Exit,
 			Elapsed: p.Elapsed(now), Long: p.Long, Stale: p.Stale, Tail: p.Tail,
 		})
 	}

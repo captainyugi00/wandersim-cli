@@ -9,6 +9,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/output"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
@@ -42,8 +43,11 @@ type DockAgent struct {
 
 // DockCommand is one command our agents started.
 type DockCommand struct {
-	ID      domain.ProcessID
-	Agent   domain.AgentID
+	ID    domain.ProcessID
+	Agent domain.AgentID
+	// Call is the tool call that ran it; the output key opens that
+	// call's output when the transcript shows it.
+	Call    domain.ToolCallID
 	Command string
 	State   domain.ProcessState
 	// Exit is the exit status once it ended; -1 when there is none.
@@ -112,8 +116,10 @@ type dockRow struct {
 type dock struct {
 	runs []DockRun
 	cmds []DockCommand
-	// tails are the commands whose output is opened.
+	// tails are the commands whose output is opened; shown keeps their
+	// rendered output rows.
 	tails map[domain.ProcessID]bool
+	shown map[domain.ProcessID]tailRows
 	// sel is the selected line, top the first line shown.
 	sel, top int
 	focused  bool
@@ -163,7 +169,35 @@ func (m *Model) tailRows(c DockCommand) int {
 	if !m.dock.tails[c.ID] {
 		return 0
 	}
-	return len(tailLines(c.Tail, m.opts.UI.Dock.TailRows))
+	return min(output.Count(c.Tail), m.opts.UI.Dock.TailRows)
+}
+
+// tailRows are an opened command's output rows as rendered for a kit,
+// a width and the output so far.
+type tailRows struct {
+	kit   *kit.Kit
+	width int
+	tail  string
+	rows  []string
+}
+
+// tailView renders command c's output tail through the shared output
+// component, once per change of its output, the kit or the width.
+func (m *Model) tailView(c DockCommand) []string {
+	k := m.opts.Kit
+	t := m.dock.shown[c.ID]
+	if t.rows != nil && t.kit == k && t.width == m.width && t.tail == c.Tail {
+		return t.rows
+	}
+	lead, indent := output.Gutter(k)
+	pad := spaces(dockIndent)
+	lines := output.Tail(c.Tail, nil, m.opts.UI.Dock.TailRows, outputOptions(k, m.opts.UI))
+	rows := output.Render(k, lines, m.width-dockIndent, output.Shape{Lead: pad + lead, Indent: pad + indent})
+	if m.dock.shown == nil {
+		m.dock.shown = map[domain.ProcessID]tailRows{}
+	}
+	m.dock.shown[c.ID] = tailRows{kit: k, width: m.width, tail: c.Tail, rows: rows}
+	return rows
 }
 
 // rowCount is how many lines the list has, the main thread's included.
@@ -219,15 +253,6 @@ func (m *Model) row(i int) dockRow {
 	return dockRow{kind: rowNone}
 }
 
-// tailLines are the last n lines of a command's output.
-func tailLines(tail string, n int) []string {
-	lines := strings.Split(strings.TrimRight(strings.ReplaceAll(tail, "\r\n", "\n"), "\n"), "\n")
-	if len(lines) == 1 && lines[0] == "" {
-		return nil
-	}
-	return lines[max(0, len(lines)-n):]
-}
-
 // refreshDock rereads the source and keeps the selection in range.
 func (m *Model) refreshDock() {
 	src := m.opts.Dock
@@ -239,6 +264,14 @@ func (m *Model) refreshDock() {
 	if d.tails == nil {
 		d.tails = map[domain.ProcessID]bool{}
 	}
+	// Rendered tails go with their commands.
+	shown := make(map[domain.ProcessID]tailRows, len(d.shown))
+	for _, c := range d.cmds {
+		if t, ok := d.shown[c.ID]; ok && d.tails[c.ID] {
+			shown[c.ID] = t
+		}
+	}
+	d.shown = shown
 	d.sel = m.settle(min(d.sel, m.rowCount()-1), -1)
 }
 
@@ -503,9 +536,8 @@ func (m *Model) rowText(i int, r dockRow) string {
 	case rowCommand:
 		return m.commandRow(i, m.dock.cmds[r.cmd])
 	case rowTail:
-		c := m.dock.cmds[r.cmd]
-		lines := tailLines(c.Tail, m.opts.UI.Dock.TailRows)
-		return spaces(dockIndent*2) + k.Paint(kit.ToneDim, k.Glyphs().Box.Vertical+" "+lines[min(r.index, len(lines)-1)])
+		rows := m.tailView(m.dock.cmds[r.cmd])
+		return rows[min(r.index, len(rows)-1)]
 	case rowNone, rowAgent:
 	}
 	return ""
@@ -670,6 +702,8 @@ func (m *Model) dockKey(act Action, bound bool) (tea.Cmd, bool) {
 	case act == ActDockKill:
 		m.dockKill(confirm)
 		return nil, true
+	case act == ActToggleOutput:
+		return m.dockOutput(), true
 	}
 	m.blurDock()
 	return nil, false
@@ -704,6 +738,23 @@ func (m *Model) dockEnter() tea.Cmd {
 		d.tails[id] = !d.tails[id]
 	case rowNone, rowRun, rowTail:
 	}
+	return nil
+}
+
+// dockOutput opens or folds the selected command's output: its call's
+// in the transcript when it shows there, its tail in the list
+// otherwise. On any other line it is the latest call's.
+func (m *Model) dockOutput() tea.Cmd {
+	d := &m.dock
+	r := m.row(d.sel)
+	if r.kind != rowCommand {
+		return m.toggleOutput()
+	}
+	c := d.cmds[r.cmd]
+	if e, b := m.callCard(c.Call); b != nil {
+		return m.toggleCard(e, b)
+	}
+	d.tails[c.ID] = !d.tails[c.ID]
 	return nil
 }
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/output"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
 )
@@ -32,10 +33,13 @@ type AgentsHost interface {
 }
 
 // AgentsLayout sizes the agents panel: Rows caps the list, FocusRows
-// the focused agent's log when the shell gives no height.
+// the focused agent's log when the shell gives no height, and
+// OutputRows a tool result's output in the log, which Output cleans.
 type AgentsLayout struct {
-	Rows      int
-	FocusRows int
+	Rows       int
+	FocusRows  int
+	OutputRows int
+	Output     output.Options
 	// Working is the working line the focus view shows over the input
 	// while the agent works.
 	Working WorkingLine
@@ -444,12 +448,7 @@ func (v *agentsView) entryLines(k *kit.Kit, width int) []string {
 			}
 			out = append(out, k.Truncate(line, width))
 		case roster.KindResult:
-			mark, tone := g.Check, kit.ToneSuccess
-			if e.Failed {
-				mark, tone = g.Cross, kit.ToneDanger
-			}
-			first, _, _ := strings.Cut(e.Text, "\n")
-			out = append(out, k.Truncate("  "+k.Paint(tone, mark)+" "+k.Paint(kit.ToneDim, first), width))
+			out = append(out, v.resultLines(k, e, width)...)
 		case roster.KindStatus:
 			line := k.Paint(kit.TonePrimary, g.Section) + " " + k.Paint(kit.ToneMuted, e.Status.String())
 			if e.Text != "" {
@@ -463,6 +462,32 @@ func (v *agentsView) entryLines(k *kit.Kit, width int) []string {
 		}
 	}
 	return out
+}
+
+// resultLines render a tool result's output through the shared output
+// component, as the transcript and the thread list show it: its last
+// lines after the result's mark, a failure's in the error style.
+func (v *agentsView) resultLines(k *kit.Kit, e roster.Entry, width int) []string {
+	g := k.Glyphs()
+	mark, tone := g.Check, kit.ToneSuccess
+	var stderr []domain.Span
+	if e.Failed {
+		mark, tone = g.Cross, kit.ToneDanger
+		stderr = []domain.Span{{To: len(e.Text)}}
+	}
+	lead := "  " + k.Paint(tone, mark) + " "
+	opts := v.lay.Output
+	opts.Ellipsis = g.Ellipsis
+	lines := output.Tail(e.Text, stderr, max(1, v.lay.OutputRows), opts)
+	shape := output.Shape{Lead: lead, Indent: strings.Repeat(" ", kit.Width(lead))}
+	if hidden := output.Count(e.Text) - len(lines); hidden > 0 {
+		more := "more"
+		if hidden == 1 {
+			more = "more_one"
+		}
+		shape.More, shape.Above = v.spec.Msg(more, hidden), true
+	}
+	return output.Render(k, lines, width, shape)
 }
 
 // message renders a message with its label: who it is to or from.

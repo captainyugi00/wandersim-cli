@@ -42,13 +42,17 @@ func testModel(tb testing.TB, runner Runner) *Model {
 	if err != nil {
 		tb.Fatal(err)
 	}
+	outputs, err := LoadOutputs(assets.FS())
+	if err != nil {
+		tb.Fatal(err)
+	}
 	ui := config.Defaults().UI
 	ui.Animations = false
 	cfg := config.Defaults()
 	// The working line's verb is the first, and its clock stands still,
 	// so goldens of running turns are stable.
 	m := New(Options{
-		Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Runner: runner, KeyEnv: cfg.API.KeyEnv, Links: cfg.Auth.Links,
+		Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Outputs: outputs, Runner: runner, KeyEnv: cfg.API.KeyEnv, Links: cfg.Auth.Links,
 		Pick: func(int) int { return 0 }, Now: func() time.Time { return testClock },
 	})
 	m.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
@@ -79,6 +83,7 @@ func keyMsg(k string) tea.KeyPressMsg {
 		"ctrl+x": {Code: 'x', Mod: tea.ModCtrl}, "alt+x": {Code: 'x', Mod: tea.ModAlt},
 		"ctrl+g": {Code: 'g', Mod: tea.ModCtrl},
 		"ctrl+k": {Code: 'k', Mod: tea.ModCtrl}, "shift+tab": {Code: tea.KeyTab, Mod: tea.ModShift},
+		"ctrl+o": {Code: 'o', Mod: tea.ModCtrl}, "alt+p": {Code: 'p', Mod: tea.ModAlt},
 	}
 	if key, ok := special[k]; ok {
 		return tea.KeyPressMsg(key)

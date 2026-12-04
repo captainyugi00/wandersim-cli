@@ -434,6 +434,8 @@
       "unknown": "no agent %s",
       "said": "to %s:",
       "heard": "from %s:",
+      "more": "… +%d lines",
+      "more_one": "… +%d line",
       "you": "you",
       "everyone": "everyone"
     },

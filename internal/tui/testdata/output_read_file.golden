@@ -1,0 +1,6 @@
+✓ read_file internal/tui/live.go
+  ⎿  5 lines
+          1  package tui
+          2  
+          3  import "strings"
+     … +2 lines (ctrl+o to expand)

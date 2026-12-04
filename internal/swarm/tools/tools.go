@@ -104,7 +104,7 @@ func NewSet(cat Catalogue, impls ...Tool) (*Set, error) {
 			return nil, err
 		}
 		desc := e.Description
-		if d, ok := t.(described); ok {
+		if d, ok := t.(describer); ok {
 			desc = d.describe(desc)
 		}
 		s.specs = append(s.specs, domain.ToolSpec{Name: t.Name(), Description: desc, Schema: e.Schema, Effect: e.Effect, PerSite: e.PerSite})
@@ -180,7 +180,14 @@ func (a agentTools) Run(ctx context.Context, call domain.ToolCall) domain.ToolRe
 	if a.consent != nil {
 		ctx = withConsent(ctx, a.consent, call)
 	}
-	out, err := t.Run(ctx, Call{ID: call.ID, Session: a.session, Agent: a.agent, Args: call.Args})
+	c := Call{ID: call.ID, Session: a.session, Agent: a.agent, Args: call.Args}
+	var out string
+	var err error
+	if o, ok := t.(outputTool); ok {
+		out, res.Output, err = o.RunOutput(ctx, c)
+	} else {
+		out, err = t.Run(ctx, c)
+	}
 	res.Content = out
 	if err != nil {
 		res.IsError = true
@@ -230,11 +237,16 @@ func (t callTool[A]) Run(ctx context.Context, c Call) (string, error) {
 	return decoded(c, func(a A) (string, error) { return t.run(ctx, c, a) })
 }
 
-// described is a tool whose description depends on where it runs: its
+// describer is a tool whose description depends on where it runs: its
 // catalogue description is a format that describe fills.
-type described struct {
-	Tool
-	describe func(catalogue string) string
+type describer interface {
+	describe(catalogue string) string
+}
+
+// outputTool is a tool that runs commands: its result also describes
+// the command's output (domain.CommandOutput), for views.
+type outputTool interface {
+	RunOutput(ctx context.Context, c Call) (string, *domain.CommandOutput, error)
 }
 
 // decoded decodes c's arguments and passes them to fn.

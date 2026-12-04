@@ -1,0 +1,7 @@
+{
+  "shell": {"from": "tail"},
+  "grep": {"from": "head", "lines": 3, "summary": "%d matches", "summary_one": "%d match"},
+  "glob": {"from": "head", "lines": 3, "summary": "%d files", "summary_one": "%d file"},
+  "list_dir": {"from": "head", "lines": 3, "summary": "%d entries", "summary_one": "%d entry"},
+  "read_file": {"from": "head", "lines": 3, "summary": "%d lines", "summary_one": "%d line"}
+}

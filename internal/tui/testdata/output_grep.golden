@@ -1,0 +1,6 @@
+✓ grep Render
+  ⎿  4 matches
+     a.go:3: func Render()
+     b.go:9: Render(k)
+     c.go:12: // Render paints
+     … +1 line (ctrl+o to expand)

@@ -19,6 +19,29 @@ type ToolResult struct {
 	CallID  ToolCallID `json:"call_id"`
 	Content string     `json:"content"`
 	IsError bool       `json:"is_error,omitempty"`
+	// Output describes a command's output, for views; the model sees
+	// Content only. Nil for tools that do not run commands.
+	Output *CommandOutput `json:"output,omitempty"`
+}
+
+// CommandOutput describes the command output at the start of a tool
+// result's Content: how many bytes of it the command wrote, which of
+// them went to stderr, and the exit status. What follows the output in
+// Content is the tool's own note, such as why the command failed.
+type CommandOutput struct {
+	// Len is how many bytes of Content are the command's output.
+	Len int `json:"len"`
+	// Stderr are the byte ranges of the output written to stderr, in
+	// order.
+	Stderr []Span `json:"stderr,omitempty"`
+	// Exit is the exit status; -1 when there is none.
+	Exit int `json:"exit"`
+}
+
+// Span is the byte range [From, To) of a text.
+type Span struct {
+	From int `json:"from"`
+	To   int `json:"to"`
 }
 
 // ToolSpec describes a tool offered to the model.

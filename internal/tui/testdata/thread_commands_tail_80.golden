@@ -15,8 +15,8 @@
 ⏵⏵ asks write/exec                    ↑↓ · enter opens · ctrl+k stops · esc back
   ○ main
   (●) $ go test ./...  #1 r1/s03                         long · running · 2m 10s
-      │ ok pkg/a
-      │ ok pkg/b
+      ⎿  ok pkg/a
+         ok pkg/b
   ( ) $ npm run dev  #2 r1/s04                       stale · long · running · 3m
   +2 more
  WANDERSIM        glm-5.3-abliterated · effort medium · $0.00           ctx 12% 

@@ -73,7 +73,7 @@ func agentsSet(t *testing.T, h AgentsHost) *Set {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSet(subset(cat, AgentsName), Agents(h, AgentsLayout{Rows: 12, FocusRows: 12}))
+	s, err := NewSet(subset(cat, AgentsName), Agents(h, AgentsLayout{Rows: 12, FocusRows: 12, OutputRows: 5}))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -242,7 +242,7 @@ func TestAgentsFocusShowsTheWorkingLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	s, err := NewSet(subset(cat, AgentsName), Agents(h, AgentsLayout{Rows: 12, FocusRows: 12, Working: testWorking}))
+	s, err := NewSet(subset(cat, AgentsName), Agents(h, AgentsLayout{Rows: 12, FocusRows: 12, OutputRows: 5, Working: testWorking}))
 	if err != nil {
 		t.Fatal(err)
 	}

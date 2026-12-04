@@ -1,0 +1,7 @@
+✓ shell go test ./...
+  ⎿  … +25 lines (ctrl+o to expand)
+     ok  internal/pkg 26
+     ok  internal/pkg 27
+     ok  internal/pkg 28
+     ok  internal/pkg 29
+     ok  internal/pkg 30
