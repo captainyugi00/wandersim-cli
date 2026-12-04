@@ -34,7 +34,24 @@
       "max": 20,
       "rows": 4,
       "drain": "success"
-    }
+    },
+    "status_bar": [
+      {"item": "model", "priority": 8},
+      {"item": "provider", "priority": 2},
+      {"item": "key", "priority": 7},
+      {"item": "effort", "priority": 3},
+      {"item": "permissions", "priority": 11},
+      {"item": "theme", "priority": 14},
+      {"item": "workspace", "priority": 12},
+      {"item": "branch", "priority": 9},
+      {"item": "queue", "priority": 1},
+      {"item": "swarms", "priority": 4},
+      {"item": "agents", "priority": 5},
+      {"item": "commands", "priority": 6},
+      {"item": "tokens", "priority": 13},
+      {"item": "cost", "priority": 10},
+      {"item": "context", "priority": 0}
+    ]
   },
   "runtime": {
     "workers": 32,

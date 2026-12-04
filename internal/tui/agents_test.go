@@ -31,7 +31,7 @@ func TestAgentsKeyOpensThePanel(t *testing.T) {
 func TestAgentsKeyWithoutCommands(t *testing.T) {
 	m := testModel(t, fullTurn())
 	m.opts.Commands = nil
-	if cmd := m.openAgents(); cmd != nil || m.panel != nil {
+	if cmd := m.openCommand(commands.AgentsName); cmd != nil || m.panel != nil {
 		t.Fatal("no commands: nothing opens")
 	}
 }

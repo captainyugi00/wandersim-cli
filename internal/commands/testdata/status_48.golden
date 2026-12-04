@@ -1,0 +1,9 @@
+// status (type to filter · ↑↓ · pgup pgdn · es…
+› ui.theme                 forest        env    
+  ui.fps                   60            user
+  ui.animations            true          default
+  model.default            (empty)       default
+  tools.skip_dirs          [".git","no…  default
+  mcp.servers.gh.env.GIT…  •••• hidden   user
+  liveness.stale_after     3m            project
+  ui.theme · from env  1/7

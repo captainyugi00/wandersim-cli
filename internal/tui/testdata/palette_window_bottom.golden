@@ -5,14 +5,14 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 24/24
-  /permissions [rule] [tool] · manage which tools run without as
+? commands (↑↓ · tab completes · enter runs · esc closes) 25/25
   /prompts [action] [name] · write system prompts and pick one p
   /rename <name> · rename the session
   /resume [query] · reopen a past session
   /rewind · roll back the conversation and file edits to before 
+  /status · every setting in effect, with where it came from
   /update · install the newest release from GitHub
   /usage · tokens, cost and live resource meters
 › /world [mode] [agents] · watch the swarm work as a pixel-art w
 > / 
- WANDERSIM  effort medium · 12.3k tokens · $0.00421     ctx 12% 
+ WANDERSIM       mock · no key · effort medium          ctx 12% 

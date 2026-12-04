@@ -88,7 +88,19 @@ func load() (config.Config, dirs, error) {
 		return config.Config{}, dirs{}, err
 	}
 	settings := filepath.Join(config.Defaults().State.ResolveDir(home), settingsFile)
-	cfg, warns, err := config.LoadWarn(config.File{Path: settings}, config.Env{})
+	layers := []config.Layer{
+		{Origin: config.OriginUser, Source: config.File{Path: settings}},
+		{Origin: config.OriginEnv, Source: config.Env{}},
+	}
+	sources := make([]config.Source, len(layers))
+	for i, l := range layers {
+		sources[i] = l.Source
+	}
+	cfg, warns, err := config.LoadWarn(sources...)
+	if err != nil {
+		return config.Config{}, dirs{}, err
+	}
+	trace, err := config.Trace(cfg, layers...)
 	if err != nil {
 		return config.Config{}, dirs{}, err
 	}
@@ -96,7 +108,7 @@ func load() (config.Config, dirs, error) {
 	if err != nil {
 		return config.Config{}, dirs{}, err
 	}
-	d := dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings}
+	d := dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings, Trace: trace}
 	for _, w := range warns {
 		d.Warnings = append(d.Warnings, w.String())
 	}

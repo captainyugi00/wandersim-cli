@@ -106,5 +106,8 @@
   ],
   "clear_queue": [
     "alt+x"
+  ],
+  "status": [
+    "ctrl+s"
   ]
 }

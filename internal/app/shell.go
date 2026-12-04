@@ -51,6 +51,9 @@ type dirs struct {
 	// Warnings are one-line notes from loading the settings, such as
 	// removed settings that were ignored; the shell shows them first.
 	Warnings []string
+	// Trace is every effective setting with the layer it came from,
+	// for /status.
+	Trace []config.Traced
 }
 
 // newShell builds the shell model on a fresh stack and session.
@@ -177,17 +180,23 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		AutoCompactAt: float64(cfg.Context.AutoCompactAt), CompactPrompt: builtin.Compact, BtwPrompt: builtin.Btw, Open: open,
 		Restore: rew.restore, Prompt: book.System, Warn: book.Warn,
 	})
+	facts := statusFacts{
+		workspace: d.Workspace, trees: trees, roster: rt.roster, backend: apiBackend{mode: cfg.API.Provider, keys: rt.keys},
+		asks: cfg.Permissions.Ask, theme: th.Theme,
+	}
 	info := func() tui.Info {
 		snap := rt.meter.Snapshot()
 		set := ctl.Settings()
-		return tui.Info{
+		in := tui.Info{
 			Model: string(set.Model.ID), Session: ctl.Name(), Goal: set.Goal, Effort: set.Effort, Usage: snap.Usage, Cost: snap.Cost,
 			Context: ctl.ContextUsed(), NoPrompt: set.Warn, NoKey: noKey(ctx, cfg.API.Provider, rt.keys),
 		}
+		facts.fill(&in)
+		return in
 	}
 	rew.ctl = ctl
 	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl})
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace))
 	if err != nil {
 		return nil, err
 	}
@@ -309,13 +318,17 @@ func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), er
 // implementation here and its entry in assets/data/commands.json.
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
-	up commands.UpdateHost, trees *agentTrees, prompts promptHost,
+	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost,
 ) (*commands.Set, error) {
 	cat, err := commands.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
 	}
 	settings, err := commands.LoadSettings(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	secrets, err := commands.LoadSecrets(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -356,6 +369,7 @@ func newCommands(
 		commands.Update(up, panel),
 		commands.Login(rt.keys, rt.keyCheck(), account(cfg)),
 		commands.Logout(rt.keys, account(cfg)),
+		commands.Status(status, secrets, panel),
 	)
 	worlds.focus = func(ctx context.Context, id domain.AgentID) commands.Outcome { return commands.Focus(ctx, set, id) }
 	return set, err
