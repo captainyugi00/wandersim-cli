@@ -2,7 +2,6 @@
 ------------------------------------------------------------------------------------------------------------------------
 
 
-
 // ready. type a prompt, or / for commands.
 
 > first
@@ -12,6 +11,7 @@
 ✓ report_status Gathering repo metrics to estimate effort · working
 ↳ shell always allowed this session
 ✓ shell find src -type f | wc -l
+  ⎿  (no output)
 ✽ shell go test ./... running
 
 ✽ Wandering… (0s · ↓ 40 out · ∴ 12 thinking · running shell)

@@ -223,7 +223,8 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+r` | retry after a failed answer |
 | `pgup` / `pgdown`, wheel | scroll; `ctrl+end` follows new output again |
 | `up` / `down` | recall earlier prompts (once the queue is empty); `down` past the draft moves into the thread list under the prompt |
-| `ctrl+o` | show or hide the live page view while agents browse |
+| `ctrl+o` | open or fold the latest tool call's output (the selected command's in the thread list); long output opens in a pager, `esc` closes it |
+| `alt+p` | show or hide the live page view while agents browse |
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |
 | `ctrl+s` | open `/status`: every setting in effect and where it came from |

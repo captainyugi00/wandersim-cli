@@ -3,6 +3,7 @@ type to talk · enter sends · empty enter shows thinking · ↑↓ · esc back
 // working fix the parser
 + read_file lexer.go
   ✓ 1 package lexer
+    2 ...
 Found it: the loop stops one short.
 → from you: keep the API as it is
 → to run/test: parser fixed, over to you

@@ -80,6 +80,13 @@
       "shimmer_interval": "110ms",
       "shimmer_width": 3,
       "count_frames": 6
+    },
+    "output": {
+      "preview_lines": 5,
+      "max_inline": 40,
+      "max_lines": 5000,
+      "max_bytes": "64KiB",
+      "max_line_runes": 500
     }
   },
   "runtime": {
@@ -178,6 +185,7 @@
     "skip_dirs": [".git", "node_modules", "vendor", "__pycache__", ".venv", "dist", "bin"],
     "shell_timeout": "2m",
     "shell_max_output": "64KiB",
+    "shell_stream": "100ms",
     "shell": {
       "windows": ["powershell", "-NoProfile", "-NonInteractive", "-Command"],
       "default": ["sh", "-c"]

@@ -56,6 +56,9 @@ func OptionsFrom(c config.Processes) Options {
 type Process struct {
 	ID    domain.ProcessID
 	Agent domain.AgentID
+	// Call is the tool call that started it, when one did, so a view
+	// can find the call's output in the transcript.
+	Call domain.ToolCallID
 	// Command is the command line, masked and cut to MaxCommand.
 	Command string
 	Dir     string
@@ -130,6 +133,11 @@ func (r *Registry) signal() {
 // Start registers a command agent starts in dir. kill stops it (cancels
 // its context); it is the only way the registry stops anything.
 func (r *Registry) Start(agent domain.AgentID, command, dir string, kill func()) *Handle {
+	return r.StartCall(agent, "", command, dir, kill)
+}
+
+// StartCall is Start for a command the tool call call runs.
+func (r *Registry) StartCall(agent domain.AgentID, call domain.ToolCallID, command, dir string, kill func()) *Handle {
 	if r.o.Mask != nil {
 		command = r.o.Mask(command)
 	}
@@ -140,7 +148,7 @@ func (r *Registry) Start(agent domain.AgentID, command, dir string, kill func())
 	id := domain.ProcessID(strconv.FormatUint(r.next, 10))
 	r.procs[id] = &proc{
 		Process: Process{
-			ID: id, Agent: agent, Command: cut(command, r.o.MaxCommand), Dir: dir,
+			ID: id, Agent: agent, Call: call, Command: cut(command, r.o.MaxCommand), Dir: dir,
 			State: domain.ProcessRunning, Exit: -1, Started: now, Heard: now,
 		},
 		kill: kill,

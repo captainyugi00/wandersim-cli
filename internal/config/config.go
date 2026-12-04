@@ -263,6 +263,9 @@ type Tools struct {
 	SkipDirs       []string `json:"skip_dirs"`
 	ShellTimeout   Duration `json:"shell_timeout"`
 	ShellMaxOutput ByteSize `json:"shell_max_output"`
+	// ShellStream is how often a running command's new output is shown
+	// in its turn: output is batched over this interval.
+	ShellStream Duration `json:"shell_stream"`
 	// Shell is the command line that runs a shell command, by GOOS; the
 	// command is appended as the last argument.
 	Shell ByOS `json:"shell"`
@@ -383,6 +386,8 @@ type UI struct {
 	Layout Layout `json:"layout"`
 	// Hero is the site's animated wordmark on the welcome screen.
 	Hero Hero `json:"hero"`
+	// Output is the output shown under tool calls.
+	Output Output `json:"output"`
 	// Working paces the working line shown while a turn runs.
 	Working Working `json:"working"`
 }
@@ -400,6 +405,26 @@ type Working struct {
 	// CountFrames is about how many frames a token count takes to reach
 	// a new value, so it counts up instead of jumping.
 	CountFrames int `json:"count_frames"`
+}
+
+// Output sizes the output shown under tool calls, such as a command's,
+// and bounds what is kept of it.
+type Output struct {
+	// PreviewLines is how many lines a collapsed command shows: its
+	// last ones. Tools that show their first lines say how many in
+	// output.json, or show this many.
+	PreviewLines int `json:"preview_lines"`
+	// MaxInline is the most lines expanded output shows in the
+	// transcript; longer output opens in a pager instead.
+	MaxInline int `json:"max_inline"`
+	// MaxLines caps the lines output keeps for showing; the rest are
+	// counted, not shown.
+	MaxLines int `json:"max_lines"`
+	// MaxBytes caps the streamed output kept per running call; the
+	// newest stays.
+	MaxBytes ByteSize `json:"max_bytes"`
+	// MaxLineRunes cuts longer lines, ending them with an ellipsis.
+	MaxLineRunes int `json:"max_line_runes"`
 }
 
 // Hero sizes the animated wordmark above the welcome lines. It spans the

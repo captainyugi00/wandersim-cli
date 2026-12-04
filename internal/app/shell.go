@@ -17,6 +17,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/output"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/wordmark"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -125,6 +126,10 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		return nil, err
 	}
 	keys, err := tui.LoadKeymap(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	outputs, err := tui.LoadOutputs(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +316,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	dock, stopDock := newDockSource(rt.roster, rt.procs, rt.clock, cfg.UI.Dock)
 	cleanup = append(cleanup, stopDock)
 	m := tui.New(tui.Options{
-		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, KeyEnv: cfg.API.KeyEnv,
+		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Outputs: outputs, Links: cfg.Auth.Links, KeyEnv: cfg.API.KeyEnv,
 		Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
@@ -427,9 +432,13 @@ func newCommands(
 	}
 	agents := agentsHost{Roster: rt.roster, mail: rt.mail, trees: trees}
 	flows := &workflowsHost{worlds: worlds, live: rt.roster, events: rt.events, clock: rt.clock, agents: agents}
-	agentsLayout := commands.AgentsLayout{Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows, Working: commands.WorkingLine{
-		Text: working, Motion: tui.WorkingMotion(cfg.UI), Effort: ctl.Effort,
-	}}
+	agentsLayout := commands.AgentsLayout{
+		Rows: cfg.UI.PickerRows, FocusRows: cfg.UI.DiffRows, OutputRows: cfg.UI.Output.PreviewLines,
+		Output: output.Options{TabWidth: cfg.UI.TabWidth, MaxLineRunes: cfg.UI.Output.MaxLineRunes},
+		Working: commands.WorkingLine{
+			Text: working, Motion: tui.WorkingMotion(cfg.UI), Effort: ctl.Effort,
+		},
+	}
 	panel := commands.Panel{Width: cfg.UI.PanelWidth, BarWidth: cfg.UI.MeterBarWidth, Refresh: cfg.UI.MeterRefresh.Std()}
 	var set *commands.Set
 	set, err = commands.NewSet(cat,

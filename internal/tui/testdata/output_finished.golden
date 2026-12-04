@@ -1,0 +1,4 @@
+✓ shell Get-ChildItem -Recurse
+  ⎿  go.mod
+     go.sum
+     main.go

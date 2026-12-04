@@ -79,6 +79,18 @@ type Text struct {
 	Failed      string          `json:"failed"`
 	Interrupted string          `json:"interrupted"`
 	ToolRunning string          `json:"tool_running"`
+	// Output under tool calls: the hidden lines (count, key), the hint
+	// that folds open output (key), no output, a failed command's exit
+	// status; and the pager long output opens in: its keys (close key),
+	// its position (first, last, total) and the lines it did not keep.
+	OutputMore          string `json:"output_more"`
+	OutputMoreOne       string `json:"output_more_one"`
+	OutputCollapse      string `json:"output_collapse"`
+	OutputEmpty         string `json:"output_empty"`
+	OutputExit          string `json:"output_exit"`
+	OutputPagerHint     string `json:"output_pager_hint"`
+	OutputPagerPosition string `json:"output_pager_position"`
+	OutputPagerCut      string `json:"output_pager_cut"`
 	// ToolLines are the tools whose line shows a message, by tool name;
 	// ToolTag sets off the message's tag, such as a reported state.
 	ToolTag       string              `json:"tool_tag"`

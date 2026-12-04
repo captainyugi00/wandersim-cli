@@ -109,13 +109,13 @@ func TestPagePaneStepsAndHides(t *testing.T) {
 	if s := ansi.Strip(screen(m)); !strings.Contains(s, "live") || !strings.Contains(s, "https://example.com/4") {
 		t.Fatalf("back to live:\n%s", s)
 	}
-	press(m, "ctrl+o")
+	press(m, "alt+p")
 	if strings.Contains(screen(m), "example.com") {
-		t.Fatal("ctrl+o hides the pane")
+		t.Fatal("alt+p hides the pane")
 	}
-	press(m, "ctrl+o")
+	press(m, "alt+p")
 	if !strings.Contains(screen(m), "example.com") {
-		t.Fatal("ctrl+o shows it again")
+		t.Fatal("alt+p shows it again")
 	}
 }
 

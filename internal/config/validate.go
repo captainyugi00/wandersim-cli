@@ -83,6 +83,11 @@ func (c Config) Validate() error {
 	v.positive("ui.working.count_frames", c.UI.Working.CountFrames)
 	v.positive("ui.dock.tail_rows", c.UI.Dock.TailRows)
 	v.positive("ui.dock.command_keep", c.UI.Dock.CommandKeep)
+	v.positive("ui.output.preview_lines", c.UI.Output.PreviewLines)
+	v.positive("ui.output.max_inline", c.UI.Output.MaxInline)
+	v.positive("ui.output.max_lines", c.UI.Output.MaxLines)
+	v.positiveSize("ui.output.max_bytes", c.UI.Output.MaxBytes)
+	v.positive("ui.output.max_line_runes", c.UI.Output.MaxLineRunes)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)
@@ -144,6 +149,7 @@ func (c Config) Validate() error {
 	v.positiveSize("tools.grep_max_file_size", c.Tools.GrepMaxFileSize)
 	v.positiveDur("tools.shell_timeout", c.Tools.ShellTimeout)
 	v.positiveSize("tools.shell_max_output", c.Tools.ShellMaxOutput)
+	v.positiveDur("tools.shell_stream", c.Tools.ShellStream)
 	v.byOS("tools.shell", c.Tools.Shell)
 
 	v.nonEmpty("prompts.dir", c.Prompts.Dir)

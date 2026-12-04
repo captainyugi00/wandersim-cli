@@ -1,0 +1,9 @@
+✽ shell go test ./... running
+  ⎿  … +3 lines (ctrl+o to expand)
+     ok  internal/pkg 4
+     ok  internal/pkg 5
+     ok  internal/pkg 6
+     warning: cache is cold
+     ok  internal/tui
+
+✽ Wandering… (0s · ↓ 8 out · running shell)

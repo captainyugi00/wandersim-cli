@@ -148,6 +148,7 @@ func (m *Model) newEntry() *LiveEntry {
 	if keys := m.opts.Keys.Keys(ActBackground); len(keys) > 0 {
 		e.backgroundKey = keys[0]
 	}
+	e.outputs, e.ui, e.outputKey = m.opts.Outputs, m.opts.UI, m.keyName(ActToggleOutput)
 	return e
 }
 

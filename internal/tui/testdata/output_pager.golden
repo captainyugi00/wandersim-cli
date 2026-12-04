@@ -1,0 +1,18 @@
+> wandersim▮            refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+     === RUN TestCase 120
+----------------------------------------------------------------
+shell go test -v ./...                            113–120 of 120
+     === RUN TestCase 113
+     === RUN TestCase 114
+     === RUN TestCase 115
+     === RUN TestCase 116
+     === RUN TestCase 117
+     === RUN TestCase 118
+     === RUN TestCase 119
+     === RUN TestCase 120
+↑↓ pgup pgdn home end scroll · ctrl+o or esc closes
+>   ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+⏵⏵ asks write/exec (shift+tab to change)                        
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

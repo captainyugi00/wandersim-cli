@@ -88,6 +88,8 @@ type Options struct {
 	UI   config.UI
 	Keys Keymap
 	Text Text
+	// Outputs are the tools whose output shows under their calls.
+	Outputs Outputs
 	// Links are the wandersim pages the API error guidance points at.
 	Links config.Links
 	// KeyEnv is the environment variable that holds the API key
@@ -391,6 +393,9 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 			return cmd
 		}
 	}
+	if bound && act == ActToggleOutput && m.closePager() {
+		return nil
+	}
 	if m.panel != nil {
 		if cmd, used := m.viewKey(msg, act, bound); used {
 			return cmd
@@ -441,6 +446,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 	case ActTogglePage:
 		m.page.toggle()
 		return nil
+	case ActToggleOutput:
+		return m.toggleOutput()
 	case ActAgents:
 		return m.openCommand(commands.AgentsName)
 	case ActStatus:
@@ -582,6 +589,12 @@ func (m *Model) click(ev tea.Mouse) tea.Cmd {
 	}
 	if cmd, answered := m.clickAsk(e, line); answered {
 		return cmd
+	}
+	if live, ok := e.(*LiveEntry); ok {
+		// A click on a tool call opens or folds its output.
+		if b := live.cardAt(line); b != nil && live.expandable(b) {
+			return m.toggleCard(live, b)
+		}
 	}
 	if c, ok := e.(clickable); ok {
 		c.Click(line)

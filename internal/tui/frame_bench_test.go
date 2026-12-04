@@ -27,7 +27,19 @@ const (
 	// frameThinkParas is the live turn's thinking, in paragraphs.
 	frameThinkParas = 60
 	frameTools      = 40
+	// frameOutputLines is the output of each command in the turn;
+	// every other tool call is a command (#216).
+	frameOutputLines = 20
 )
+
+// commandOutput is a command's output: n lines of test results.
+func commandOutput(n int) string {
+	var b strings.Builder
+	for i := range n {
+		fmt.Fprintf(&b, "ok  \tgithub.com/captainyugi00/wandersim-cli/internal/pkg%d\t0.%02ds\n", i, i)
+	}
+	return b.String()
+}
 
 var thinkingParagraph = "I should look at how the session store keeps its transcript before touching the renderer, " +
 	"because the cache lives there and the width changes on resize; the tests pin the golden output, so any " +
@@ -47,6 +59,13 @@ func longTurnChunks(paras, tools int) []domain.Chunk {
 	}
 	for i := range tools {
 		id := domain.ToolCallID(fmt.Sprintf("c%d", i))
+		if i%2 == 1 {
+			text := commandOutput(frameOutputLines)
+			out = append(out,
+				domain.ToolCallChunk{Call: domain.ToolCall{ID: id, Name: "shell", Args: json.RawMessage(`{"command":"go test ./..."}`)}},
+				domain.ToolResultChunk{Result: domain.ToolResult{CallID: id, Content: text, Output: &domain.CommandOutput{Len: len(text)}}})
+			continue
+		}
 		args := json.RawMessage(fmt.Sprintf(`{"path":"internal/tui/file%d.go","offset":%d}`, i, i*10))
 		out = append(out,
 			domain.ToolCallChunk{Call: domain.ToolCall{ID: id, Name: "read_file", Args: args}},
@@ -102,11 +121,20 @@ const frameDeltas = 8
 
 // BenchmarkFrameLongTurn measures one frame of a long turn as Bubble
 // Tea runs it, View after every message: an animation tick alone, one
-// streamed delta and the tick, or a burst of deltas and the tick.
+// streamed delta and the tick, or a burst of deltas and the tick. The
+// output cases stream the running command's output a line at a time.
 func BenchmarkFrameLongTurn(b *testing.B) {
 	// Deltas are word-sized and end paragraphs, as a model streams them.
 	thinking := thinkingWords(thinkingParagraph)
 	text := words("streamed answer text with `code` and **bold** words\n\n")
+	// The last command of the thinking-last turn still runs.
+	running := domain.ToolCallID(fmt.Sprintf("c%d", frameTools-1))
+	var lines []domain.Chunk
+	for l := range strings.SplitAfterSeq(commandOutput(frameOutputLines), "\n") {
+		if l != "" {
+			lines = append(lines, domain.ToolOutputChunk{Call: running, Text: l})
+		}
+	}
 	cases := []struct {
 		name   string
 		answer bool
@@ -118,6 +146,8 @@ func BenchmarkFrameLongTurn(b *testing.B) {
 		{name: "thinking_burst", deltas: thinking, per: frameDeltas},
 		{name: "text_delta", answer: true, deltas: text, per: 1},
 		{name: "text_burst", answer: true, deltas: text, per: frameDeltas},
+		{name: "output_delta", deltas: lines, per: 1},
+		{name: "output_burst", deltas: lines, per: frameDeltas},
 	}
 	for _, c := range cases {
 		b.Run(c.name, func(b *testing.B) {

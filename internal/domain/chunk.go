@@ -23,6 +23,17 @@ type UsageChunk struct{ Usage Usage }
 // it: results are transcript messages of their own.
 type ToolResultChunk struct{ Result ToolResult }
 
+// ToolOutputChunk is output a running tool wrote, such as a command's,
+// streamed into its agent's turn so views can show it as it comes.
+// Display only: the Accumulator ignores it, and the tool's result holds
+// the whole output.
+type ToolOutputChunk struct {
+	Call ToolCallID
+	Text string
+	// Stderr marks output written to the error stream.
+	Stderr bool
+}
+
 // Compacted reports that a summary replaced the context: estimated
 // context tokens before and after, and whether the threshold triggered
 // it rather than the user.
@@ -60,6 +71,7 @@ func (UsageChunk) isChunk()      {}
 func (DoneChunk) isChunk()       {}
 func (Reconnecting) isChunk()    {}
 func (ToolResultChunk) isChunk() {}
+func (ToolOutputChunk) isChunk() {}
 func (Resumed) isChunk()         {}
 
 // SwarmProgress is a running swarm's state, for display: every layer of

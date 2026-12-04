@@ -11,6 +11,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
@@ -44,6 +45,15 @@ type toolCard struct {
 	label string
 	// args is the call's compact argument preview, made once.
 	args string
+	// out is the call's output, streamed and then its result's.
+	out callOutput
+}
+
+// cardLine is the rendered line a tool card starts on, from the latest
+// render, so a click can find it.
+type cardLine struct {
+	line  int
+	block *block
 }
 
 // blockKind orders what a turn shows.
@@ -133,6 +143,13 @@ type LiveEntry struct {
 	backgroundKey string
 	// render renders answer text as markdown.
 	render *markdown.Renderer
+	// outputs say which tools show their output under the card, and
+	// how; ui bounds it, and outputKey opens and folds it.
+	outputs   Outputs
+	ui        config.UI
+	outputKey string
+	// cards are the tool cards' first lines, from the latest render.
+	cards []cardLine
 }
 
 func newLiveEntry(text *Text, shown *bool) *LiveEntry {
@@ -219,6 +236,10 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 		b.rev++
 	case domain.ToolCallChunk:
 		e.blocks = append(e.blocks, &block{kind: blockTool, card: toolCard{call: c.Call, args: compactArgs(c.Call.Args)}})
+	case domain.ToolOutputChunk:
+		if b := e.toolBlock(c.Call); b != nil && b.card.status == toolRunning {
+			b.card.out.add(c.Text, c.Stderr, int(e.ui.Output.MaxBytes))
+		}
 	case domain.ToolResultChunk:
 		for _, b := range e.blocks {
 			if b.kind == blockTool && b.card.call.ID == c.Result.CallID {
@@ -226,6 +247,7 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 				if c.Result.IsError {
 					b.card.status = toolFailed
 				}
+				b.card.out.settle(c.Result)
 				b.rev++
 			}
 		}
@@ -336,6 +358,7 @@ func (e *LiveEntry) resetOpen() {
 func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 	var out []string
 	e.headers = e.headers[:0]
+	e.cards = e.cards[:0]
 	lastText := -1
 	for i, b := range e.blocks {
 		if b.kind == blockText {
@@ -367,7 +390,11 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 			if b.card.status == toolRunning {
 				key.frame = e.work.glyphStep()
 			}
-			out = append(out, b.cache.get(k, width, key, func() []string { return []string{e.card(k, b.card, width)} })...)
+			e.cards = append(e.cards, cardLine{line: len(out), block: b})
+			out = append(out, b.cache.get(k, width, key, func() []string { return []string{e.card(k, &b.card, width)} })...)
+			// The output has its own cache: a spinner frame does not
+			// re-render it.
+			out = append(out, e.outputLines(k, b, width)...)
 		case blockAsk:
 			out = append(out, e.askLines(k, b.ask, width, len(out))...)
 		case blockConsent:
@@ -450,7 +477,7 @@ func (e *LiveEntry) swarming() bool {
 const argPreviewRunes = 80
 
 // card renders one tool call: status mark, name, compact arguments.
-func (e *LiveEntry) card(k *kit.Kit, t toolCard, width int) string {
+func (e *LiveEntry) card(k *kit.Kit, t *toolCard, width int) string {
 	g := k.Glyphs()
 	var mark string
 	switch t.status {
