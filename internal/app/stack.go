@@ -9,8 +9,8 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/cdp"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/diskstore"
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/obscura"
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -43,6 +43,9 @@ type stack struct {
 	cfg      config.Config
 	models   []domain.Model
 	provider ports.Provider
+	// backend is the configured provider mode's: what built provider,
+	// and what builds the swarm planner.
+	backend modeBackend
 	// transport is the one wreq sidecar transport every API call shares.
 	transport ports.Transport
 	// procs registers every command the agents start, for the dock.
@@ -79,14 +82,11 @@ type stack struct {
 }
 
 // newStack wires the stack for cfg, keeping state under stateDir. The
-// provider switches per call between the wandersim API, when a key is
-// set, and the mock (api.provider; see providers).
+// provider and the planner come from the configured mode's backend only
+// (api.provider; docs/adr/0009): in wandersim mode the mock is never
+// built.
 func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, error) {
-	models, scenes, err := mock.Load(assets.FS())
-	if err != nil {
-		return nil, err
-	}
-	notes, err := mock.LoadNotes(assets.FS())
+	models, err := wandersim.LoadCatalogue(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -94,8 +94,15 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	if err != nil {
 		return nil, err
 	}
+	be, err := backendFor(cfg.API.Provider)
+	if err != nil {
+		return nil, err
+	}
 	clock, ids := ports.SystemClock{}, ports.RandomIDs{}
-	scripted, err := mock.New(mock.Options{Models: models, Scenes: scenes, Notes: notes, TokenDelay: cfg.Mock.TokenDelay.Std(), IDs: ids})
+	tr := &lazyTransport{cfg: cfg.Transport, stateDir: stateDir}
+	keys := newKeys(cfg, stateDir)
+	gate := upstream.NewGate(cfg.API.MaxConcurrent)
+	provider, err := be.provider(providerDeps{cfg: cfg, catalogue: models, transport: tr, keys: keys, gate: gate, ids: ids})
 	if err != nil {
 		return nil, err
 	}
@@ -140,12 +147,9 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 	}
 	agents := roster.New(roster.OptionsFrom(cfg.Roster))
 	agents.Follow(everything.C())
-	tr := &lazyTransport{cfg: cfg.Transport, stateDir: stateDir}
-	keys := newKeys(cfg, stateDir)
-	gate := upstream.NewGate(cfg.API.MaxConcurrent)
 	return &stack{
-		cfg: cfg, models: models, clock: clock, ids: ids, store: store,
-		provider:   providers(cfg, models, scripted, tr, keys, gate),
+		cfg: cfg, models: models, clock: clock, ids: ids, store: store, backend: be,
+		provider:   provider,
 		modelsWith: modelsWith(cfg, models, tr, gate),
 		transport:  tr,
 		keys:       keys,

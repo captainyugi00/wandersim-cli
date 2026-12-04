@@ -46,9 +46,20 @@ type echo struct {
 	input int64
 	// history is the stored transcript; rewinds are appended to it.
 	history []domain.Message
+	// spent is the usage metered through Spend.
+	spent []spend
 }
 
 func (e *echo) Transcript(context.Context) ([]domain.Message, error) { return e.history, nil }
+
+func (e *echo) Spend(s chat.Settings, u domain.Usage) {
+	e.spent = append(e.spent, spend{model: s.Model.ID, usage: u})
+}
+
+type spend struct {
+	model domain.ModelID
+	usage domain.Usage
+}
 
 func (e *echo) Rewind(_ context.Context, _ chat.Settings, to domain.MessageID) error {
 	e.history = append(e.history, domain.Message{Role: domain.RoleSystem, Mark: domain.MarkRewind, Target: to})
@@ -323,6 +334,18 @@ func TestBtw(t *testing.T) {
 	}
 	if conv.instructions[0] != "aside\n\nwhy retries?" || len(conv.marks) != 0 {
 		t.Fatalf("framed %q, marks %v", conv.instructions[0], conv.marks)
+	}
+}
+
+func TestSpendChargesTheCurrentModel(t *testing.T) {
+	conv := &echo{}
+	c := New(Binding{Conv: conv, Store: &store{}}, &slots{}, models, chat.Settings{Model: models[0]}, Options{})
+	if _, err := c.SetModel(context.Background(), "b"); err != nil {
+		t.Fatal(err)
+	}
+	c.Spend(domain.Usage{InputTokens: 7})
+	if len(conv.spent) != 1 || conv.spent[0].model != "b" || conv.spent[0].usage.InputTokens != 7 {
+		t.Fatalf("spent %+v", conv.spent)
 	}
 }
 

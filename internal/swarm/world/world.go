@@ -133,6 +133,8 @@ type World struct {
 
 	selected     *agent
 	showThinking bool
+	// demo marks a world of made-up agents, so its census says so.
+	demo bool
 
 	now   time.Time
 	steps int

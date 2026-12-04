@@ -62,6 +62,6 @@ func (h *worldHost) Demo(n int) (commands.Scene, error) {
 	d := world.NewDemo(h.content, h.cfg.World.Demo, n)
 	plan := d.Plan()
 	o := h.options()
-	o.Plan, o.Source = &plan, d
+	o.Plan, o.Source, o.Demo = &plan, d, true
 	return world.NewScene(o), nil
 }

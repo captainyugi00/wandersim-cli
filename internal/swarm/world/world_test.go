@@ -85,7 +85,7 @@ func demoScene(t testing.TB, n int) *Scene {
 	c := content(t)
 	d := NewDemo(c, cfg().Demo, n)
 	plan := d.Plan()
-	s := NewScene(SceneOptions{Content: c, Config: cfg(), FPS: testFPS, Plan: &plan, Source: d})
+	s := NewScene(SceneOptions{Content: c, Config: cfg(), FPS: testFPS, Plan: &plan, Source: d, Demo: true})
 	s.Resize(testWidth, 0)
 	return s
 }

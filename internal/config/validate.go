@@ -103,6 +103,8 @@ func (c Config) Validate() error {
 	v.positive("swarm.max_runs", c.Swarm.MaxRuns)
 	v.notNegative("swarm.retry_budget", c.Swarm.RetryBudget)
 	v.positive("swarm.max_steps", c.Swarm.MaxSteps)
+	v.positive("swarm.planner.attempts", c.Swarm.Planner.Attempts)
+	v.positive("swarm.planner.proposed", c.Swarm.Planner.Proposed)
 	for _, cat := range c.Swarm.Worktrees {
 		v.nonEmpty("swarm.worktrees", cat)
 	}

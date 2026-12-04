@@ -198,6 +198,9 @@ func clip(s string, width int, k *kit.Kit) string {
 func (w *World) Summary(k *kit.Kit) string {
 	t := w.c.file.Text
 	parts := []string{fmt.Sprintf(t.Summary, len(w.order))}
+	if w.demo {
+		parts = append([]string{t.Demo}, parts...)
+	}
 	if w.hiddenRooms > 0 {
 		parts = append(parts, fmt.Sprintf(t.RoomsHidden, w.hiddenRooms))
 	}

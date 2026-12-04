@@ -27,6 +27,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/manual"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
 )
@@ -240,7 +241,17 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	// The key is checked before every prompt, so one saved by /login
 	// works from the next turn and a turn without one fails at once.
 	ready := func(ctx context.Context) error { return upstream.Ready(ctx, cfg.API.Provider, rt.keys) }
-	route, err := newRouter(cfg.Swarm, sw, mgr, ctl.ID, ctl, prompts, ready)
+	planner, err := rt.backend.planner(plannerDeps{
+		cfg: cfg, provider: rt.provider, gov: rt.gov, check: sw.suite.Validate, spend: ctl.Spend,
+		call: func() plan.Call {
+			s := ctl.Settings()
+			return plan.Call{Model: s.Model.ID, Effort: s.Effort}
+		},
+	})
+	if err != nil {
+		return nil, err
+	}
+	route, err := newRouter(cfg.Swarm, sw, planner, mgr, ctl.ID, ctl, prompts, ready)
 	if err != nil {
 		return nil, err
 	}

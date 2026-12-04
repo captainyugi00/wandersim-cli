@@ -20,10 +20,14 @@ type Request struct {
 	// Agents is the swarm size the user chose: the number of steps the
 	// plan should have. Zero lets the planner decide.
 	Agents int
+	// Observe, when set, is shown what the planning call streams for
+	// display (thinking, reconnects); returning false stops planning.
+	Observe func(domain.Chunk) bool
 }
 
-// Planner slices a task into a plan. The scripted planner implements it
-// for the mock provider; a model-backed planner will too.
+// Planner slices a task into a plan. The model planner implements it
+// with the wandersim API; the scripted planner serves the mock provider
+// only (the composition root picks one per provider mode).
 type Planner interface {
 	Plan(ctx context.Context, r Request) (Plan, error)
 }

@@ -87,6 +87,7 @@ type Sender interface {
 	Transcript(ctx context.Context) ([]domain.Message, error)
 	Rewind(ctx context.Context, s chat.Settings, to domain.MessageID) error
 	Footprint(ctx context.Context, s chat.Settings) (domain.Footprint, error)
+	Spend(s chat.Settings, u domain.Usage)
 }
 
 // Controller holds one session's settings.
@@ -217,6 +218,11 @@ func (c *Controller) SetSystem(system string) {
 	c.settings.System = system
 	c.mu.Unlock()
 }
+
+// Spend meters usage that belongs to the session's turns but no stored
+// message carries, such as a swarm's planning call: priced at the
+// current model and charged to the session's agent.
+func (c *Controller) Spend(u domain.Usage) { c.bound().Conv.Spend(c.Settings(), u) }
 
 // Effort returns the current reasoning effort.
 func (c *Controller) Effort() domain.Effort { return c.Settings().Effort }

@@ -93,6 +93,8 @@ type Text struct {
 	Empty          string `json:"empty"`
 	Who            string `json:"who"`
 	ThinkingHidden string `json:"thinking_hidden"`
+	// Demo starts the census of a demo world: its agents are made up.
+	Demo string `json:"demo"`
 }
 
 // DemoText is what the synthetic swarm says and does.
@@ -246,6 +248,9 @@ func (c *Content) validate() error {
 	}
 	if l := f.Layout; l.Seat < 0 || l.Seat+c.sp.agent.W > c.sp.desk.W || l.Stand < 0 || l.Stand > c.sp.desk.H {
 		fail("layout seat and stand must keep the worker on its desk")
+	}
+	if f.Text.Demo == "" {
+		fail("text needs a demo marker")
 	}
 	d := f.Demo
 	if len(d.Layers) == 0 || len(d.Categories) == 0 || len(d.Tools) == 0 || len(d.Thoughts) == 0 ||

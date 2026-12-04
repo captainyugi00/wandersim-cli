@@ -575,6 +575,18 @@ type Swarm struct {
 	// Verify is the shell command each command verifier (build, test,
 	// lint) runs in the workspace; it passes when the command exits 0.
 	Verify map[string]string `json:"verify"`
+	// Planner bounds the model-backed planner.
+	Planner SwarmPlanner `json:"planner"`
+}
+
+// SwarmPlanner bounds how the model plans a swarm.
+type SwarmPlanner struct {
+	// Attempts is how many answers the model gets to write a valid plan;
+	// each retry is told what was wrong with the last. Then the run fails.
+	Attempts int `json:"attempts"`
+	// Proposed caps the steps of a plan whose size the user did not
+	// choose (and swarm.max_agents, when set, caps every plan).
+	Proposed int `json:"proposed"`
 }
 
 // API configures the wandersim API (OpenAI Chat Completions format).
@@ -615,8 +627,8 @@ type APIEffort struct {
 	Values map[domain.Effort]json.RawMessage `json:"values"`
 }
 
-// Mock configures the scripted provider that answers when no API key is
-// set, or always with api.provider "mock".
+// Mock configures the scripted provider, which answers only with
+// api.provider "mock" (tests, demos, screenshots).
 type Mock struct {
 	// TokenDelay paces streamed tokens like a real model.
 	TokenDelay Duration `json:"token_delay"`

@@ -132,13 +132,19 @@ func runGit(t *testing.T, dir string, args ...string) string {
 	return string(out)
 }
 
-func (r swarmRig) plan(t *testing.T, task string, agents int) plan.Plan {
+// mustScripted is the mock mode's planner, for rigs on the mock provider.
+func mustScripted(t *testing.T) plan.Planner {
 	t.Helper()
-	pl, err := newPlanner()
+	pl, err := scriptedPlanner(plannerDeps{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	p, err := pl.Plan(context.Background(), plan.Request{Task: task, Agents: agents})
+	return pl
+}
+
+func (r swarmRig) plan(t *testing.T, task string, agents int) plan.Plan {
+	t.Helper()
+	p, err := mustScripted(t).Plan(context.Background(), plan.Request{Task: task, Agents: agents})
 	if err != nil {
 		t.Fatal(err)
 	}

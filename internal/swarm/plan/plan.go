@@ -5,8 +5,8 @@
 //
 // Build turns a flat list of steps with dependencies into layers (DAG
 // layering), rejecting cycles, unknown dependencies and duplicate IDs.
-// A Planner produces plans; the scripted planner serves the mock
-// provider until a model-backed one slots in behind the same interface.
+// A Planner produces plans: the model planner asks the model for one,
+// and the scripted planner, for the mock provider only, fills templates.
 package plan
 
 import (
@@ -98,6 +98,7 @@ var (
 	ErrEmpty      = errors.New("plan: no steps")
 	ErrEmptyLayer = errors.New("plan: empty layer")
 	ErrNoID       = errors.New("plan: step without an id")
+	ErrStepID     = errors.New("plan: step id may hold only lowercase letters, digits, '.', '-' and '_'")
 	ErrNoBrief    = errors.New("plan: step without a brief")
 	ErrCategory   = errors.New("plan: unknown category")
 	ErrDuplicate  = errors.New("plan: duplicate step id")
@@ -198,12 +199,25 @@ func checkStep(s Step) error {
 	switch {
 	case s.ID == "":
 		return ErrNoID
+	case strings.ContainsFunc(string(s.ID), badIDRune):
+		return fmt.Errorf("%w: %q", ErrStepID, s.ID)
 	case strings.TrimSpace(s.Brief) == "":
 		return fmt.Errorf("%w: %s", ErrNoBrief, s.ID)
 	case !s.Category.Valid():
 		return fmt.Errorf("%w: %s", ErrCategory, s.ID)
 	}
 	return nil
+}
+
+// badIDRune reports a rune a step ID may not hold: IDs name agents
+// ("run/step"), worktrees and branches, so only lowercase ASCII letters,
+// digits, '.', '-' and '_' are allowed.
+func badIDRune(r rune) bool {
+	switch {
+	case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '.', r == '-', r == '_':
+		return false
+	}
+	return true
 }
 
 // Validate checks a plan built elsewhere, such as one a model wrote: it

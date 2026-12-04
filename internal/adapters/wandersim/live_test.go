@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/wreq"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
@@ -49,7 +48,7 @@ func liveProvider(t *testing.T) *Provider {
 	}
 	tr := wreq.New(wreq.FromConfig(cfg.Transport, dir))
 	t.Cleanup(func() { _ = tr.Close() })
-	catalogue, _, err := mock.Load(assets.FS())
+	catalogue, err := LoadCatalogue(assets.FS())
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,6 +1,7 @@
 // Package mock is a deterministic, scripted model provider. It drives the
-// full UI (thinking, text, tool calls, usage) when no wandersim API key
-// is set, and serves tests that need a predictable model.
+// full UI (thinking, text, tool calls, usage) when api.provider is mock,
+// chosen explicitly for tests, demos and screenshots, and is never built
+// in wandersim mode (docs/adr/0009).
 package mock
 
 import (
@@ -19,11 +20,8 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
-// Asset paths.
-const (
-	ModelsFile = "fixtures/models.json"
-	ScenesFile = "fixtures/mock.json"
-)
+// ScenesFile holds the scenes and notes, relative to the asset root.
+const ScenesFile = "fixtures/mock.json"
 
 // Scene is one scripted reply, chosen when the last user message
 // contains any of Match (case-insensitive). The scene with no Match is
@@ -68,21 +66,16 @@ type Provider struct {
 
 var _ ports.Provider = (*Provider)(nil)
 
-// Load reads the catalogue and scenes from fsys.
-func Load(fsys fs.FS) ([]domain.Model, []Scene, error) {
-	var models struct {
-		Models []domain.Model `json:"models"`
-	}
-	if err := readJSON(fsys, ModelsFile, &models); err != nil {
-		return nil, nil, err
-	}
+// Load reads the scenes from fsys. The catalogue the provider lists is
+// the caller's (Options.Models).
+func Load(fsys fs.FS) ([]Scene, error) {
 	var scenes struct {
 		Scenes []Scene `json:"scenes"`
 	}
 	if err := readJSON(fsys, ScenesFile, &scenes); err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return models.Models, scenes.Scenes, nil
+	return scenes.Scenes, nil
 }
 
 // LoadNotes reads the notes from the scenes file.

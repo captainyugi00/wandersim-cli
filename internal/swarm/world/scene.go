@@ -34,6 +34,9 @@ type SceneOptions struct {
 	Plan *Plan
 	// Source adds events of its own, such as the demo's.
 	Source Source
+	// Demo marks the scene's agents as made up: its census line starts
+	// with the demo marker, so a demo is never taken for a real swarm.
+	Demo bool
 	// Accept, when set, keeps only the feed's events it returns true
 	// for, such as one swarm run's out of the whole bus.
 	Accept func(domain.Event) bool
@@ -81,6 +84,7 @@ func NewScene(o SceneOptions) *Scene {
 	if o.Plan != nil {
 		s.world.SetPlan(*o.Plan)
 	}
+	s.world.demo = o.Demo
 	return s
 }
 
