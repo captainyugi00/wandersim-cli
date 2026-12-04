@@ -245,9 +245,11 @@ frame of the write settling.
 |---|---|---|
 | list | `enter`, click | open a worktree's changed files |
 | list | backspace | remove an orphan, keeping its branch if it has commits |
+| list, files | `pgup` `pgdn`, `home` `end` | move the cursor a page, or to the first or last row |
 | files | `enter`, click | open a file's diff |
-| diff | `↑` `↓` | scroll a line |
-| diff | space, `b` | page down, page up |
+| diff | `↑` `↓`, mouse wheel | scroll a line (the wheel by `ui.scroll_step`) |
+| diff | `pgdn` `pgup`, space `b` | page down, page up |
+| diff | `home` `end` | jump to the top, the bottom |
 | diff | `n`, `p` | next, previous file |
 | any | `esc` | back, then close |
 
@@ -256,7 +258,10 @@ enclosing function, old and new line numbers, and `+` and `-` gutters,
 so it reads without color. Added and removed lines take the theme's
 `diff_added` and `diff_removed` colors. Binary files and files over
 `worktree.diff_max_size` are listed but not rendered. `ui.diff_rows`
-sets the diff's height, and `ui.tab_width` how tabs expand.
+sets the diff's height (less when the terminal is shorter; a page is
+the rows that show), and `ui.tab_width` how tabs expand. The paging keys
+are the shell's `page_up`, `page_down`, `home` and `end` bindings in
+`keymap.json` (`top` and `bottom` work too).
 
 ## System prompts
 

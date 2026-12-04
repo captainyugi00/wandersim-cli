@@ -57,6 +57,41 @@ func TestShellRejectsUnknownModel(t *testing.T) {
 	}
 }
 
+// TestRemovedSettingWarns loads a settings file from an older version
+// that still sets ui.splash_duration: it loads, and the shell opens with
+// a one-line warning naming the setting.
+func TestRemovedSettingWarns(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	settings := filepath.Join(config.Defaults().State.ResolveDir(home), settingsFile)
+	if err := os.MkdirAll(filepath.Dir(settings), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(settings, []byte(`{"ui":{"splash_duration":"1.2s"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, d, err := load()
+	if err != nil {
+		t.Fatalf("an old settings file must load: %v", err)
+	}
+	if len(d.Warnings) != 1 || !strings.Contains(d.Warnings[0], "ui.splash_duration") {
+		t.Fatalf("warnings = %q", d.Warnings)
+	}
+	cfg.UI.Animations = false
+	test := testDirs(t)
+	test.Warnings = d.Warnings
+	sh, err := newShell(context.Background(), cfg, test)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer sh.close()
+	sh.model.Update(tea.WindowSizeMsg{Width: 200, Height: 20})
+	if screen := ansi.Strip(sh.model.View().Content); !strings.Contains(screen, "ui.splash_duration was removed") {
+		t.Fatalf("warning not shown:\n%s", screen)
+	}
+}
+
 // testDirs gives a shell fresh state and a workspace with a README.
 func testDirs(t *testing.T) dirs {
 	t.Helper()

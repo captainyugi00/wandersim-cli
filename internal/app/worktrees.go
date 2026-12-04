@@ -159,8 +159,14 @@ func (r runTree) Checkout(ctx context.Context, agent domain.AgentID) (executor.C
 }
 
 // Close implements executor.RunSpace: the if_clean policy keeps the
-// run's worktree when agents merged work into it, for review in /diff.
-func (r runTree) Close(ctx context.Context) error { return r.m.Finish(ctx, r.wt.ID) }
+// run's worktree when agents merged work into it, for review in /diff,
+// and the run's summary names its branch.
+func (r runTree) Close(ctx context.Context) (executor.Work, error) {
+	work := executor.Work{Branch: r.wt.Branch}
+	clean, cerr := r.m.Clean(ctx, r.wt)
+	work.Changed = cerr == nil && !clean
+	return work, errors.Join(cerr, r.m.Finish(ctx, r.wt.ID))
+}
 
 // agentTree is a writing agent's worktree.
 type agentTree struct {

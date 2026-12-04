@@ -181,6 +181,41 @@ func TestFailedRunSummarises(t *testing.T) {
 	}
 }
 
+// TestSummaryNamesTheBranch: a run in worktrees ends by naming the
+// branch that holds its merged work, or saying no file changed.
+func TestSummaryNamesTheBranch(t *testing.T) {
+	const branch = "wandersim/s1/run1"
+	for _, tc := range []struct {
+		name    string
+		err     error
+		work    executor.Work
+		want    string
+		without string
+	}{
+		{name: "merged", work: executor.Work{Branch: branch, Changed: true}, want: "on branch `" + branch + "`"},
+		{name: "merged then failed", err: executor.ErrLayerFailed, work: executor.Work{Branch: branch, Changed: true}, want: "on branch `" + branch + "`"},
+		{name: "nothing changed", work: executor.Work{Branch: branch}, want: "No files changed.", without: branch},
+		{name: "shared workspace", want: "verified across", without: "branch"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			run := fakeRun(tc.err)
+			r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, pub Publisher) (executor.Result, error) {
+				res, err := run(ctx, p, pub)
+				res.Work = tc.work
+				return res, err
+			})
+			r.AskFirst = false
+			_, text, err := collect(t, r.Send(context.Background(), agenticTask))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !strings.Contains(text, tc.want) || (tc.without != "" && strings.Contains(text, tc.without)) {
+				t.Fatalf("summary %q: want %q, without %q", text, tc.want, tc.without)
+			}
+		})
+	}
+}
+
 func TestConsentErrorEndsTurn(t *testing.T) {
 	boom := errors.New("boom")
 	r, s := newRouter(t, &asker{err: boom}, fakeRun(nil))

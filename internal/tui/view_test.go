@@ -58,9 +58,16 @@ func (v *listView) Click(ctx context.Context, line int) (commands.Outcome, bool)
 
 func viewModel(t *testing.T) (*Model, *int) {
 	t.Helper()
+	return openView(t, func() commands.View { return &listView{} })
+}
+
+// openView opens the view open makes through a /pick command, and
+// counts header refreshes.
+func openView(t *testing.T, open func() commands.View) (*Model, *int) {
+	t.Helper()
 	cat := commands.Catalogue{"pick": {Description: "open a list"}}
 	set, err := commands.NewSet(cat, commands.Func{N: "pick", F: func(context.Context, commands.Spec, commands.Invocation) commands.Outcome {
-		return commands.Open{View: &listView{}}
+		return commands.Open{View: open()}
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -72,6 +79,61 @@ func viewModel(t *testing.T) (*Model, *int) {
 	m.editor.SetValue("/pick")
 	drive(m, pressCmd(m, "enter"))
 	return m, &refreshed
+}
+
+// pagedView records the pages and wheel scrolls it is given.
+type pagedView struct {
+	listView
+	pages  []commands.Page
+	scroll int
+}
+
+func (v *pagedView) Page(p commands.Page) { v.pages = append(v.pages, p) }
+
+func (v *pagedView) Scroll(lines int) bool {
+	v.scroll += lines
+	return true
+}
+
+func TestViewPagesAndScrolls(t *testing.T) {
+	v := &pagedView{}
+	m, _ := openView(t, func() commands.View { return v })
+	press(m, "pgdown", "pgup", "home", "end", "ctrl+home", "ctrl+end")
+	want := []commands.Page{
+		commands.PageDown, commands.PageUp, commands.PageTop, commands.PageBottom, commands.PageTop, commands.PageBottom,
+	}
+	if len(v.pages) != len(want) {
+		t.Fatalf("pages = %v, want %v", v.pages, want)
+	}
+	for i := range want {
+		if v.pages[i] != want[i] {
+			t.Fatalf("pages = %v, want %v", v.pages, want)
+		}
+	}
+	if m.editor.Value() != "" || !m.transcript.Following() {
+		t.Fatal("paging keys belong to the view, not the prompt or the transcript")
+	}
+	press(m, "down")
+	if v.sel != 1 {
+		t.Fatal("arrows still navigate the view")
+	}
+	row := -1
+	for i, l := range strings.Split(screen(m), "\n") {
+		if strings.Contains(l, "beta") {
+			row = i
+		}
+	}
+	step := m.opts.UI.ScrollStep
+	m.Update(tea.MouseWheelMsg(tea.Mouse{Button: tea.MouseWheelDown, Y: row}))
+	m.Update(tea.MouseWheelMsg(tea.Mouse{Button: tea.MouseWheelDown, Y: row}))
+	m.Update(tea.MouseWheelMsg(tea.Mouse{Button: tea.MouseWheelUp, Y: row}))
+	if v.scroll != step {
+		t.Fatalf("the wheel over the view scrolls it: %d, want %d", v.scroll, step)
+	}
+	m.Update(tea.MouseWheelMsg(tea.Mouse{Button: tea.MouseWheelUp, Y: transcriptTop}))
+	if v.scroll != step {
+		t.Fatal("the wheel over the transcript leaves the view alone")
+	}
 }
 
 func TestViewTakesKeys(t *testing.T) {
