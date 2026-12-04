@@ -338,7 +338,7 @@ func evaluate(ctx context.Context, c *Conn, session, expr string) (json.RawMessa
 	if len(res.Result.Value) == 0 {
 		return null, nil
 	}
-	return res.Result.Value, nil
+	return integralNumbers(res.Result.Value), nil
 }
 
 // Screenshot implements ports.Browser.
