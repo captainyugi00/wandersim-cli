@@ -2,6 +2,7 @@ package tui
 
 import (
 	"context"
+	"errors"
 	"iter"
 	"strings"
 	"testing"
@@ -71,7 +72,7 @@ func TestBackgroundEndsTheTurnNotTheSwarm(t *testing.T) {
 	if m.turn != nil {
 		t.Fatal("the turn must end")
 	}
-	if run.cause != domain.ErrBackground {
+	if !errors.Is(run.cause, domain.ErrBackground) {
 		t.Fatalf("cause %v, want ErrBackground", run.cause)
 	}
 	if s := screen(m); !strings.Contains(s, "running in the background") || strings.Contains(s, "runs it in the background") {

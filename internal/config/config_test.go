@@ -64,9 +64,12 @@ func TestWorktreeMaxActiveFloor(t *testing.T) {
 		n, runs int
 		ok      bool
 	}{
-		{0, 1, false}, {1, 1, false}, {minActiveWorktrees, 1, true},
+		{0, 1, false},
+		{1, 1, false},
+		{minActiveWorktrees, 1, true},
 		// Every run holds a worktree: the limit must leave one over.
-		{4, 4, false}, {5, 4, true},
+		{4, 4, false},
+		{5, 4, true},
 	} {
 		data := fmt.Appendf(nil, `{"worktree":{"max_active":%d},"swarm":{"max_runs":%d}}`, tc.n, tc.runs)
 		_, err := Load(Bytes{Label: "x", Data: data})

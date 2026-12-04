@@ -51,10 +51,8 @@ var (
 
 // Manager owns the session's runs. It is safe for concurrent use.
 type Manager struct {
-	o      Options
-	ctx    context.Context
-	cancel context.CancelFunc
-	wg     sync.WaitGroup
+	o  Options
+	wg sync.WaitGroup
 
 	mu     sync.Mutex
 	live   []*Run
@@ -64,8 +62,7 @@ type Manager struct {
 // New returns a manager with no runs.
 func New(o Options) *Manager {
 	o.Max = max(1, o.Max)
-	ctx, cancel := context.WithCancel(context.Background())
-	return &Manager{o: o, ctx: ctx, cancel: cancel}
+	return &Manager{o: o}
 }
 
 // Max is how many runs may be live at once.
@@ -107,7 +104,6 @@ func (m *Manager) Start(ctx context.Context, session domain.SessionID, task stri
 		return slices.ContainsFunc(m.live, func(r *Run) bool { return r.Label == l })
 	})
 	runCtx, cancel := context.WithCancelCause(context.WithoutCancel(ctx))
-	stop := context.AfterFunc(m.ctx, func() { cancel(context.Canceled) })
 	r := &Run{
 		ID: domain.RunID(m.o.IDs.NewID()), Label: label, Task: task, Session: session, Started: m.o.Clock.Now(),
 		m: m, cancel: cancel, done: make(chan struct{}), agents: map[domain.AgentID]domain.AgentStatus{},
@@ -123,7 +119,6 @@ func (m *Manager) Start(ctx context.Context, session domain.SessionID, task stri
 	r.announce(domain.RunPlanning, "")
 	go func() {
 		defer m.wg.Done()
-		defer stop()
 		defer cancel(nil)
 		summary, err := fn(runCtx, r.ID, r)
 		r.end(runCtx, summary, err)
@@ -135,8 +130,11 @@ func (m *Manager) Start(ctx context.Context, session domain.SessionID, task stri
 func (m *Manager) Close() {
 	m.mu.Lock()
 	m.closed = true
+	live := slices.Clone(m.live)
 	m.mu.Unlock()
-	m.cancel()
+	for _, r := range live {
+		r.cancel(context.Canceled)
+	}
 	m.wg.Wait()
 }
 

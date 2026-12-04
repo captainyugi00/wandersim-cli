@@ -108,8 +108,9 @@ func waitRoster(t *testing.T, r swarmRig, ok func([]rosterRun) bool) {
 	t.Helper()
 	deadline := time.Now().Add(10 * time.Second)
 	for {
-		var list []rosterRun
-		for _, run := range r.rt.roster.Runs() {
+		runs := r.rt.roster.Runs()
+		list := make([]rosterRun, 0, len(runs))
+		for _, run := range runs {
 			list = append(list, rosterRun{agents: run.Agents, status: run.Status})
 		}
 		if ok(list) {

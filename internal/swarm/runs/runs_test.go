@@ -142,7 +142,7 @@ func TestConcurrentRunsAndLimit(t *testing.T) {
 			return "", ctx.Err()
 		}
 	}
-	var started []*Run
+	started := make([]*Run, 0, 3)
 	for range 3 {
 		r, err := m.Start(context.Background(), "s1", "fix the parser", nil, block)
 		if err != nil {

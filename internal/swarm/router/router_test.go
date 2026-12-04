@@ -11,9 +11,9 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/intent"
-	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
 )
@@ -43,7 +43,7 @@ func (k *asker) Consent(_ context.Context, q intent.Question) (intent.Answer, er
 // fakeRun publishes a plan's events as an executor would and succeeds,
 // or fails with err.
 func fakeRun(err error) RunFunc {
-	return func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
+	return func(ctx context.Context, p plan.Plan, _ domain.RunID, pub Publisher) (executor.Result, error) {
 		pub.Publish(domain.PlanReady{Task: p.Task, Layers: executor.Progress(p, "r")})
 		var res executor.Result
 		for _, l := range p.Layers {
@@ -236,7 +236,7 @@ func TestConsentErrorEndsTurn(t *testing.T) {
 // and leaves nothing running (goleak checks).
 func TestStopEarlyJoinsRun(t *testing.T) {
 	started := make(chan struct{})
-	r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
+	r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, _ domain.RunID, pub Publisher) (executor.Result, error) {
 		pub.Publish(domain.PlanReady{Layers: executor.Progress(p, "r")})
 		close(started)
 		<-ctx.Done()
