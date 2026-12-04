@@ -52,7 +52,7 @@ func TestLiveModelChoosesASwarm(t *testing.T) {
 		}
 	}
 	initRepo(t, workspace)
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Minute)
 	defer cancel()
 	sh, err := newShell(ctx, cfg, dirs{State: state, Workspace: workspace, Settings: filepath.Join(state, settingsFile)})
 	if err != nil {
@@ -93,11 +93,18 @@ func TestLiveModelChoosesASwarm(t *testing.T) {
 	}
 
 	// The run's report wakes the model.
+	progress := time.NewTicker(time.Minute)
+	defer progress.Stop()
 	for !sh.reports.Pending() {
 		select {
 		case <-sh.reports.Reports():
+		case <-progress.C:
+			for _, r := range sh.rt.roster.Runs() {
+				t.Logf("run %s %s: %d agents, %d active, %d done, %d failed, %d stale, %d tokens",
+					r.Label, r.Status, r.Agents, r.Active, r.Done, r.Failed, r.Stale, r.Tokens)
+			}
 		case <-ctx.Done():
-			t.Fatal("the run never reported")
+			t.Fatalf("the run never reported: %+v", sh.rt.roster.Runs())
 		}
 	}
 	start = time.Now()
