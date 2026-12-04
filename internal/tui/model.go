@@ -100,6 +100,8 @@ type Options struct {
 	Pages *PageFeed
 	// Editor is the command line that edits a file, which is appended.
 	Editor []string
+	// Dock lists swarms and commands under the status bar; nil hides it.
+	Dock DockSource
 	// Warnings are shown once, under the welcome line.
 	Warnings []string
 	// Now is the clock for motion; nil means time.Now.
@@ -170,6 +172,8 @@ type Model struct {
 	animated []*LiveEntry
 	ticking  bool
 	animGen  int
+	// dock is the list of swarms and commands under the status bar.
+	dock dock
 	// page is the live page view.
 	page pageView
 }
@@ -204,7 +208,7 @@ func (m *Model) welcome() {
 type caretTick struct{ gen int }
 
 // Init starts the caret blink.
-func (m *Model) Init() tea.Cmd { return tea.Batch(m.tick(), m.listenPages()) }
+func (m *Model) Init() tea.Cmd { return tea.Batch(m.tick(), m.listenPages(), m.watchDock()) }
 
 // listenPages waits for the next browser frames, if browsing is wired.
 func (m *Model) listenPages() tea.Cmd {
@@ -233,6 +237,7 @@ func (m *Model) resetCaret() tea.Cmd {
 // Update handles one message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	model, cmd := m.handle(msg)
+	m.layoutDock()
 	m.layoutPage()
 	return model, cmd
 }
@@ -269,6 +274,10 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onAnim(msg)
 	case loopMsg:
 		return m, m.onLoop(msg)
+	case dockTick:
+		return m, m.onDockTick(msg)
+	case dockWake:
+		return m, m.onDockWake(msg)
 	case pageMsg:
 		m.page.add(msg.frames, m.opts.UI.Page.History)
 		return m, m.listenPages()
@@ -334,6 +343,11 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 			return cmd
 		}
 	}
+	if m.dock.focused {
+		if cmd, used := m.dockKey(act, bound); used {
+			return cmd
+		}
+	}
 	if bound {
 		if cmd, used := m.paletteKey(act); used {
 			return cmd
@@ -380,6 +394,15 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.openCommand(commands.StatusName)
 	case ActBackground:
 		return m.background()
+	case ActDock:
+		m.toggleDock()
+		return nil
+	case ActDockCollapse:
+		m.dock.collapsed = !m.dock.collapsed
+		m.dock.focused = false
+		return nil
+	case ActDockKill:
+		return nil
 	case ActPagePrev:
 		m.page.step(-1)
 		return nil
@@ -549,7 +572,7 @@ func (m *Model) footerLines() []string {
 }
 
 func (m *Model) transcriptHeight() int {
-	return max(0, m.height-chromeRows-len(m.footerLines()))
+	return max(0, m.height-chromeRows-len(m.footerLines())-len(m.dockLines()))
 }
 
 // paneWidth is the live page view's width beside the transcript: none
@@ -596,7 +619,7 @@ func (m *Model) render() string {
 	}
 	k := m.opts.Kit
 	prompt := m.footerLines()
-	body, below := m.transcript.View(k, m.bodyWidth(), max(0, m.height-chromeRows-len(prompt)))
+	body, below := m.transcript.View(k, m.bodyWidth(), m.transcriptHeight())
 	if bw := m.bodyWidth(); bw < m.width {
 		body = besides(body, m.page.lines, bw, k.Paint(kit.ToneDim, k.Glyphs().Box.Vertical))
 	}
@@ -611,6 +634,7 @@ func (m *Model) render() string {
 	lines = append(lines, rule)
 	lines = append(lines, prompt...)
 	lines = append(lines, m.status())
+	lines = append(lines, m.dockLines()...)
 	if len(lines) > m.height {
 		lines = lines[len(lines)-m.height:]
 	}

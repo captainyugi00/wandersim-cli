@@ -5,7 +5,7 @@
 
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
-? commands (↑↓ · tab completes · enter runs · esc closes) 1/26
+? commands (↑↓ · tab completes · enter runs · esc closes) 1/27
 › /agents [agent] [message] · every agent, live: watch one work 
   /btw <question> · ask a side question that stays out of the co
   /clear · start a fresh context

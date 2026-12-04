@@ -30,6 +30,7 @@
 | `/logout` | forget the saved API key | #156 |
 | `/status` | every setting in effect, with where it came from | #174 |
 | `/workflows` | every swarm on one screen: its world, each agent, a step into any | #172 |
+| `/kill [id]` | stop a command an agent started, after asking | #173 |
 
 ## Subcommands
 
@@ -523,3 +524,33 @@ card in the conversation says what it means and what to do. The copy is
 | 502 `upstream_unavailable` | retried quietly first; then says the upstream did not answer |
 | 503 `model_unavailable` | retried quietly first; then `/model` picks another |
 | `model_error` | the model's own message, passed through |
+## Dock
+
+Under the status bar, the dock lists what runs, and hides when nothing
+does. Its first line counts running swarms, agents and commands.
+Below it:
+
+- one row per swarm run: label, status, agents done of all, active,
+  failed and stale counts, and elapsed time. Opening a run lists its
+  agents: status mark, step and layer, current activity, elapsed time,
+  and a stale flag.
+- one row per command an agent started (`mw/procs`): its number, the
+  command line with secrets masked (`secrets.json` `commands`), the
+  agent, `long` past `processes.long_after`, `stale` after
+  `processes.stale_after` without output, its state or exit code, and
+  elapsed time. Opening a command shows the last `ui.dock.tail_rows`
+  lines of its output.
+
+Finished runs and commands stay for `ui.dock.linger`. The dock is at
+most `ui.dock.max_rows` rows and never takes the transcript's last
+row; long lists are virtual, so only the visible agents are read.
+
+`ctrl+l` focuses the dock; typing goes to the prompt until then, and
+again after `esc`. Focused: `↑↓`, `pgup pgdn`, `home end` move;
+`enter` opens a run, a command's output, or an agent's focus view
+(`/agents <id>`); `ctrl+k` on a running command asks, and a second
+`ctrl+k` stops it. `alt+l` folds the dock to its title line.
+
+`/kill` stops a command the same way from the prompt: `/kill` picks
+from the running ones, `/kill <id>` names one, and both ask first.
+Only commands our agents started can be stopped.

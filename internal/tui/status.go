@@ -154,14 +154,26 @@ func (m *Model) statusItem(item config.StatusItem) (string, kit.Tone) {
 	case config.StatusQueue:
 		return counted(t.StatusQueue, len(m.queue.items)), kit.TonePrimary
 	case config.StatusSwarms:
-		return counted(t.StatusSwarms, in.Swarms), kit.TonePrimary
+		swarms, _, _ := m.running()
+		return counted(t.StatusSwarms, swarms), kit.TonePrimary
 	case config.StatusAgents:
-		return counted(t.StatusAgents, in.Agents), kit.TonePrimary
+		_, agents, _ := m.running()
+		return counted(t.StatusAgents, agents), kit.TonePrimary
 	case config.StatusCommands:
-		return counted(t.StatusCommands, in.Commands), kit.TonePrimary
+		_, _, cmds := m.running()
+		return counted(t.StatusCommands, cmds), kit.TonePrimary
 	default:
 		return "", kit.ToneMuted
 	}
+}
+
+// running counts what runs: from the dock, which follows it live, or
+// from the info without one.
+func (m *Model) running() (swarms, agents, cmds int) {
+	if m.opts.Dock != nil {
+		return m.dockCounts()
+	}
+	return m.info.Swarms, m.info.Agents, m.info.Commands
 }
 
 func (m *Model) backendText() string {

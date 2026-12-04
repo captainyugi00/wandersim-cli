@@ -57,7 +57,13 @@
       {"item": "tokens", "priority": 13},
       {"item": "cost", "priority": 10},
       {"item": "context", "priority": 0}
-    ]
+    ],
+    "dock": {
+      "max_rows": 8,
+      "refresh": "1s",
+      "linger": "2m",
+      "tail_rows": 6
+    }
   },
   "runtime": {
     "workers": 32,

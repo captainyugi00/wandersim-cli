@@ -7,6 +7,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
@@ -58,6 +59,7 @@ type statusFacts struct {
 	workspace string
 	trees     *agentTrees
 	roster    *roster.Roster
+	procs     *procs.Registry
 	backend   backend
 	asks      []domain.ToolEffect
 	theme     func() string
@@ -72,7 +74,7 @@ func (f statusFacts) fill(in *tui.Info) {
 	in.Theme = f.theme()
 	in.Workspace = filepath.Base(f.workspace)
 	in.Branch = f.branch()
-	in.Swarms, in.Agents = f.running()
+	in.Swarms, in.Agents, in.Commands = f.running()
 }
 
 // branch is the workspace's branch from the diff tracker, which runs no
@@ -89,20 +91,20 @@ func (f statusFacts) branch() string {
 	return ""
 }
 
-// running counts step agents still at work and the swarms they belong
-// to; the main agent is not one of them.
-func (f statusFacts) running() (swarms, agents int) {
+// running counts the swarm runs still going and their active agents,
+// and the commands the agents are running.
+func (f statusFacts) running() (swarms, agents, cmds int) {
+	if f.procs != nil {
+		cmds = f.procs.Running()
+	}
 	if f.roster == nil {
-		return 0, 0
+		return swarms, agents, cmds
 	}
-	for _, a := range f.roster.List() {
-		if a.Agent == mainAgent || a.Status.Terminal() || a.Liveness == domain.Reaped {
-			continue
+	for _, r := range f.roster.Runs() {
+		if !r.Status.Terminal() {
+			swarms++
+			agents += r.Active
 		}
-		agents++
 	}
-	if agents > 0 {
-		swarms = 1
-	}
-	return swarms, agents
+	return swarms, agents, cmds
 }

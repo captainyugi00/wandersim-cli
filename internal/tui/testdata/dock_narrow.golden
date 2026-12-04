@@ -1,0 +1,16 @@
+> wandersim          glm-5.3-abliterated
+----------------------------------------
+
+
+
+// ready. type a prompt, or / for
+commands.
+----------------------------------------
+>  ask anything · / for commands · shif…
+ WANDERSIM        mock          ctx 12% 
+// running swarms 1 · agents 2 · cmds 2 
+  ▸ rename close  running  1/4 done … 1m
+  ▸ #1 $ go test ./...… long running 45s
+  ▸ #2 $ npm run … stale long running 3m
+  ▸ #3 $ go vet ./...  main      done 2s
+  ▸ #4 $ make lint  r1/s05     exit 2 8s

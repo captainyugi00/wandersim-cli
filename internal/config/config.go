@@ -362,6 +362,8 @@ type UI struct {
 	StatusBar []StatusSlot `json:"status_bar"`
 	// Workflows lays out the /workflows screen.
 	Workflows Workflows `json:"workflows"`
+	// Dock is the list of swarms and commands under the status bar.
+	Dock Dock `json:"dock"`
 }
 
 // Workflows lays out /workflows: the selected swarm's world and the
@@ -377,6 +379,19 @@ type Workflows struct {
 	ListMinRows int `json:"list_min_rows"`
 	// SelectorWidth caps the swarm selector's width.
 	SelectorWidth int `json:"selector_width"`
+}
+
+// Dock configures the dock under the status bar.
+type Dock struct {
+	// MaxRows caps the rows the dock takes below its title line.
+	MaxRows int `json:"max_rows"`
+	// Refresh is how often the dock rereads its sources while something
+	// runs, to move elapsed times and stale marks; idle, it waits.
+	Refresh Duration `json:"refresh"`
+	// Linger keeps ended swarms and commands listed this long.
+	Linger Duration `json:"linger"`
+	// TailRows is how many output lines an opened command shows.
+	TailRows int `json:"tail_rows"`
 }
 
 // Queue configures the prompts queued while a turn runs. The queue is

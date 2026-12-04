@@ -64,6 +64,10 @@ func (c Config) Validate() error {
 	v.positiveSize("processes.tail", c.Processes.Tail)
 	v.positiveDur("processes.long_after", c.Processes.LongAfter)
 	v.positiveDur("processes.stale_after", c.Processes.StaleAfter)
+	v.positive("ui.dock.max_rows", c.UI.Dock.MaxRows)
+	v.positiveDur("ui.dock.refresh", c.UI.Dock.Refresh)
+	v.positiveDur("ui.dock.linger", c.UI.Dock.Linger)
+	v.positive("ui.dock.tail_rows", c.UI.Dock.TailRows)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)
