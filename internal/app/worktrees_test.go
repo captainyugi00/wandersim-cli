@@ -12,7 +12,6 @@ import (
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/teaexec"
 )
@@ -20,7 +19,7 @@ import (
 // TestShellWiresWorktrees checks the shell owns a worktree manager and
 // that a workspace outside any repository costs nothing until used.
 func TestShellWiresWorktrees(t *testing.T) {
-	sh, err := newShell(context.Background(), config.Defaults(), testDirs(t))
+	sh, err := newShell(context.Background(), mockConfig(), testDirs(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,7 +51,7 @@ func TestDiffCommandShowsWorkspace(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(d.Workspace, "README.md"), []byte("# edited\n"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.UI.Animations = false
 	sh, err := newShell(context.Background(), cfg, d)
 	if err != nil {

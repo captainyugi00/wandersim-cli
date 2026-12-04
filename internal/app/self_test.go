@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/checkpoint"
 )
@@ -17,7 +16,7 @@ import (
 // back as an event, see the middleware's live state, and its manual
 // names every tool it has.
 func TestSelfAwarenessOnTheWiredStack(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 	rt, err := newStack(ctx, cfg, t.TempDir())

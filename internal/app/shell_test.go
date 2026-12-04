@@ -19,7 +19,7 @@ import (
 // mock's answer streams into the transcript, usage reaches the status
 // bar, and both messages are on disk.
 func TestShellEndToEnd(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
 	ctx := context.Background()
@@ -40,6 +40,11 @@ func TestShellEndToEnd(t *testing.T) {
 	if !strings.Contains(screen, "> hello there") || !strings.Contains(screen, "mock provider") {
 		t.Fatalf("answer not streamed:\n%s", screen)
 	}
+	// The mock was chosen explicitly: the header and status bar say so.
+	lines := strings.Split(screen, "\n")
+	if !strings.Contains(lines[0], "MOCK") || !strings.Contains(screen, "MOCK · scripted answers") || strings.Contains(screen, "nothing runs") {
+		t.Fatalf("the mock is marked, and no key is needed:\n%s", screen)
+	}
 	if strings.Contains(screen, " 0 tokens") {
 		t.Fatalf("usage must reach the status bar:\n%s", screen)
 	}
@@ -50,7 +55,7 @@ func TestShellEndToEnd(t *testing.T) {
 }
 
 func TestShellRejectsUnknownModel(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Model.Default = "no-such-model"
 	if _, err := newShell(context.Background(), cfg, testDirs(t)); err == nil {
 		t.Fatal("want ErrUnknownModel")
@@ -107,7 +112,7 @@ func testDirs(t *testing.T) dirs {
 // which runs through the gate (reads need no consent) and the broker,
 // and the model's follow-up streams after the result.
 func TestShellRunsTools(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
 	ctx := context.Background()

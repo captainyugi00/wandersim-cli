@@ -36,6 +36,7 @@ const (
 	MsgKeyOK          = "key_ok"
 	MsgKeyMissing     = "key_missing"
 	MsgKeyFailed      = "key_failed"
+	MsgKeyMock        = "key_mock"
 	MsgDirOK          = "dir_ok"
 	MsgDirFailed      = "dir_failed"
 
@@ -61,7 +62,7 @@ var requiredMessages = []string{
 	MsgVersionCurrent, MsgVersionNewer, MsgVersionDev, MsgVersionUnknown,
 	MsgPythonEnv, MsgPythonSystem, MsgPythonMissing,
 	MsgWreqOK, MsgWreqMismatch, MsgWreqMissing, MsgSidecarOK, MsgSidecarFailed,
-	MsgObscuraOK, MsgObscuraMissing, MsgKeyOK, MsgKeyMissing, MsgKeyFailed, MsgDirOK, MsgDirFailed,
+	MsgObscuraOK, MsgObscuraMissing, MsgKeyOK, MsgKeyMissing, MsgKeyFailed, MsgKeyMock, MsgDirOK, MsgDirFailed,
 	MsgSetupSystem, MsgSetupDisabled, MsgSetupFailed, MsgSetupCancelled,
 	msgHintPrefix + hintDefault, msgHintPrefix + hintWindows, msgHintPrefix + hintDarwin,
 }

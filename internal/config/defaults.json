@@ -135,7 +135,7 @@
     "token_delay": "25ms"
   },
   "api": {
-    "provider": "auto",
+    "provider": "wandersim",
     "base_url": "https://wandersim.lol/v1",
     "key_env": "WANDERSIM_API_KEY",
     "max_tokens": 16384,

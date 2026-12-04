@@ -25,7 +25,8 @@
       "set": "model · %s",
       "empty": "no model matches %q",
       "more": "%d more · type to filter",
-      "price": "%s/M out"
+      "price": "%s/M out",
+      "unverified": "built-in catalogue · unverified: no API key to ask the API which models it serves · /login"
     }
   },
   "effort": {

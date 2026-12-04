@@ -22,7 +22,7 @@ import (
 // main agent is listed, enter focuses it, and what the user types lands
 // in its mailbox.
 func TestAgentsPanelInTheShell(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
 	sh, err := newShell(context.Background(), cfg, testDirs(t))
@@ -62,7 +62,7 @@ func TestAgentsPanelInTheShell(t *testing.T) {
 // TestJoinAStepAgentThroughTheRoster writes to a running step agent the
 // way the focus view does, and finds the letter in the roster's log.
 func TestJoinAStepAgentThroughTheRoster(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(mailTokenDelay)
 	rig := newSwarmRig(t, cfg, false)
 	host := agentsHost{Roster: rig.rt.roster, mail: rig.rt.mail}

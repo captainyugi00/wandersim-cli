@@ -81,12 +81,23 @@ type Router struct {
 	Session func() domain.SessionID
 	Single  Single
 	Text    Text
+	// Ready, when set, says why no turn can run now, such as
+	// ports.ErrNoAPIKey. It is asked first, so a turn that cannot run
+	// fails before intent detection, planning, the consent card, or any
+	// request.
+	Ready func(context.Context) error
 }
 
 // Send implements the shell's Runner: it routes text and streams the
 // chosen path's turn.
 func (r *Router) Send(ctx context.Context, text string) iter.Seq2[domain.Chunk, error] {
 	return func(yield func(domain.Chunk, error) bool) {
+		if r.Ready != nil {
+			if err := r.Ready(ctx); err != nil {
+				yield(nil, err)
+				return
+			}
+		}
 		p, ok, err := r.route(ctx, text)
 		if err != nil {
 			yield(nil, err)

@@ -47,6 +47,9 @@ func LoadWarn(sources ...Source) (Config, []Warning, error) {
 		if len(raw) == 0 {
 			continue
 		}
+		if err := checkRemovedValues(src.Name(), raw); err != nil {
+			return Config{}, nil, err
+		}
 		raw, ws := stripRemoved(src.Name(), raw)
 		warns = append(warns, ws...)
 		if err := decodeStrict(raw, &c); err != nil {

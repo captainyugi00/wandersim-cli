@@ -24,7 +24,7 @@ const (
 // On the wired stack, an agent that publishes events stays live while a
 // silent one is marked stale and then reaped, and nothing leaks after.
 func TestStackReapsHungAgents(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Liveness = config.Liveness{
 		Sweep: config.Duration(liveSweep), StaleAfter: config.Duration(liveStale), ReapAfter: config.Duration(liveReap),
 	}

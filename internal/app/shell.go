@@ -21,6 +21,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/fsbroker"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
@@ -197,7 +198,9 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	}
 	rew.ctl = ctl
 	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys)
+	// /model marks its list unverified while no key lets it ask the API.
+	unverified := func() bool { return noKey(ctx, cfg.API.Provider, rt.keys) }
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, unverified)
 	if err != nil {
 		return nil, err
 	}
@@ -234,14 +237,18 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		return nil, err
 	}
 	cleanup = append(cleanup, mgr.Close)
-	route, err := newRouter(cfg.Swarm, sw, mgr, ctl.ID, ctl, prompts)
+	// The key is checked before every prompt, so one saved by /login
+	// works from the next turn and a turn without one fails at once.
+	ready := func(ctx context.Context) error { return upstream.Ready(ctx, cfg.API.Provider, rt.keys) }
+	route, err := newRouter(cfg.Swarm, sw, mgr, ctl.ID, ctl, prompts, ready)
 	if err != nil {
 		return nil, err
 	}
 	dock, stopDock := newDockSource(rt.roster, rt.procs, rt.clock, cfg.UI.Dock.Linger.Std())
 	cleanup = append(cleanup, stopDock)
 	m := tui.New(tui.Options{
-		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
+		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, KeyEnv: cfg.API.KeyEnv,
+		Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
 		Warnings: d.Warnings,
@@ -330,6 +337,7 @@ func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), er
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
 	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost, keys tui.Keymap,
+	unverified func() bool,
 ) (*commands.Set, error) {
 	swarmsKey := strings.Join(keys.ViewKeys(commands.ViewSwarms), "/")
 	cat, err := commands.LoadCatalogue(assets.FS())
@@ -355,7 +363,7 @@ func newCommands(
 	var set *commands.Set
 	set, err = commands.NewSet(cat,
 		commands.Help(func() []commands.Spec { return set.Specs() }),
-		commands.Model(ctl, commands.Picker{Rows: cfg.UI.PickerRows, BarWidth: cfg.UI.PriceBarWidth}),
+		commands.Model(ctl, commands.Picker{Rows: cfg.UI.PickerRows, BarWidth: cfg.UI.PriceBarWidth}, unverified),
 		commands.Effort(ctl),
 		commands.Color(th),
 		commands.Rename(ctl),

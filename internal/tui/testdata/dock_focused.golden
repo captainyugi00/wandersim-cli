@@ -10,7 +10,7 @@
 // ready. type a prompt, or / for commands.
 --------------------------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
- WANDERSIM           mock · no key · effort medium · cmds 2             ctx 12% 
+ WANDERSIM glm-5.3-abliterated · api · no key · effort medium · cmds 2  ctx 12% 
 // running cmds 2                     ↑↓ · enter opens · ctrl+k stops · esc back
 › ▾ #1 $ go test ./...  r1/s03                                  long running 45s
       │ ok pkg/a

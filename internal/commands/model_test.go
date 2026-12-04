@@ -58,12 +58,20 @@ func testHost() *host {
 
 func modelSet(t *testing.T, h *host, rows int) *Set {
 	t.Helper()
+	return modelSetKeyed(t, h, rows, nil)
+}
+
+// modelSetKeyed is modelSet whose catalogue is unverified while
+// unverified reports true.
+func modelSetKeyed(t *testing.T, h *host, rows int, unverified func() bool) *Set {
+	t.Helper()
 	cat, err := LoadCatalogue(assets.FS())
 	if err != nil {
 		t.Fatal(err)
 	}
 	var s *Set
-	s, err = NewSet(subset(cat, HelpName, ModelName, EffortName), Help(func() []Spec { return s.Specs() }), Model(h, Picker{Rows: rows, BarWidth: 6}), Effort(h))
+	s, err = NewSet(subset(cat, HelpName, ModelName, EffortName), Help(func() []Spec { return s.Specs() }),
+		Model(h, Picker{Rows: rows, BarWidth: 6}, unverified), Effort(h))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -161,6 +169,31 @@ func TestModelPickerClickAndWindow(t *testing.T) {
 	}
 }
 
+// TestModelPickerUnverified: without an API key the picker still lists
+// the built-in catalogue, says it is unverified, and still picks.
+func TestModelPickerUnverified(t *testing.T) {
+	h := testHost()
+	noKey := true
+	v := openPicker(t, modelSetKeyed(t, h, 12, func() bool { return noKey }))
+	golden.Assert(t, "model_picker_unverified", render(t, v))
+	if len(v.shown) != len(h.models) {
+		t.Fatalf("the catalogue is listed in full: %d", len(v.shown))
+	}
+	line := -1
+	for l, i := range v.items {
+		if v.shown[i].ID == "qwen-4-coder" {
+			line = l
+		}
+	}
+	if _, done := v.Click(context.Background(), line); !done || h.current != "qwen-4-coder" {
+		t.Fatalf("clicks still map to models below the note: %s", h.current)
+	}
+	noKey = false
+	if strings.Contains(render(t, openPicker(t, modelSetKeyed(t, h, 12, func() bool { return noKey }))), "unverified") {
+		t.Fatal("with a key the note goes")
+	}
+}
+
 func TestModelPickerThemes(t *testing.T) {
 	v := openPicker(t, modelSet(t, testHost(), 12))
 	seen := map[string]bool{}
@@ -178,7 +211,7 @@ func TestCatalogueMessages(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := map[Name][]string{
-		ModelName:       {"title", "hint", "set", "empty", "more", "price"},
+		ModelName:       {"title", "hint", "set", "empty", "more", "price", "unverified"},
 		EffortName:      {"title", "hint", "set", "detail_low", "detail_medium", "detail_high", "detail_max"},
 		ColorName:       {"title", "hint", "set"},
 		RenameName:      {"set", "empty"},

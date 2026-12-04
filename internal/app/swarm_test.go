@@ -151,7 +151,7 @@ func (r swarmRig) plan(t *testing.T, task string, agents int) plan.Plan {
 // TestSwarmRunsAPlan runs a scripted plan end to end on the mock
 // provider: every step agent reads the README, is verified, and passes.
 func TestSwarmRunsAPlan(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	r := newSwarmRig(t, cfg, false)
 	sub, err := r.rt.events.Subscribe(eventBuffer, nil)
@@ -238,7 +238,7 @@ const gitGoroutines = 3
 
 func thousandAgentSwarm(t *testing.T, repo bool) {
 	t.Helper()
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	r := newSwarmRig(t, cfg, repo)
 	p := r.plan(t, "fix the bug", stressAgents)

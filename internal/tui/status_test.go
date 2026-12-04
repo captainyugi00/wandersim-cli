@@ -71,7 +71,7 @@ func TestStatusBarHidesWhatIsUnknown(t *testing.T) {
 			t.Fatalf("%s shows only when there is one: %q", gone, s)
 		}
 	}
-	if !strings.Contains(s, "asks nothing") || !strings.Contains(s, "no key") || !strings.Contains(s, "mock") {
+	if !strings.Contains(s, "asks nothing") || !strings.Contains(s, "no key") || !strings.Contains(s, "api") {
 		t.Fatalf("permissions, key and provider always show: %q", s)
 	}
 }

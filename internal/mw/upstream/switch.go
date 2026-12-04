@@ -2,18 +2,19 @@ package upstream
 
 import (
 	"context"
-	"errors"
 	"iter"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
-// Switch is a [ports.Provider] that picks the backend for every call.
-// In auto mode it asks the key source each time: with a key the API
-// answers, without one the mock does. A key saved mid-session (/login)
-// therefore takes effect on the next call, without a restart, and one
-// removed (/logout) falls back to the mock the same way.
+// Switch is a [ports.Provider] that sends every call to the backend its
+// mode names, and never falls back from one to the other. In wandersim
+// mode it asks the key source before each call: without a key the call
+// fails with [ports.ErrNoAPIKey] before any request is built. A key saved
+// mid-session (/login) therefore takes effect on the next call, without
+// a restart, and one removed (/logout) fails the next call the same way.
+// The mock answers only in mock mode (docs/adr/0008).
 type Switch struct {
 	mode domain.ProviderMode
 	keys ports.KeySource
@@ -28,39 +29,35 @@ func NewSwitch(mode domain.ProviderMode, keys ports.KeySource, api, mock ports.P
 	return &Switch{mode: mode, keys: keys, api: api, mock: mock}
 }
 
-// Pick returns the provider the next call goes to.
+// Pick returns the provider the next call goes to, or why none can
+// answer: ports.ErrNoAPIKey in wandersim mode without a key.
 func (s *Switch) Pick(ctx context.Context) (ports.Provider, error) {
-	api, err := UsesAPI(ctx, s.mode, s.keys)
-	switch {
-	case err != nil:
+	if err := Ready(ctx, s.mode, s.keys); err != nil {
 		return nil, err
-	case api:
+	}
+	switch s.mode {
+	case domain.ProviderMock:
+		return s.mock, nil
+	case domain.ProviderWandersim:
 		return s.api, nil
 	default:
-		return s.mock, nil
+		return s.api, nil
 	}
 }
 
-// UsesAPI reports whether the next call in mode goes to the API: always
-// for wandersim, never for mock, and in auto while keys has a key.
-func UsesAPI(ctx context.Context, mode domain.ProviderMode, keys ports.KeySource) (bool, error) {
+// Ready reports why a call in mode cannot run now: in wandersim mode
+// the key source's error, ports.ErrNoAPIKey when no key is set; nil in
+// mock mode. It is cheap (an environment lookup, a cached file read), so
+// callers ask it before every turn.
+func Ready(ctx context.Context, mode domain.ProviderMode, keys ports.KeySource) error {
 	switch mode {
-	case domain.ProviderWandersim:
-		return true, nil
 	case domain.ProviderMock:
-		return false, nil
-	case domain.ProviderAuto:
+		return nil
+	case domain.ProviderWandersim:
 		_, err := keys.APIKey(ctx)
-		switch {
-		case err == nil:
-			return true, nil
-		case errors.Is(err, ports.ErrNoAPIKey):
-			return false, nil
-		default:
-			return false, err
-		}
+		return err
 	default:
-		return false, nil
+		return nil
 	}
 }
 

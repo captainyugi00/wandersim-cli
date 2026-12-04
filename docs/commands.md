@@ -351,7 +351,9 @@ panel redraws only when an event arrives.
 ## Status
 
 The status bar under the prompt shows the session at a glance: the
-model, whether the API or the mock answers, the API key (redacted, as
+model, the provider (`api`; `no key` in the error color while no key is
+set and nothing runs; `MOCK · scripted answers` in the error color while
+`api.provider` is `mock`), the API key (redacted, as
 `domain.APIKey` prints it), effort, which tool effects ask first, the
 theme, the workspace and its git branch, queued messages, how many
 swarms, agents and commands are running, cost, tokens, and the context
@@ -482,9 +484,16 @@ connect through the wreq sidecar (`ports.Transport`), never `net/http`.
 
 The CLI talks to [wandersim.lol](https://wandersim.lol) with your
 account's API key, the `ws_` key shown once at sign-up and re-rolled on
-the dashboard. Until a key is set, the mock provider answers (with
-`api.provider` auto, the default): the welcome says so, and a banner
-above the prompt points at `/login`.
+the dashboard. Until a key is set, nothing runs
+([ADR 0008](adr/0008-no-key-fails-loudly.md)): the welcome says so in
+the error color, a banner above the prompt points at `/login` and the
+key variable (`api.key_env`), the status bar reads `no key`, and every
+prompt fails at once with an error card (no API key set, run `/login`
+or set the variable, with the sign-up link) before anything is planned
+or sent. `/model` still lists the built-in catalogue, marked
+unverified. Once `/login` saves a key, the next prompt runs, without a
+restart. The scripted mock answers only with `api.provider` set to
+`mock`, and the header and status bar then say MOCK.
 
 `/login` opens a masked entry. Paste or type the key: it shows as
 bullets, never as text, and it never reaches the prompt or its history.

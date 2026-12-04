@@ -19,7 +19,7 @@ import (
 // run's, and with nothing written the if_clean policy leaves no
 // worktree or branch behind.
 func TestSwarmGivesWritersWorktrees(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	r := newSwarmRig(t, cfg, true)
 	sub, err := r.rt.events.Subscribe(eventBuffer, nil)
@@ -82,7 +82,7 @@ func TestSwarmGivesWritersWorktrees(t *testing.T) {
 // work is merged into the run's worktree, later agents branch from it,
 // and a conflicting change fails without touching it.
 func TestRunSpacesMergeBack(t *testing.T) {
-	r := newSwarmRig(t, config.Defaults(), true)
+	r := newSwarmRig(t, mockConfig(), true)
 	ctx := t.Context()
 	rs, err := runSpaces{r.trees.Manager}.Open(ctx, "run")
 	if err != nil || rs == nil {
@@ -161,7 +161,7 @@ func TestRunSpacesMergeBack(t *testing.T) {
 
 // TestRunSpacesOutsideARepository share the workspace.
 func TestRunSpacesOutsideARepository(t *testing.T) {
-	r := newSwarmRig(t, config.Defaults(), false)
+	r := newSwarmRig(t, mockConfig(), false)
 	m := worktree.New(worktree.Options{
 		Repo: r.workspace, Dir: t.TempDir(), Session: "s", Config: config.Defaults().Worktree,
 		Slots: r.rt.gov, Clock: r.rt.clock,

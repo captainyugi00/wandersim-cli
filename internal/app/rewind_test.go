@@ -9,13 +9,12 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/checkpoint"
 )
 
 func TestRestoreFiles(t *testing.T) {
 	ctx := context.Background()
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	rt, err := newStack(ctx, cfg, t.TempDir())
 	if err != nil {
 		t.Fatal(err)

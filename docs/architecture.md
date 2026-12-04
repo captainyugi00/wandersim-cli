@@ -31,9 +31,10 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
                           │                         │
                           ▼                         ▼
   upstream.Switch ─key?─► resilience ► gate ► wandersim ─► ports.Transport
-        │ no key          (8 in flight, account-wide)        │
-        ▼                                                    ▼
-  resilience ► mock                              wreq sidecar (python, shared)
+        │ no key: ErrNoAPIKey, nothing sent                    │
+        │ api.provider mock (explicit only)                    ▼
+        ▼                                        wreq sidecar (python, shared)
+  resilience ► mock
 
   tui ◄── coalesced frames at the configured FPS
 ```
@@ -106,11 +107,18 @@ pricing, context, tags and `vision`; ids the catalogue lacks follow,
 unpriced, with `api.default_context`; catalogue ids the key cannot call
 are dropped.
 
-**Choosing the provider** ([ADR 0006](adr/0006-per-call-provider-selection.md)).
-`api.provider` is `auto` (default), `wandersim` or `mock`. In `auto`,
-`upstream.Switch` asks the `ports.KeySource` on every call, and
-`Models` too: with a key the API answers, without one the mock does, so
-a key saved mid-session takes effect on the next call. The key source is
+**Choosing the provider** ([ADR 0006](adr/0006-per-call-provider-selection.md),
+[ADR 0008](adr/0008-no-key-fails-loudly.md)). `api.provider` is
+`wandersim` (default) or `mock`; there is no fallback between them. With
+`wandersim`, `upstream.Switch` asks the `ports.KeySource` on every call,
+and `Models` too: without a key the call fails with `ports.ErrNoAPIKey`
+before any request is built. The shell's router asks `upstream.Ready`
+before every prompt, so a keyless turn fails before intent detection,
+planning or the consent card, and the shell shows the no-key error card.
+A key saved mid-session takes effect on the next call. The mock answers
+only when `api.provider` is `mock`, and the header and status bar then
+show a MOCK marker. A config still set to the removed `auto` fails to
+load (`internal/config/removed_values.json`). The key source is
 `adapters/keystore`: the variable named by `api.key_env`
 (`WANDERSIM_API_KEY`) first, else the key file `/login` saved
 (`auth.key_file`, user-only). The config's environment layer skips that
@@ -836,7 +844,9 @@ provisions it:
 - `wandersim doctor` runs a `doctor.Suite` (a registry of checks, wired
   in `internal/app`): version and update status, Python, wreq, a real
   sidecar handshake (`wreq.Transport.Start`), obscura, the API key
-  (redacted) and the state directory. A failing required check exits 1.
+  (redacted; required with the wandersim provider, a warning that
+  answers are scripted with the mock) and the state directory. A failing
+  required check exits 1.
   The copy, per-OS install hints included, is
   `internal/assets/data/doctor.json`.
 

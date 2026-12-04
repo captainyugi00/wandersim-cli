@@ -40,7 +40,8 @@ func testModel(tb testing.TB, runner Runner) *Model {
 	}
 	ui := config.Defaults().UI
 	ui.Animations = false
-	m := New(Options{Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Runner: runner})
+	cfg := config.Defaults()
+	m := New(Options{Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Runner: runner, KeyEnv: cfg.API.KeyEnv, Links: cfg.Auth.Links})
 	m.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
 	m.Update(InfoMsg{
 		Model: "glm-5.3-abliterated", Session: "refactor session", Effort: domain.EffortMedium,

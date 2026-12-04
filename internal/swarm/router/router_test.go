@@ -232,6 +232,25 @@ func TestConsentErrorEndsTurn(t *testing.T) {
 	}
 }
 
+// TestNotReadyRunsNothing: while Ready fails (no API key), an agentic
+// prompt is not classified, planned, put to the user or run, and a plain
+// one never reaches the single agent; the turn ends with Ready's error.
+func TestNotReadyRunsNothing(t *testing.T) {
+	for _, prompt := range []string{agenticTask, "hello there"} {
+		ask := &asker{a: intent.Answer{Swarm: true}}
+		ran := false
+		r, s := newRouter(t, ask, func(context.Context, plan.Plan, domain.RunID, Publisher) (executor.Result, error) {
+			ran = true
+			return executor.Result{}, nil
+		})
+		r.Ready = func(context.Context) error { return ports.ErrNoAPIKey }
+		_, _, err := collect(t, r.Send(context.Background(), prompt))
+		if !errors.Is(err, ports.ErrNoAPIKey) || s.calls != 0 || ask.q != nil || ran || len(r.Runs.Live()) != 0 {
+			t.Fatalf("%q: err=%v single=%d asked=%v ran=%v live=%d", prompt, err, s.calls, ask.q != nil, ran, len(r.Runs.Live()))
+		}
+	}
+}
+
 // TestStopEarlyJoinsRun: a consumer that stops mid-run cancels the swarm
 // and leaves nothing running (goleak checks).
 func TestStopEarlyJoinsRun(t *testing.T) {

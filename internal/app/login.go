@@ -9,6 +9,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
@@ -29,14 +30,10 @@ func account(cfg config.Config) commands.Account {
 	}
 }
 
-// noKey reports whether the mock answers because no API key is set:
-// the provider is auto and there is no key.
+// noKey reports whether turns fail because no API key is set: the
+// provider is wandersim and there is no key. The mock needs none.
 func noKey(ctx context.Context, mode domain.ProviderMode, keys ports.KeySource) bool {
-	if mode != domain.ProviderAuto {
-		return false
-	}
-	_, err := keys.APIKey(ctx)
-	return errors.Is(err, ports.ErrNoAPIKey)
+	return errors.Is(upstream.Ready(ctx, mode, keys), ports.ErrNoAPIKey)
 }
 
 // fixedKey is a KeySource holding one key: the one /login is checking.

@@ -14,6 +14,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/doctor"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/update"
 )
@@ -82,7 +83,9 @@ func (r doctorRig) suite() (*doctor.Suite, error) {
 		{checkWreq, true, r.wreq},
 		{checkSidecar, true, r.sidecarCheck},
 		{checkObscura, false, r.obscuraCheck},
-		{checkAPIKey, false, r.apiKey},
+		// Without a key the wandersim provider runs nothing, so the key
+		// is required; the mock needs none.
+		{checkAPIKey, r.cfg.API.Provider == domain.ProviderWandersim, r.apiKey},
 		{checkStateDir, true, r.stateDirCheck},
 	}
 	for _, c := range checks {
@@ -158,14 +161,19 @@ func (r doctorRig) obscuraCheck(context.Context) doctor.Result {
 }
 
 // apiKey reports the key in its redacted form only: domain.APIKey
-// formats itself redacted under every verb.
+// formats itself redacted under every verb. With the wandersim provider
+// a missing or unreadable key fails the check, since no turn runs
+// without one; with the mock it is a warning that answers are scripted.
 func (r doctorRig) apiKey(ctx context.Context) doctor.Result {
+	if r.cfg.API.Provider == domain.ProviderMock {
+		return doctor.Warn(r.text.Msg(doctor.MsgKeyMock))
+	}
 	key, err := r.keys.APIKey(ctx)
 	switch {
 	case errors.Is(err, ports.ErrNoAPIKey) || (err == nil && key.Empty()):
-		return doctor.Warn(r.text.Msg(doctor.MsgKeyMissing, r.keyEnv))
+		return doctor.Fail(r.text.Msg(doctor.MsgKeyMissing, r.keyEnv, r.cfg.Auth.Links.SignUp))
 	case err != nil:
-		return doctor.Warn(r.text.Msg(doctor.MsgKeyFailed, err))
+		return doctor.Fail(r.text.Msg(doctor.MsgKeyFailed, err))
 	default:
 		return doctor.OK(r.text.Msg(doctor.MsgKeyOK, key))
 	}

@@ -579,8 +579,9 @@ type Swarm struct {
 
 // API configures the wandersim API (OpenAI Chat Completions format).
 type API struct {
-	// Provider picks the model backend; auto uses the API while a key is
-	// set and the mock otherwise, deciding again on every call.
+	// Provider picks the model backend: wandersim (the default), which
+	// fails loudly without a key, or the scripted mock, only ever when
+	// set explicitly.
 	Provider domain.ProviderMode `json:"provider"`
 	// BaseURL is the API root, without a trailing slash.
 	BaseURL string `json:"base_url"`

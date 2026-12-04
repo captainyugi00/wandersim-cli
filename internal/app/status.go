@@ -9,7 +9,6 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
-	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
@@ -35,13 +34,17 @@ type apiBackend struct {
 	keys ports.KeySource
 }
 
-// Backend implements backend. A key source that fails shows as the API,
-// where the failure will surface.
+// Backend implements backend: the mode alone decides, as it does for
+// the switch; there is no fallback to show.
 func (b apiBackend) Backend() tui.Backend {
-	if api, err := upstream.UsesAPI(context.Background(), b.mode, b.keys); api || err != nil {
+	switch b.mode {
+	case domain.ProviderMock:
+		return tui.BackendMock
+	case domain.ProviderWandersim:
+		return tui.BackendAPI
+	default:
 		return tui.BackendAPI
 	}
-	return tui.BackendMock
 }
 
 // Key implements backend; the key only ever prints redacted.

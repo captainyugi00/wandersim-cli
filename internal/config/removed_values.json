@@ -1,0 +1,5 @@
+{
+  "api.provider": {
+    "auto": "auto was removed: it answered with the scripted mock whenever no API key was set. Use wandersim (the default; run /login or set the API key) or mock (scripted answers, for tests and demos)"
+  }
+}
