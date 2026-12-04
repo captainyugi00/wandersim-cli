@@ -14,12 +14,21 @@ if [[ "${BRANCH}" == release-please--* ]]; then
   exit 0
 fi
 
+# Dependabot names its own branches and links no issue; its titles still
+# have to be Conventional Commits (see .github/dependabot.yml).
+dependabot=0
+if [[ "${BRANCH}" == dependabot/* ]]; then
+  dependabot=1
+fi
+
 if [[ ! "${TITLE}" =~ ^(${TYPES})(\([a-z0-9/-]+\))?!?:\ [a-z].+ ]]; then
   echo "::error::PR title must follow Conventional Commits: '<type>(<scope>): <lowercase subject>' (got: ${TITLE})"
   fail=1
 fi
 
-if [[ ! "${BRANCH}" =~ ^(${TYPES})/([0-9]+)-[a-z0-9-]+$ ]]; then
+if [[ "${dependabot}" == 1 ]]; then
+  echo "dependabot PR: branch and issue checks skipped"
+elif [[ ! "${BRANCH}" =~ ^(${TYPES})/([0-9]+)-[a-z0-9-]+$ ]]; then
   echo "::error::Branch must be '<type>/<issue-no>-<slug>' (got: ${BRANCH})"
   fail=1
 else

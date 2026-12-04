@@ -1,0 +1,36 @@
+# Weekly dependency updates, grouped per ecosystem so each week is at
+# most one pull request per ecosystem. Titles follow Conventional
+# Commits ("chore(deps): ..."), which the flow check requires; dependabot
+# branches are exempt from the branch-name rule (see check-flow.sh).
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      go:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /sidecar
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      sidecar:
+        patterns: ["*"]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: ci
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]

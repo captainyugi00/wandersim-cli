@@ -53,6 +53,24 @@ issue ──► branch ──► commits ──► pull request ──► CI gre
 6. **Squash merge** and delete the branch. The issue closes automatically,
    and the epic's checklist is ticked.
 
+### Branch protection
+
+`main` and the release tags are protected by repository rulesets, for
+everyone, maintainers included:
+
+- `main` changes only through pull requests, merged by squash, keeping a
+  linear history. No force pushes, no deletion.
+- Every check listed in step 5 is required, and the branch must be up
+  to date with `main` before it merges, so two pull requests that pass
+  alone cannot break `main` together. Update a stale branch with
+  **Update branch** or `gh pr update-branch <n> --rebase`, or turn on
+  auto-merge (`gh pr merge <n> --squash --auto`) and it merges once green.
+- Review conversations must be resolved before merging.
+- Release tags (`v*`) cannot be moved or deleted.
+
+Dependabot opens weekly grouped updates titled `chore(deps): ...`; the
+flow check exempts its branches from the naming and issue rules only.
+
 ## Coding standards
 
 These are enforced in review and, where possible, by linters.
