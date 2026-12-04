@@ -11,6 +11,7 @@ Targets the middleware must hold. Measured results are below.
 | idle CLI, no sidecar | < 25 MB RSS, 0% CPU when nothing animates |
 | startup to first frame | < 50 ms |
 | frame render, 500-message transcript | < 1 ms |
+| frame during a long live turn (200 entries, open thinking, 40 tool calls), 200×50 | < 1 ms per tick; deltas coalesce to one redraw a frame |
 | live page view, one browser action on the update loop | < 1 ms (decoding the screenshot happens off the loop) |
 | swarm world frame, 1 000 agents, 120×40 | < 1 ms (the frame budget at `world.fps` 12 is 83 ms) |
 | 1 000 queued agents, mock provider | goroutines bounded by config, heap < 64 MB |
@@ -91,6 +92,7 @@ would take minutes. Numbers are from the CI budget job (ubuntu-latest).
 | `resilience.BenchmarkPerToken`: overhead the retry/resume wrapper adds per streamed token | 70–77 ns, 0 allocs (amortized) | #82 |
 | `sse.BenchmarkNext`: decode one OpenAI-style delta event | 104–108 ns, 2 allocs | #82 |
 | `tui.BenchmarkView500`: one full shell frame with a 500-message transcript, 120×40 | 78 µs, 175 allocs | #19 |
+| `tui.BenchmarkFrameLongTurn`: one frame of a long live turn at 200×50 (200 earlier entries, 60 paragraphs of open thinking, 40 tool calls, a markdown answer), View after every message as Bubble Tea runs it. Before → after #200, measured on main after #192 (#205 later added about 0.1 ms of chrome per View) | tick: 1.4 ms → 0.22 ms (3 910 → 475 allocs); one thinking delta and the tick: 3.0–3.4 ms → 0.39 ms; 8 thinking deltas and the tick: 13.7 ms → 1.6 ms; one answer delta and the tick: 2.5 ms → 0.31 ms; 8 answer deltas and the tick: 11.4 ms → 1.3 ms | #200 |
 | `markdown.BenchmarkStreamToken`: append one streamed word to a long markdown answer (headings, lists, a table, a quote, a highlighted code window) and re-render it, width 48 | 22 µs and 108 allocs per token at 5 KB; 31 µs and 110 allocs at 20 KB | #140 |
 | `wordmark.BenchmarkFrame`: render one splash frame | 0.27 ms | #9 |
 | `tui.BenchmarkPagePane`: add one browser frame, render the page pane in theme shades and draw the screen, 120×40 | 0.17 ms, 321 allocs | #59 |
@@ -109,3 +111,21 @@ The world stays flat as the swarm grows because each room draws at most
 its capacity (`world.max_room_agents`, or what fits) and counts the
 rest; only drawn agents walk and animate, and unchanged rows are not
 re-encoded.
+
+A live turn stays cheap as it grows (#200). Before, every animation
+tick and every streamed chunk re-rendered the whole turn: the profile
+of `BenchmarkFrameLongTurn` put 54% of the time in `LiveEntry.Lines`,
+42% in re-wrapping and re-painting the open thinking (one lipgloss
+render per row) and 12% in re-drawing finished tool cards. Bubble Tea
+calls View after every message, so at 30 frames a second and a few
+hundred tokens a second the update loop spent most of each frame
+re-rendering text that had not changed, and the spinner's ticks queued
+behind it. Now each block of a turn keeps its rendered lines, keyed by
+kit, width, the block's revision and the thinking fold: a tick redraws
+only the spinner and running tool cards, and open thinking is wrapped
+per hard line, so a delta re-wraps only the line still arriving.
+Chunks pulled while the ticks run are held and applied together on the
+next tick (or before any other message), so the turn re-renders at most
+once a frame however fast the model streams. The tick itself is
+scheduled on the wall clock's frame grid (`tea.Every`), so a late frame
+does not push every later one back.

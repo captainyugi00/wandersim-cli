@@ -247,6 +247,11 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
+	if _, chunk := msg.(chunkMsg); !chunk {
+		// Every other message sees the turn as streamed so far; for an
+		// animation tick this is the frame's batch of chunks.
+		m.flushChunks()
+	}
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -679,8 +684,12 @@ func (m *Model) render() string {
 		lines = lines[len(lines)-m.height:]
 	}
 	for i, l := range lines {
-		// Last line of defence: nothing may wrap the terminal.
-		lines[i] = ansi.Truncate(l, m.width, "")
+		// Last line of defence: nothing may wrap the terminal. A line
+		// is never wider in cells than in bytes, so a short one is
+		// skipped without measuring it.
+		if len(l) > m.width {
+			lines[i] = ansi.Truncate(l, m.width, "")
+		}
 	}
 	return strings.Join(lines, "\n")
 }
