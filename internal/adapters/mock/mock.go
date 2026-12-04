@@ -1,6 +1,6 @@
 // Package mock is a deterministic, scripted model provider. It drives the
-// full UI (thinking, text, tool calls, usage) while the wandersim API is
-// not wired, and serves tests that need a predictable model.
+// full UI (thinking, text, tool calls, usage) when no wandersim API key
+// is set, and serves tests that need a predictable model.
 package mock
 
 import (

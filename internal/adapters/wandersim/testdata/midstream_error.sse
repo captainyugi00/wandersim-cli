@@ -1,0 +1,7 @@
+data: {"id":"c4","object":"chat.completion.chunk","choices":[{"index":0,"delta":{"content":"Partial"},"finish_reason":null}]}
+
+event: error
+data: {"error":{"message":"upstream provider went away","type":"server_error","code":"upstream_unavailable"}}
+
+data: [DONE]
+

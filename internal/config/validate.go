@@ -2,8 +2,10 @@ package config
 
 import (
 	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -86,6 +88,7 @@ func (c Config) Validate() error {
 		v.nonEmpty("swarm.verify."+name, cmd)
 	}
 	v.positiveDur("mock.token_delay", c.Mock.TokenDelay)
+	c.API.validate(&v)
 
 	if !c.Model.Effort.Valid() {
 		v.fail("model.effort", "unknown effort")
@@ -216,6 +219,28 @@ func (c Config) Validate() error {
 		}
 	}
 	return errors.Join(v.errs...)
+}
+
+func (a API) validate(v *validator) {
+	if !a.Provider.Valid() {
+		v.fail("api.provider", "unknown provider")
+	}
+	if u, err := url.Parse(a.BaseURL); err != nil || u.Scheme == "" || u.Host == "" || strings.HasSuffix(a.BaseURL, "/") {
+		v.fail("api.base_url", "must be an absolute URL without a trailing slash")
+	}
+	v.nonEmpty("api.key_env", a.KeyEnv)
+	v.notNegative("api.max_tokens", a.MaxTokens)
+	v.positive("api.max_concurrent", a.MaxConcurrent)
+	if a.DefaultContext <= 0 {
+		v.fail("api.default_context", "must be > 0")
+	}
+	v.positiveSize("api.max_event", a.MaxEvent)
+	v.positiveSize("api.max_response", a.MaxResponse)
+	for effort, val := range a.Effort.Values {
+		if !json.Valid(val) {
+			v.fail("api.effort.values."+effort.String(), "must be JSON")
+		}
+	}
 }
 
 // minActiveWorktrees is the smallest worktree.max_active a swarm can

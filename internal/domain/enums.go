@@ -68,9 +68,12 @@ const (
 	StopToolUse
 	StopMaxTokens
 	StopCancelled
+	// StopFiltered: the provider withheld the rest of the answer (a
+	// content filter).
+	StopFiltered
 )
 
-var stopReasons = enum.New[StopReason]("stop reason", "end", "tool_use", "max_tokens", "cancelled")
+var stopReasons = enum.New[StopReason]("stop reason", "end", "tool_use", "max_tokens", "cancelled", "filtered")
 
 func (s StopReason) String() string                { return stopReasons.Name(s) }
 func (s StopReason) Valid() bool                   { return stopReasons.Valid(s) }

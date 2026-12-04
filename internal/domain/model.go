@@ -35,6 +35,8 @@ type Model struct {
 	Pricing       Pricing    `json:"pricing"`
 	ContextTokens int64      `json:"context_tokens"`
 	Thinking      bool       `json:"thinking"`
+	// Vision reports that the model reads images as well as text.
+	Vision bool `json:"vision,omitempty"`
 }
 
 // Has reports whether the model carries tag.

@@ -5,6 +5,7 @@ package config
 
 import (
 	_ "embed"
+	"encoding/json"
 	"path/filepath"
 	"strings"
 
@@ -27,8 +28,10 @@ type Config struct {
 	Loop      Loop      `json:"loop"`
 	Swarm     Swarm     `json:"swarm"`
 	Mock      Mock      `json:"mock"`
-	Retry     Retry     `json:"retry"`
-	Model     Model     `json:"model"`
+	// API configures the wandersim API and which provider answers.
+	API   API   `json:"api"`
+	Retry Retry `json:"retry"`
+	Model Model `json:"model"`
 	// Permissions are the consent rules for tool calls.
 	Permissions Permissions `json:"permissions"`
 	Tools       Tools       `json:"tools"`
@@ -260,8 +263,8 @@ type Permissions struct {
 
 // Model configures which model answers and how hard it thinks.
 type Model struct {
-	// Default is the model a new session uses; empty picks the first in
-	// the catalogue.
+	// Default is the model a new session uses; it must be in the
+	// catalogue. Empty picks the catalogue's first model.
 	Default domain.ModelID `json:"default"`
 	Effort  domain.Effort  `json:"effort"`
 }
@@ -352,8 +355,8 @@ type Slots struct {
 	CPU int `json:"cpu"`
 	FS  int `json:"fs"`
 	Net int `json:"net"`
-	// Model bounds concurrent model calls. wandersim allows 8 concurrent
-	// requests per account, so more only queues at the gateway.
+	// Model bounds concurrent agent turns. API requests in flight are
+	// bounded separately, account-wide, by api.max_concurrent.
 	Model int `json:"model"`
 }
 
@@ -426,8 +429,45 @@ type Swarm struct {
 	Verify map[string]string `json:"verify"`
 }
 
-// Mock configures the scripted provider that drives the UI until the
-// wandersim API is wired.
+// API configures the wandersim API (OpenAI Chat Completions format).
+type API struct {
+	// Provider picks the model backend; auto uses the API while a key is
+	// set and the mock otherwise, deciding again on every call.
+	Provider domain.ProviderMode `json:"provider"`
+	// BaseURL is the API root, without a trailing slash.
+	BaseURL string `json:"base_url"`
+	// KeyEnv is the environment variable that holds the API key. The key
+	// is a secret, never configuration: the environment layer skips it.
+	KeyEnv string `json:"key_env"`
+	// MaxTokens caps one answer; 0 sends no cap and the API applies its
+	// own. The API lowers values above a model's maximum.
+	MaxTokens int `json:"max_tokens"`
+	// MaxConcurrent is how many API requests may be in flight at once,
+	// across every agent and session: the account-wide limit.
+	MaxConcurrent int `json:"max_concurrent"`
+	// DefaultContext is the context window assumed for a model the API
+	// lists but the embedded catalogue does not know.
+	DefaultContext int64 `json:"default_context"`
+	// MaxEvent caps one server-sent event of a streamed answer;
+	// MaxResponse caps a whole non-streamed body (model list, error).
+	MaxEvent    ByteSize `json:"max_event"`
+	MaxResponse ByteSize `json:"max_response"`
+	// Effort maps the reasoning effort onto the request.
+	Effort APIEffort `json:"effort"`
+}
+
+// APIEffort maps a reasoning effort to a request field. The API does not
+// document one yet, so the default Field is empty and nothing is sent.
+type APIEffort struct {
+	// Field is the top-level request field to set; empty sends nothing.
+	Field string `json:"field"`
+	// Values is the JSON value Field gets at each effort; an effort
+	// without an entry sends nothing.
+	Values map[domain.Effort]json.RawMessage `json:"values"`
+}
+
+// Mock configures the scripted provider that answers when no API key is
+// set, or always with api.provider "mock".
 type Mock struct {
 	// TokenDelay paces streamed tokens like a real model.
 	TokenDelay Duration `json:"token_delay"`

@@ -10,8 +10,28 @@ The command-line agent for [wandersim](https://wandersim.lol): one binary, a
 resource-bounded Go middleware under every agent, and layered agent swarms that
 slice a task into small, self-verified steps.
 
-> Status: the shell and middleware run end to end. Answers come from a
-> scripted mock provider until the wandersim API is wired in.
+> Status: the shell and middleware run end to end. With an API key,
+> answers come from the wandersim API; without one, a scripted mock
+> provider answers.
+
+## API key
+
+Create a key on [wandersim.lol](https://wandersim.lol) and put it in the
+environment:
+
+```sh
+export WANDERSIM_API_KEY=ws_...         # macOS, Linux
+$env:WANDERSIM_API_KEY = "ws_..."       # Windows PowerShell
+```
+
+The key is read on every model call, never logged and never stored in
+the config. Without it the CLI runs on the mock provider. Settings
+(`WANDERSIM_API__<KEY>` or `api` in `~/.wandersim/config.json`):
+`api.provider` is `auto` (default: the API when a key is set, else the
+mock), `wandersim` or `mock`; `api.max_concurrent` (default 8, the
+account limit) bounds requests in flight across every agent;
+`api.max_tokens` caps one answer. Networking needs Python 3.12+ with
+`wreq` (`pip install wreq`).
 
 ## Install
 

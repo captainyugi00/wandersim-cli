@@ -30,10 +30,12 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
         mw: governor ─ fsbroker ─ session ─ meter ─ bus
                           │                         │
                           ▼                         ▼
-  resilience ► ports.Provider ─► ports.Transport   tui (coalesced
-                (mock | wandersim)   │            frames at the
-                                     ▼            configured FPS)
-                          wreq sidecar (python, shared)
+  upstream.Switch ─key?─► resilience ► gate ► wandersim ─► ports.Transport
+        │ no key          (8 in flight, account-wide)        │
+        ▼                                                    ▼
+  resilience ► mock                              wreq sidecar (python, shared)
+
+  tui ◄── coalesced frames at the configured FPS
 ```
 
 ## Middleware (`internal/mw`)
@@ -52,6 +54,73 @@ app ─► tui ─► commands, swarm, update, brand ─► mw, adapters ─► 
 | mailbox | one bounded mailbox per running agent; peers and the user post letters, the agent's conversation takes them at turn boundaries |
 | roster | every agent's live state from the bus (status, liveness, layer, note) and a capped log of its text, thinking, tool calls and messages, read by `/agents` |
 | worktree | one git worktree per agent on its own branch; tracks owner, branch, base and status; merge-back hooks; cleanup policy; finds orphans |
+| upstream | picks the provider per call (`Switch`) and bounds API requests in flight across the process (`Gate`) |
+
+## Provider (`adapters/wandersim`, `mw/upstream`)
+
+The wandersim API speaks the OpenAI Chat Completions format at
+`api.base_url` (default `https://wandersim.lol/v1`). The adapter
+implements `ports.Provider` over `ports.Transport`, so every request
+goes through the shared wreq sidecar.
+
+| call | request | result |
+|---|---|---|
+| `Stream` | `POST /chat/completions`, `stream: true`, `stream_options.include_usage`, `max_tokens` from `api.max_tokens` | SSE chunks decoded as they arrive |
+| `Models` | `GET /models` | the ids the key can call, merged with the embedded catalogue |
+
+**Request mapping.** The system prompt becomes a `system` message;
+assistant tool calls carry their arguments as a JSON string; tool
+results are `role: "tool"` messages with `tool_call_id`; tools are
+`{type: "function", function: {name, description, parameters}}`.
+Thinking is never sent back. When the request ends with an assistant
+message (a broken answer that `mw/resilience` resumes), that partial
+answer is sent as the last message so the model continues it; what it
+repeats is trimmed by the resilience overlap guard. Reasoning effort is
+mapped by `api.effort` (`field` and per-effort JSON `values`); the API
+documents no effort field yet, so the default sends nothing.
+
+**Stream decoding.** `content` becomes `TextDelta`, `reasoning_content`
+becomes `ThinkingDelta` (for every model), tool-call fragments are
+assembled per `index` and emitted as whole `ToolCallChunk`s when the
+choice finishes, the usage chunk becomes one `UsageChunk`, and `[DONE]`
+ends the stream with a `DoneChunk` (`stop` → end, `length` → max_tokens,
+`tool_calls` → tool_use, `content_filter` → filtered). `completion_tokens`
+includes the reasoning tokens, so `OutputTokens` is
+`completion_tokens - reasoning_tokens` and `ThinkingTokens` the
+reasoning tokens: priced once each. A stream without usage is estimated.
+A stream that ends before `[DONE]` fails with a retryable
+`ErrTruncated`. Breaking out of the iterator cancels the request and
+closes the body.
+
+**Errors.** `{"error":{"message","type","code"}}` becomes
+`*domain.APIError` with the status, the typed code, the raw code and
+the message; the 400 codes are `invalid_request`, an unknown code is
+`unknown` with the raw code kept, and an error without a code (the
+model's own) is `model_error`. A documented status without that body
+still maps to its code; other statuses become `*ports.StatusError`.
+`Retry-After` is honoured. Only 429, 502 and 503 retry (`mw/resilience`).
+
+**Models.** Catalogue models the API lists keep their catalogue order,
+pricing, context, tags and `vision`; ids the catalogue lacks follow,
+unpriced, with `api.default_context`; catalogue ids the key cannot call
+are dropped.
+
+**Choosing the provider** ([ADR 0006](adr/0006-per-call-provider-selection.md)).
+`api.provider` is `auto` (default), `wandersim` or `mock`. In `auto`,
+`upstream.Switch` asks the `ports.KeySource` on every call, and
+`Models` too: with a key the API answers, without one the mock does, so
+a key saved mid-session takes effect on the next call. The key is read
+from the variable named by `api.key_env` (`WANDERSIM_API_KEY`); the
+config's environment layer skips that variable, so the key never
+enters the config.
+
+**Account-wide limit.** The API allows 8 concurrent requests per
+account. One `upstream.Gate` of `api.max_concurrent` slots serves every
+agent and session in the process. `mw/resilience` takes a slot before
+each try and before its first-byte watchdog starts, holds it until the
+stream ends or the consumer stops, and gives it back while backing off.
+A waiting agent holds its liveness lease, so a queue of agents is never
+counted as stalled or reaped, and no reconnect storm follows.
 
 ## Liveness
 

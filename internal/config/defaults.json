@@ -88,6 +88,17 @@
   "mock": {
     "token_delay": "25ms"
   },
+  "api": {
+    "provider": "auto",
+    "base_url": "https://wandersim.lol/v1",
+    "key_env": "WANDERSIM_API_KEY",
+    "max_tokens": 16384,
+    "max_concurrent": 8,
+    "default_context": 128000,
+    "max_event": "4MiB",
+    "max_response": "8MiB",
+    "effort": {"field": "", "values": {}}
+  },
   "tools": {
     "read_max_lines": 2000,
     "list_max_entries": 1000,
@@ -151,7 +162,7 @@
     "servers": {}
   },
   "model": {
-    "default": "",
+    "default": "deepseek-v4.1-flash-abliterated",
     "effort": "medium"
   },
   "update": {
