@@ -107,6 +107,7 @@
   "unknown_command": "unknown command %s · %s lists them",
   "command_usage": "%v · usage: %s",
   "busy": "an answer is still running",
+  "waits_for_turn": "waits for the turn",
   "queue_title": "queued %d",
   "queue_hint": "%s edits · %s drops · %s clears",
   "queue_more": "+%d more",

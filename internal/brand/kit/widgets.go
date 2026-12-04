@@ -89,6 +89,9 @@ func barFill(fraction float64, width int) int {
 type Option struct {
 	Label  string
 	Detail string
+	// Tag, if set, is a dim note after the label, such as a command
+	// that waits for the running turn.
+	Tag string
 }
 
 // Select is a prompt with a list of options, as in `wandersim init`.
@@ -116,13 +119,26 @@ func (k *Kit) Select(s Select) string {
 	}
 	for i, o := range s.Options {
 		b.WriteByte('\n')
-		label := o.Label
-		if o.Detail != "" {
-			label += " " + k.g.Separator + " " + o.Detail
-		}
-		b.WriteString(k.Row(label, i == s.Cursor, s.Width))
+		b.WriteString(k.option(o, i == s.Cursor, s.Width))
 	}
 	return b.String()
+}
+
+// option renders one Select row. The selected bar is one plain run of
+// text; elsewhere the tag is dim between the label and the detail.
+func (k *Kit) option(o Option, selected bool, width int) string {
+	detail := ""
+	if o.Detail != "" {
+		detail = " " + k.g.Separator + " " + o.Detail
+	}
+	if o.Tag == "" || selected {
+		label := o.Label
+		if o.Tag != "" {
+			label += " (" + o.Tag + ")"
+		}
+		return k.Row(label+detail, selected, width)
+	}
+	return k.Row(o.Label, false, width) + k.s.dim.Render(" ("+o.Tag+")") + k.s.text.Render(detail)
 }
 
 // Row renders one selectable line. The selected one sits on an inverted

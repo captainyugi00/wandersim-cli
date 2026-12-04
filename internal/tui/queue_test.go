@@ -218,7 +218,7 @@ func TestQueueEditAndRemove(t *testing.T) {
 
 func TestQueueCommands(t *testing.T) {
 	cat := commands.Catalogue{
-		"help":  {Description: "list commands", MidTurn: true},
+		"help":  {Description: "list commands", Class: commands.ClassInstant},
 		"clear": {Description: "start a fresh context"},
 	}
 	ran := func(name commands.Name) commands.Command {
@@ -235,7 +235,7 @@ func TestQueueCommands(t *testing.T) {
 	m.opts.Commands = set
 	queueText(m, "enter", "/clear", "/help", "after")
 	if !strings.Contains(screen(m), "ran help") || strings.Contains(screen(m), "ran clear") {
-		t.Fatalf("a mid_turn command runs at once, others wait:\n%s", screen(m))
+		t.Fatalf("an instant command runs at once, after_turn ones wait:\n%s", screen(m))
 	}
 	if !slices.Equal(m.queue.items, []string{"/clear", "after"}) {
 		t.Fatalf("queued: %q", m.queue.items)

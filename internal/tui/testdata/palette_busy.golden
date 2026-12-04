@@ -1,0 +1,18 @@
+> wandersim▮            refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+> first
+
+@ working
+----------------------------------------------------------------
+? commands (↑↓ · tab completes · enter runs · esc closes)
+› /agents · show the agents                                     
+  /btw [question] · ask a side question
+  /clear (waits for the turn) · start a fresh context
+  /compact (waits for the turn) · summarise the context
+  /status · show the session
+  /usage · show the spend
+> / 
+----------------------------------------------------------------
+⏵⏵ asks write/exec (shift+tab to change)                        
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

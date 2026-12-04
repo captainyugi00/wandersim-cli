@@ -178,7 +178,9 @@ type Model struct {
 
 	showThinking bool
 	turn         *turn
-	turnSeq      int
+	// asides are side streams, such as /btw, running beside the turn.
+	asides  []*turn
+	turnSeq int
 	// failed is the stream that last failed, for retry.
 	failed source
 	// loop is the running /loop, if any; loopGen numbers loops.

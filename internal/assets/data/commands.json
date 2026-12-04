@@ -8,7 +8,7 @@
         "description": "the command to describe"
       }
     ],
-    "mid_turn": true
+    "class": "instant"
   },
   "model": {
     "description": "pick the model",
@@ -27,7 +27,8 @@
       "more": "%d more · type to filter",
       "price": "%s/M out",
       "unverified": "built-in catalogue · unverified: no API key to ask the API which models it serves · /login"
-    }
+    },
+    "class": "instant"
   },
   "effort": {
     "description": "set reasoning effort",
@@ -52,7 +53,8 @@
       "detail_medium": "think briefly first",
       "detail_high": "think it through",
       "detail_max": "think as long as it takes"
-    }
+    },
+    "class": "instant"
   },
   "color": {
     "description": "switch the theme",
@@ -68,7 +70,7 @@
       "hint": "↑↓ previews · enter keeps · esc reverts",
       "set": "theme · %s"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "rename": {
     "description": "rename the session",
@@ -83,13 +85,15 @@
     "messages": {
       "set": "session · %s",
       "empty": "a name needs at least one visible character"
-    }
+    },
+    "class": "instant"
   },
   "clear": {
     "description": "start a fresh context",
     "messages": {
       "done": "fresh context · the model no longer sees earlier turns · /resume still has them"
-    }
+    },
+    "class": "after_turn"
   },
   "usage": {
     "description": "tokens, cost and live resource meters",
@@ -108,7 +112,7 @@
       "goroutines": "goroutines",
       "handles": "open handles"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "context": {
     "description": "see what fills the context window",
@@ -121,7 +125,7 @@
       "free": "free",
       "window": "%s · %s of %s tokens"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "compact": {
     "description": "summarize the context to free space",
@@ -131,7 +135,8 @@
         "kind": "text",
         "description": "what the summary should keep"
       }
-    ]
+    ],
+    "class": "after_turn"
   },
   "config": {
     "description": "edit settings",
@@ -155,7 +160,8 @@
       "on": "on",
       "off": "off",
       "unset": "unset"
-    }
+    },
+    "class": "instant"
   },
   "resume": {
     "description": "reopen a past session",
@@ -173,7 +179,8 @@
       "none": "no past sessions yet",
       "untitled": "untitled session",
       "resumed": "resumed · %s"
-    }
+    },
+    "class": "after_turn"
   },
   "login": {
     "description": "sign in with your wandersim API key",
@@ -190,7 +197,8 @@
       "checking": "checking %s with wandersim…",
       "signed_in": "signed in · %s · %d models available",
       "env_wins": "saved, but $%s is set and wins · unset it to use the saved key (now using %s)"
-    }
+    },
+    "class": "instant"
   },
   "logout": {
     "description": "forget the saved API key",
@@ -198,7 +206,8 @@
       "signed_out": "signed out · %s forgotten · the mock answers until /login",
       "none": "no key is saved · /login signs in",
       "env_stays": "saved key forgotten, but %s still comes from $%s · unset it to sign out"
-    }
+    },
+    "class": "instant"
   },
   "loop": {
     "description": "run a prompt on an interval, or self-paced",
@@ -214,7 +223,8 @@
       "stop": "stop",
       "too_fast": "loops run at most every %s",
       "empty": "a loop needs a prompt after the interval"
-    }
+    },
+    "class": "after_turn"
   },
   "btw": {
     "description": "ask a side question that stays out of the conversation",
@@ -228,7 +238,8 @@
     ],
     "messages": {
       "aside": "side question · not kept in the conversation"
-    }
+    },
+    "class": "instant"
   },
   "update": {
     "description": "install the newest release from GitHub",
@@ -251,7 +262,7 @@
       "dev_build": "development builds do not update themselves; install a release",
       "error": "update failed, nothing changed: %v"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "goal": {
     "description": "set a goal the agent keeps in view",
@@ -268,7 +279,8 @@
       "none": "no goal set; /goal <text> sets one",
       "cleared": "goal cleared",
       "clear_word": "clear"
-    }
+    },
+    "class": "instant"
   },
   "permissions": {
     "description": "manage which tools run without asking",
@@ -305,7 +317,8 @@
       "revoked": "%s · session grant revoked",
       "unknown": "no tool is called %s",
       "legend": "rules apply to every session and are saved to the settings file"
-    }
+    },
+    "class": "instant"
   },
   "rewind": {
     "description": "roll back the conversation and file edits to before a prompt",
@@ -316,7 +329,8 @@
       "none": "nothing to rewind yet",
       "done": "rewound to before “%s”",
       "done_files": "rewound to before “%s” · restored %d files: %s"
-    }
+    },
+    "class": "after_turn"
   },
   "world": {
     "description": "watch the swarm work as a pixel-art world",
@@ -342,7 +356,7 @@
       "limit": "the demo runs 1 to %d agents",
       "failed": "the world could not open: %v"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "workflows": {
     "description": "every swarm on one screen: its world, each agent's status, and a step into any of them",
@@ -390,7 +404,8 @@
       "limit": "each demo swarm runs 1 to %d agents",
       "runs_limit": "the demo plays 1 to %d swarms",
       "failed": "the swarms could not open: %v"
-    }
+    },
+    "class": "instant"
   },
   "agents": {
     "description": "every agent, live: watch one work and talk to it",
@@ -422,7 +437,7 @@
       "you": "you",
       "everyone": "everyone"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "diff": {
     "description": "every worktree's changes, live, file by file like a pull request",
@@ -450,7 +465,7 @@
       "change_deleted": "D",
       "change_renamed": "R"
     },
-    "mid_turn": true
+    "class": "instant"
   },
   "prompts": {
     "description": "write system prompts that add to the built-in one, and pick one per model",
@@ -492,7 +507,8 @@
       "cleared": "%s has no prompt of its own now",
       "default_set": "%s is the default prompt",
       "default_cleared": "no default prompt"
-    }
+    },
+    "class": "instant"
   },
   "mcp": {
     "description": "manage MCP servers",
@@ -538,7 +554,8 @@
       "unknown": "no server is called %s",
       "need_name": "/mcp %s needs a server name",
       "extra": "/mcp %s takes only a server name"
-    }
+    },
+    "class": "instant"
   },
   "status": {
     "description": "every setting in effect, with where it came from",
@@ -551,12 +568,17 @@
       "from": "%s · from %s",
       "from_file": "%s · from %s · %s",
       "position": "%d/%d"
-    }
+    },
+    "class": "instant"
   },
   "kill": {
     "description": "stop a command an agent started, after asking",
     "args": [
-      {"name": "id", "kind": "text", "description": "the command's number, as the thread list shows it"}
+      {
+        "name": "id",
+        "kind": "text",
+        "description": "the command's number, as the thread list shows it"
+      }
     ],
     "messages": {
       "title": "kill",
@@ -570,12 +592,17 @@
       "keep": "keep it running",
       "stop": "stop it",
       "stopped": "stopping #%s"
-    }
+    },
+    "class": "instant"
   },
   "merge": {
     "description": "apply a finished swarm run's branch to your checkout",
     "args": [
-      {"name": "run", "kind": "text", "description": "the run's label (tab completes); leave out for the latest finished run with changes"}
+      {
+        "name": "run",
+        "kind": "text",
+        "description": "the run's label (tab completes); leave out for the latest finished run with changes"
+      }
     ],
     "messages": {
       "none": "no finished swarm run has changes to apply",
@@ -590,6 +617,7 @@
       "failed": "not merged: “%s”: %v",
       "join": ", ",
       "more": "%s and %d more"
-    }
+    },
+    "class": "instant"
   }
 }

@@ -27,14 +27,14 @@ func (m *Model) busy() bool { return m.turn != nil }
 // send handles the prompt on enter (now false) or send-now (now true).
 // With nothing running both send it. While a turn runs, enter queues it
 // and send-now interrupts the turn and sends it ahead of the queue.
-// Commands marked mid_turn run at once either way.
+// Instant commands run at once either way; after_turn ones queue like
+// prompts.
 func (m *Model) send(now bool) tea.Cmd {
 	text := strings.TrimSpace(m.editor.Value())
 	if text == "" {
 		return m.sendEmpty(now)
 	}
-	midTurn := m.isCommand(text) && m.opts.Commands.MidTurn(text)
-	queued := m.busy() && !midTurn
+	queued := m.busy() && !m.instant(text)
 	if queued && !now && len(m.queue.items) >= m.opts.UI.Queue.Max {
 		m.transcript.Append(&NoticeEntry{Text: fmt.Sprintf(m.opts.Text.QueueFull, len(m.queue.items), m.keyName(ActUnqueue)), Tone: kit.ToneMuted})
 		return nil
@@ -72,6 +72,22 @@ func (m *Model) sendEmpty(now bool) tea.Cmd {
 // isCommand reports whether text is a slash command the shell runs.
 func (m *Model) isCommand(text string) bool {
 	return m.opts.Commands != nil && commands.IsCommand(text)
+}
+
+// instant reports whether text is a command that runs at once, even
+// while a turn runs (class instant in commands.json).
+func (m *Model) instant(text string) bool {
+	return m.isCommand(text) && !m.opts.Commands.Class(text).Waits()
+}
+
+// waitsTag is the dim tag after a command that waits for the turn, in
+// the palette and the queue; empty when nothing runs or text does not
+// wait.
+func (m *Model) waitsTag(text string) string {
+	if !m.busy() || !m.isCommand(text) || m.instant(text) {
+		return ""
+	}
+	return m.opts.Text.WaitsForTurn
 }
 
 // remember adds a sent prompt to the history and clears the editor.
@@ -185,6 +201,9 @@ func (m *Model) queueLines() []string {
 	for i, text := range items[:shown] {
 		num := fmt.Sprintf("%*d", width, i+1)
 		line := "  " + k.Paint(kit.ToneDim, num) + " " + k.Paint(kit.ToneText, strings.Join(strings.Fields(text), " "))
+		if tag := m.waitsTag(text); tag != "" {
+			line += " " + k.Paint(kit.ToneDim, k.Glyphs().Separator+" "+tag)
+		}
 		out = append(out, k.Truncate(line, m.width))
 	}
 	if more := len(items) - shown; more > 0 {
