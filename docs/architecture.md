@@ -576,8 +576,15 @@ checkpointed for `/rewind`: the agent's branch is their history, and the
 user's checkout is never written. Agents start from committed work, so
 uncommitted changes in the user's checkout are not visible to them.
 Outside a repository, or without git, a run shares the workspace as
-before. `worktree.max_active` must be at least 2: the run's worktree and
-one agent's.
+before.
+
+`worktree.max_active` must be at least 2, and the config is rejected
+below that. The limit is not accidental: a run holds its own worktree
+from Open to Close, and every writing agent needs a second one branched
+from it. With a limit of 1 the first writing step would queue behind
+the run's worktree, which is only released when the run ends, so the
+run could never finish. The worktree middleware itself works with 1;
+the floor is the swarm's.
 
 ### Intent and consent (`swarm/intent`, `swarm/router`)
 

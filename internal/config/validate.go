@@ -199,7 +199,9 @@ func (c Config) Validate() error {
 	v.nonEmpty("worktree.git", c.Worktree.Git)
 	v.positiveDur("worktree.git_timeout", c.Worktree.GitTimeout)
 	if c.Worktree.MaxActive < minActiveWorktrees {
-		v.fail("worktree.max_active", "must be at least %d: a swarm run's own worktree and one agent's", minActiveWorktrees)
+		v.fail("worktree.max_active",
+			"must be at least %d: a swarm run holds one worktree for its merged work until it ends, "+
+				"so with fewer its first writing agent would wait for a free worktree forever", minActiveWorktrees)
 	}
 	v.nonEmpty("worktree.author_name", c.Worktree.AuthorName)
 	v.nonEmpty("worktree.author_email", c.Worktree.AuthorEmail)
@@ -217,8 +219,11 @@ func (c Config) Validate() error {
 }
 
 // minActiveWorktrees is the smallest worktree.max_active a swarm can
-// run under: one worktree holds the run's merged work, the rest are
-// lent to writing agents in turn.
+// run under: one worktree holds the run's merged work for the whole
+// run, the rest are lent to writing agents in turn. With one, the
+// first writing agent would queue behind the run's own worktree and
+// never get one (the middleware alone works with one; the swarm does
+// not).
 const minActiveWorktrees = 2
 
 type validator struct{ errs []error }

@@ -3,8 +3,10 @@ package config
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 )
@@ -51,6 +53,21 @@ func TestValidationReportsEveryField(t *testing.T) {
 	for _, path := range []string{"ui.fps", "runtime.workers", "context.auto_compact_at"} {
 		if !containsPath(err, path) {
 			t.Errorf("missing error for %s in %v", path, err)
+		}
+	}
+}
+
+func TestWorktreeMaxActiveFloor(t *testing.T) {
+	for _, tc := range []struct {
+		n  int
+		ok bool
+	}{{0, false}, {1, false}, {minActiveWorktrees, true}} {
+		_, err := Load(Bytes{Label: "x", Data: fmt.Appendf(nil, `{"worktree":{"max_active":%d}}`, tc.n)})
+		if (err == nil) != tc.ok {
+			t.Fatalf("max_active=%d: err = %v, want ok=%v", tc.n, err, tc.ok)
+		}
+		if err != nil && (!containsPath(err, "worktree.max_active") || !strings.Contains(err.Error(), "merged work")) {
+			t.Fatalf("max_active=%d: %v must say why the floor exists", tc.n, err)
 		}
 	}
 }
