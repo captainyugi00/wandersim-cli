@@ -42,16 +42,12 @@
       "drain": "success"
     },
     "status_bar": [
-      {"item": "model", "priority": 8},
-      {"item": "provider", "priority": 2},
-      {"item": "key", "priority": 7},
-      {"item": "effort", "priority": 3},
-      {"item": "theme", "priority": 14},
-      {"item": "workspace", "priority": 12},
-      {"item": "branch", "priority": 9},
-      {"item": "queue", "priority": 1},
-      {"item": "tokens", "priority": 13},
-      {"item": "cost", "priority": 10},
+      {"item": "provider", "priority": 1},
+      {"item": "model", "priority": 3},
+      {"item": "effort", "priority": 4},
+      {"item": "queue", "priority": 2},
+      {"item": "cost", "priority": 6},
+      {"item": "branch", "priority": 7},
       {"item": "context", "priority": 0}
     ],
     "mode_line": [
@@ -61,10 +57,18 @@
       {"item": "commands", "priority": 3}
     ],
     "dock": {
-      "max_rows": 8,
+      "max_rows": 6,
       "refresh": "1s",
-      "linger": "2m",
-      "tail_rows": 6
+      "linger": "4s",
+      "linger_failed": "10s",
+      "tail_rows": 6,
+      "command_keep": 24
+    },
+    "layout": {
+      "section_gap": 1,
+      "entry_gap": 1,
+      "block_gap": 1,
+      "min_transcript_rows": 6
     }
   },
   "runtime": {

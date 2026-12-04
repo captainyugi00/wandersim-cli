@@ -1,0 +1,30 @@
+> wandersim                                                                                 refactor session                                                                         glm-5.3-abliterated
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+
+
+
+
+// ready. type a prompt, or / for commands.
+
+> first
+
+▸ thinking · 7 words · click or ctrl+t
+
+✓ report_status Gathering repo metrics to estimate effort · working
+↳ shell always allowed this session
+✓ shell find src -type f | wc -l
+@ shell go test ./... running
+
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+>   enter queues · ctrl+enter sends now · esc stops the answer
+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change) · cmds 2                                                                                                                                         down to browse
+
+  ● main
+  ( ) $ go test ./...  #1 main                                                                                                                                                             running · 12s
+  ( ) $ find src cli sdk -type f \( -name "*.rs" -o -name "*.ts" -o -name "*.go" -o -name "*.py" \) -not -path "*/node_modules/*" | xargs wc -l | sort -n | tail -20  #2 main               running · 3s
+  ( ) $ git status --short  #3 main                                                                                                                                                            done · 1s
+
+ WANDERSIM                                                                    glm-5.3-abliterated · effort medium · $0.00                                                                       ctx 12% 

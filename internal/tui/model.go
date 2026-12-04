@@ -188,6 +188,7 @@ const headerGap = 4
 // New returns a shell model.
 func New(opts Options) *Model {
 	m := &Model{opts: opts, caretOn: true, showThinking: opts.UI.ShowThinking}
+	m.transcript.gap = opts.UI.Layout.EntryGap
 	if opts.Info != nil {
 		m.info = opts.Info()
 	}
@@ -572,12 +573,43 @@ func (m *Model) footerLines() []string {
 }
 
 func (m *Model) transcriptHeight() int {
-	return max(0, m.height-chromeRows-len(m.footerLines())-m.belowRows())
+	return max(0, m.height-chromeRows-len(m.footerLines())-m.belowRows()-m.gap())
 }
 
 // belowRows are the rows under the prompt but the status bar: the
-// prompt's bottom rule, the mode line and the thread list.
-func (m *Model) belowRows() int { return len(m.modeLines()) + len(m.dockLines()) }
+// prompt's bottom rule, the mode line, the thread list and the gap
+// above the status bar.
+func (m *Model) belowRows() int { return len(m.modeLines()) + len(m.dockLines()) + m.gap() }
+
+// gap is the blank rows between the screen's blocks: the transcript and
+// the prompt, the prompt and the mode line, the mode line and the
+// thread list, the list and the status bar (ui.layout.section_gap). On
+// a terminal too short to keep ui.layout.min_transcript_rows of
+// transcript with them, the gaps collapse before any content is cut.
+func (m *Model) gap() int {
+	lay := m.opts.UI.Layout
+	if lay.SectionGap <= 0 {
+		return 0
+	}
+	// What the screen holds without gaps, and how many gaps it has.
+	rows := chromeRows + len(m.footerLines()) + 1 + lay.MinTranscriptRows
+	gaps := 2
+	if m.modeLine() != "" {
+		rows++
+		gaps++
+	}
+	if m.opts.Dock != nil {
+		rows += min(m.rowCount(), m.opts.UI.Dock.MaxRows)
+		gaps++
+	}
+	if m.height-rows < gaps*lay.SectionGap {
+		return 0
+	}
+	return lay.SectionGap
+}
+
+// blanks are n blank lines.
+func blanks(n int) []string { return make([]string, n) }
 
 // paneWidth is the live page view's width beside the transcript: none
 // until a page shows, or when the terminal is too narrow.
@@ -634,11 +666,14 @@ func (m *Model) render() string {
 	}
 	lines := make([]string, 0, m.height)
 	lines = append(lines, m.header(), k.Rule(m.width))
+	gap := blanks(m.gap())
 	lines = append(lines, body...)
+	lines = append(lines, gap...)
 	lines = append(lines, rule)
 	lines = append(lines, prompt...)
 	lines = append(lines, m.modeLines()...)
 	lines = append(lines, m.dockLines()...)
+	lines = append(lines, gap...)
 	lines = append(lines, m.status())
 	if len(lines) > m.height {
 		lines = lines[len(lines)-m.height:]

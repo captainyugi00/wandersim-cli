@@ -1,8 +1,6 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
 
-> hi
-
 Let me
 wandersim api · 429 too_many_requests · ctrl+r to retry
 
@@ -10,9 +8,11 @@ wandersim api · 429 too_many_requests · ctrl+r to retry
 │ Still too many requests after retrying. An account runs at
 │ most 8 requests at once, across every session and agent: wait
 │ for some to finish, or run fewer agents.
+
 ----------------------------------------------------------------
->  ask anything · / for commands · shift+enter for a new line
+>   ask anything · / for commands · shift+enter for a new line
 ----------------------------------------------------------------
 
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

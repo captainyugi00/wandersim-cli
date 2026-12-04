@@ -69,7 +69,13 @@ func (c Config) Validate() error {
 	v.positive("ui.dock.max_rows", c.UI.Dock.MaxRows)
 	v.positiveDur("ui.dock.refresh", c.UI.Dock.Refresh)
 	v.positiveDur("ui.dock.linger", c.UI.Dock.Linger)
+	v.positiveDur("ui.dock.linger_failed", c.UI.Dock.LingerFailed)
+	v.notNegative("ui.layout.section_gap", c.UI.Layout.SectionGap)
+	v.notNegative("ui.layout.entry_gap", c.UI.Layout.EntryGap)
+	v.notNegative("ui.layout.block_gap", c.UI.Layout.BlockGap)
+	v.positive("ui.layout.min_transcript_rows", c.UI.Layout.MinTranscriptRows)
 	v.positive("ui.dock.tail_rows", c.UI.Dock.TailRows)
+	v.positive("ui.dock.command_keep", c.UI.Dock.CommandKeep)
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

@@ -141,21 +141,10 @@ type dockWake struct{ more bool }
 // visible reports whether anything beside the main thread is listed.
 func (d *dock) visible() bool { return len(d.runs)+len(d.cmds) > 0 }
 
-// busy reports whether anything listed still runs, so elapsed times
-// and stale marks move and ticks are worth it.
-func (d *dock) busy() bool {
-	for _, r := range d.runs {
-		if !r.Status.Terminal() {
-			return true
-		}
-	}
-	for _, c := range d.cmds {
-		if !c.State.Ended() {
-			return true
-		}
-	}
-	return false
-}
+// busy reports whether anything is listed: running work moves its
+// elapsed times and stale marks, and ended work lingers only until a
+// refresh drops it, so ticks are worth it until the list is empty.
+func (d *dock) busy() bool { return d.visible() }
 
 // grouped reports whether the agents show under their swarm's label:
 // only when more than one swarm is listed.
@@ -318,23 +307,28 @@ func (m *Model) onDockWake(msg dockWake) tea.Cmd {
 func (m *Model) modeLines() []string {
 	lines := []string{m.opts.Kit.Rule(m.width)}
 	if mode := m.modeLine(); mode != "" {
-		lines = append(lines, "", mode)
+		lines = append(append(lines, blanks(m.gap())...), mode)
 	}
 	return lines
 }
 
+// dockGaps are the section gaps besides the mode line's that a shown
+// list brings along: above the prompt, above the list and above the
+// status bar.
+const dockGaps = 3
+
 // dockRows is how many list lines show: at most ui.dock.max_rows, and
 // never so many that the prompt or the transcript's last row is pushed
-// off screen. The blank line above the list is not counted.
+// off screen. The gap above the list is not counted.
 func (m *Model) dockRows() int {
 	if m.opts.Dock == nil {
 		return 0
 	}
-	room := m.height - chromeRows - len(m.footerLines()) - len(m.modeLines()) - minTranscriptRows - 1
+	room := m.height - chromeRows - len(m.footerLines()) - len(m.modeLines()) - minTranscriptRows - dockGaps*m.gap()
 	return max(0, min(m.rowCount(), m.opts.UI.Dock.MaxRows, room))
 }
 
-// dockLines is the rendered list, after a blank line.
+// dockLines is the rendered list, after the section gap.
 func (m *Model) dockLines() []string {
 	if m.opts.Dock == nil {
 		return nil
@@ -370,8 +364,8 @@ func (m *Model) layoutDock() {
 		d.top = d.sel - shown + 1
 	}
 	d.top = max(0, min(d.top, total-shown))
-	lines := make([]string, 0, rows+1)
-	lines = append(lines, "")
+	lines := make([]string, 0, rows+m.gap())
+	lines = append(lines, blanks(m.gap())...)
 	windows := map[int]agentWindow{}
 	threads := 0
 	for i := d.top; i < d.top+shown; i++ {
@@ -583,19 +577,29 @@ func (m *Model) commandRow(i int, c DockCommand) string {
 	k := m.opts.Kit
 	t := m.opts.Text
 	g := k.Glyphs()
-	state, tone := c.State.String(), kit.TonePrimary
+	// Running work reads in full; ended work lingers dim, failed work
+	// in the error style, until the source drops it.
+	state, tone, name := c.State.String(), kit.TonePrimary, nameTone(false)
 	switch c.State {
 	case domain.ProcessDone:
-		tone = kit.ToneSuccess
+		tone, name = kit.ToneDim, kit.ToneDim
 	case domain.ProcessFailed:
-		state, tone = fmt.Sprintf(t.DockExit, c.Exit), kit.ToneDanger
+		state, tone, name = fmt.Sprintf(t.DockExit, c.Exit), kit.ToneDanger, kit.ToneMuted
 	case domain.ProcessKilled:
-		tone = kit.ToneDanger
+		tone, name = kit.ToneDanger, kit.ToneMuted
 	case domain.ProcessRunning:
 	}
 	cur := m.dock.focused && i == m.dock.sel
-	head := m.mark(cur, c.Stale) + " " + k.Paint(kit.ToneStrong, g.Prompt) + " " + k.Paint(nameTone(cur), c.Command)
-	left := head + "  " + k.Paint(kit.ToneDim, fmt.Sprintf(t.DockCommandID, c.ID)+" "+string(c.Agent))
+	if cur {
+		name = nameTone(cur)
+	}
+	// A command is one line, however it was written.
+	command := strings.Join(strings.Fields(c.Command), " ")
+	prefix := m.mark(cur, c.Stale) + " " + k.Paint(kit.ToneStrong, g.Prompt) + " "
+	left := prefix + k.Paint(name, command) + "  " + k.Paint(kit.ToneDim, fmt.Sprintf(t.DockCommandID, c.ID)+" "+string(c.Agent))
+	// A long command is cut to its first cells, so the state and the
+	// elapsed time stay on the line.
+	keep := kit.Width(prefix) + min(kit.Width(command), m.opts.UI.Dock.CommandKeep)
 	var right []string
 	if c.Stale {
 		right = append(right, k.Paint(kit.ToneDanger, t.DockStale))
@@ -604,7 +608,7 @@ func (m *Model) commandRow(i int, c DockCommand) string {
 		right = append(right, k.Paint(kit.TonePrimary, t.DockLong))
 	}
 	right = append(right, k.Paint(tone, state), k.Paint(kit.ToneMuted, kit.Span(c.Elapsed)))
-	return m.spread(left, kit.Width(head), right...)
+	return m.spread(left, keep, right...)
 }
 
 // focusDock moves the selection from the prompt to the main thread.

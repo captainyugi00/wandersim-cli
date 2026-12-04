@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
@@ -17,22 +18,32 @@ type dockSource struct {
 	roster *roster.Roster
 	procs  *procs.Registry
 	clock  ports.Clock
-	linger time.Duration
+	// linger keeps ended work listed; lingerFailed, failed work.
+	linger, lingerFailed time.Duration
 	// watch wakes the thread list when the roster changes, beside /agents.
 	watch <-chan struct{}
 }
 
 var _ tui.DockSource = (*dockSource)(nil)
 
-// newDockSource watches r; stop ends the watch.
-func newDockSource(r *roster.Roster, p *procs.Registry, clock ports.Clock, linger time.Duration) (src *dockSource, stop func()) {
+// newDockSource watches r; stop ends the watch. Ended work lingers as
+// cfg says: briefly, and a little longer when it failed.
+func newDockSource(r *roster.Roster, p *procs.Registry, clock ports.Clock, cfg config.Dock) (src *dockSource, stop func()) {
 	watch, stop := r.Watch()
-	return &dockSource{roster: r, procs: p, clock: clock, linger: linger, watch: watch}, stop
+	return &dockSource{
+		roster: r, procs: p, clock: clock, watch: watch,
+		linger: cfg.Linger.Std(), lingerFailed: cfg.LingerFailed.Std(),
+	}, stop
 }
 
-// recent reports whether something that ended at ended still shows.
-func (s *dockSource) recent(ended, now time.Time) bool {
-	return ended.IsZero() || now.Sub(ended) < s.linger
+// recent reports whether something that ended at ended still shows;
+// failed work lingers longer.
+func (s *dockSource) recent(ended, now time.Time, failed bool) bool {
+	linger := s.linger
+	if failed {
+		linger = s.lingerFailed
+	}
+	return ended.IsZero() || now.Sub(ended) < linger
 }
 
 // Runs implements tui.DockSource.
@@ -41,7 +52,7 @@ func (s *dockSource) Runs() []tui.DockRun {
 	runs := s.roster.Runs()
 	out := make([]tui.DockRun, 0, len(runs))
 	for _, r := range runs {
-		if r.Status.Terminal() && !s.recent(r.Ended, now) {
+		if r.Status.Terminal() && !s.recent(r.Ended, now, r.Status != domain.RunDone) {
 			continue
 		}
 		label := r.Label
@@ -76,7 +87,7 @@ func (s *dockSource) Commands() []tui.DockCommand {
 	list := s.procs.List()
 	out := make([]tui.DockCommand, 0, len(list))
 	for _, p := range list {
-		if p.State.Ended() && !s.recent(p.Ended, now) {
+		if p.State.Ended() && !s.recent(p.Ended, now, p.State != domain.ProcessDone) {
 			continue
 		}
 		out = append(out, tui.DockCommand{

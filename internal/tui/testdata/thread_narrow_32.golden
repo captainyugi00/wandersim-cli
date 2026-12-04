@@ -1,18 +1,18 @@
 > wandersim  glm-5.3-abliterated
 --------------------------------
+
+
+
+// ready. type a prompt, or /
 for commands.
 --------------------------------
->  ask anything · / for command…
+>   ask anything · / for comman…
 --------------------------------
-
 ⏵⏵ asks write/exec              
-
   ● main
   ( ) general-purpose… done · 1m
   ( ) explore  t… failed · 1m 1s
   ( ) verifier  e… stale · 1m 2s
   ( ) editor  ed… 1m 3s · ↓ 6.0k
-  ( ) $ go test ./...  #1 … long
-  ( ) $ npm run dev  #2 r… stale
-  +2 more
- WANDERSIM    api       ctx 12% 
+  +4 more
+ WANDERSIM              ctx 12% 

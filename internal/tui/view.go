@@ -88,7 +88,7 @@ const minTranscriptRows = 1
 // chrome, the prompt and a line of transcript.
 func (m *Model) fitPanel() {
 	if s, ok := m.panel.(commands.Sizer); ok && m.width > 0 {
-		s.Resize(m.width, max(0, m.height-chromeRows-len(m.promptLines())-m.belowRows()-minTranscriptRows))
+		s.Resize(m.width, max(0, m.height-chromeRows-len(m.promptLines())-m.belowRows()-m.gap()-minTranscriptRows))
 	}
 }
 
@@ -147,7 +147,7 @@ func (m *Model) viewLines() []string {
 // footerLine is a screen row counted from the first line above the
 // prompt, where an open view or the palette starts.
 func (m *Model) footerLine(row int) int {
-	return row - (transcriptTop + m.transcriptHeight() + 1)
+	return row - (transcriptTop + m.transcriptHeight() + m.gap() + 1)
 }
 
 // viewLine is the open view's line at a screen row, if the row is on

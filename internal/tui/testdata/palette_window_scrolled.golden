@@ -1,5 +1,6 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
+
 // ready. type a prompt, or / for commands.
 ----------------------------------------------------------------
 ? commands (↑↓ · tab completes · enter runs · esc closes) 11/27
@@ -13,6 +14,5 @@
   /logout · forget the saved API key
 > / 
 ----------------------------------------------------------------
-
 ⏵⏵ asks write/exec (shift+tab to change)                        
- WANDERSIM        api · no key · effort medium          ctx 12% 
+ WANDERSIM    glm-5.3-abliterated · effort medium       ctx 12% 

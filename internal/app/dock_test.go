@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 )
 
@@ -23,7 +24,7 @@ func TestDockSource(t *testing.T) {
 	clock.now = clock.now.Add(time.Hour)
 	killed := false
 	running := reg.Start("r1/a2", "go test ./...", "", func() { killed = true })
-	src, stop := newDockSource(swarmRoster(t), reg, clock, time.Minute)
+	src, stop := newDockSource(swarmRoster(t), reg, clock, config.Defaults().UI.Dock)
 	defer stop()
 
 	runs := src.Runs()
@@ -51,5 +52,43 @@ func TestDockSource(t *testing.T) {
 	cancel()
 	for src.Wait(ctx) {
 		// Earlier changes drain first; then only the ended context is left.
+	}
+}
+
+// TestDockLinger shows finished commands drop after ui.dock.linger and
+// failed ones after the longer ui.dock.linger_failed, on a fake clock.
+func TestDockLinger(t *testing.T) {
+	cfg := config.Defaults().UI.Dock
+	clock := &stepClock{now: time.Unix(1000, 0)}
+	o := procs.OptionsFrom(config.Defaults().Processes)
+	o.Now = clock.Now
+	reg := procs.New(o)
+	running := reg.Start("main", "sleep 60", "", nil)
+	for i := range 8 {
+		reg.Start("main", "find src -type f | wc -l", "", nil).Finish(i%2, false)
+	}
+	src, stop := newDockSource(swarmRoster(t), reg, clock, cfg)
+	defer stop()
+
+	count := func() (all, failed int) {
+		for _, c := range src.Commands() {
+			all++
+			if c.State == domain.ProcessFailed {
+				failed++
+			}
+		}
+		return all, failed
+	}
+	if all, failed := count(); all != 9 || failed != 4 {
+		t.Fatalf("just ended, every command lingers: %d listed, %d failed", all, failed)
+	}
+	clock.now = clock.now.Add(cfg.Linger.Std())
+	if all, failed := count(); all != 5 || failed != 4 {
+		t.Fatalf("after the linger only failed and running ones stay: %d listed, %d failed", all, failed)
+	}
+	clock.now = clock.now.Add(cfg.LingerFailed.Std())
+	cmds := src.Commands()
+	if len(cmds) != 1 || cmds[0].ID != running.ID() {
+		t.Fatalf("after the failed linger only running work is listed: %+v", cmds)
 	}
 }

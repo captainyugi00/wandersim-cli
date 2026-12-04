@@ -1,0 +1,16 @@
+> wandersim                                         refactor session                                 glm-5.3-abliterated
+------------------------------------------------------------------------------------------------------------------------
+
+✓ report_status Gathering repo metrics to estimate effort · working
+↳ shell always allowed this session
+✓ shell find src -type f | wc -l
+@ shell go test ./... running
+------------------------------------------------------------------------------------------------------------------------
+>   enter queues · ctrl+enter sends now · esc stops the answer
+------------------------------------------------------------------------------------------------------------------------
+⏵⏵ asks write/exec (shift+tab to change) · cmds 2                                                         down to browse
+  ● main
+  ( ) $ go test ./...  #1 main                                                                             running · 12s
+  ( ) $ find src cli sdk -type f \( -name "*.rs" -o -name "*.ts" -o -name "*.go" -o -name "*.py" \) -not -… running · 3s
+  ( ) $ git status --short  #3 main                                                                            done · 1s
+ WANDERSIM                            glm-5.3-abliterated · effort medium · $0.00                               ctx 12% 

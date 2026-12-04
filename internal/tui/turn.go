@@ -90,6 +90,7 @@ func (m *Model) stream(src source) tea.Cmd {
 func (m *Model) newEntry() *LiveEntry {
 	e := newLiveEntry(&m.opts.Text, &m.showThinking)
 	e.swarmRows = m.opts.UI.SwarmRows
+	e.blockGap = m.opts.UI.Layout.BlockGap
 	e.render = m.opts.Markdown
 	if keys := m.opts.Keys.Keys(ActBackground); len(keys) > 0 {
 		e.backgroundKey = keys[0]

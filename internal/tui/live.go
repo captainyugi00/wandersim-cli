@@ -57,6 +57,19 @@ const (
 	blockSwarm
 )
 
+// group is the run of blocks a kind belongs to: a turn spaces its
+// groups apart, while the lines of one group stay together, so a run of
+// tool calls and the questions and notes between them reads as one.
+func (k blockKind) group() blockKind {
+	switch k {
+	case blockTool, blockNote, blockAsk:
+		return blockTool
+	case blockThinking, blockText, blockConsent, blockSwarm:
+		return k
+	}
+	return k
+}
+
 // block is one piece of a turn, in arrival order: a run of thinking, a
 // run of answer text, or a tool card.
 type block struct {
@@ -95,6 +108,9 @@ type LiveEntry struct {
 	headers []int
 	// swarmRows caps the steps listed per swarm layer (ui.swarm_rows).
 	swarmRows int
+	// blockGap is the blank rows between the turn's groups of blocks
+	// (ui.layout.block_gap).
+	blockGap int
 	// backgroundKey sends a running swarm to the background; the
 	// progress shows it as a hint.
 	backgroundKey string
@@ -271,6 +287,9 @@ func (e *LiveEntry) Lines(k *kit.Kit, width int) []string {
 		}
 	}
 	for i, b := range e.blocks {
+		if i > 0 && b.kind.group() != e.blocks[i-1].kind.group() {
+			out = append(out, blanks(e.blockGap)...)
+		}
 		switch b.kind {
 		case blockThinking:
 			e.headers = append(e.headers, len(out))
@@ -369,13 +388,47 @@ func (e *LiveEntry) card(k *kit.Kit, t toolCard, width int) string {
 		mark = k.Paint(kit.ToneDanger, g.Cross)
 	}
 	line := mark + " " + k.Paint(kit.ToneStrong, string(t.call.Name))
-	if args := compactArgs(t.call.Args); args != "" {
+	if spec, ok := e.text.ToolLines[string(t.call.Name)]; ok {
+		line += toolMessage(k, spec, e.text.ToolTag, t.call.Args)
+	} else if args := compactArgs(t.call.Args); args != "" {
 		line += " " + k.Paint(kit.ToneMuted, args)
 	}
 	if t.status == toolRunning {
 		line += " " + k.Paint(kit.ToneDim, e.text.ToolRunning)
 	}
 	return k.Truncate(line, width)
+}
+
+// toolMessage renders a message tool's arguments: the message, then
+// its tag dim and set off by tagFormat, so a state never reads as part
+// of the sentence.
+func toolMessage(k *kit.Kit, spec ToolLine, tagFormat string, raw json.RawMessage) string {
+	var args map[string]any
+	if json.Unmarshal(raw, &args) != nil {
+		return ""
+	}
+	out := ""
+	if msg := oneLine(args[spec.Message]); msg != "" {
+		out += " " + k.Paint(kit.ToneMuted, domain.TruncateRunes(msg, argPreviewRunes))
+	}
+	tags := make([]string, 0, len(spec.Tag))
+	for _, name := range spec.Tag {
+		if v := oneLine(args[name]); v != "" {
+			tags = append(tags, v)
+		}
+	}
+	if len(tags) > 0 {
+		out += " " + k.Paint(kit.ToneDim, fmt.Sprintf(tagFormat, strings.Join(tags, k.Glyphs().Of)))
+	}
+	return out
+}
+
+// oneLine is an argument's value on one line; empty when it is unset.
+func oneLine(v any) string {
+	if v == nil {
+		return ""
+	}
+	return strings.Join(strings.Fields(fmt.Sprint(v)), " ")
 }
 
 // compactArgs shows tool arguments on one line: the values of a flat

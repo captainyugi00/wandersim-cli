@@ -181,18 +181,22 @@ func (e *LiveEntry) askLines(k *kit.Kit, c *askCard, width, at int) []string {
 	g := k.Glyphs()
 	name := string(c.req.Call.Name)
 	if !c.open() {
-		mark, tone, label := g.Cross, kit.ToneDanger, e.text.Unanswered
+		label := e.text.Unanswered
 		if c.answer != nil {
 			switch *c.answer {
-			case domain.AllowOnce:
-				mark, tone, label = g.Check, kit.ToneSuccess, e.text.AllowedOnce
-			case domain.AllowAlways:
-				mark, tone, label = g.Check, kit.ToneSuccess, e.text.AllowedAlways
+			case domain.AllowOnce, domain.AllowAlways:
+				// A grant is a quiet note, not a tool line: the tool's
+				// own line follows it.
+				label = e.text.AllowedOnce
+				if *c.answer == domain.AllowAlways {
+					label = e.text.AllowedAlways
+				}
+				return []string{k.Truncate(k.Paint(kit.ToneDim, g.Note+" "+name+" "+label), width)}
 			case domain.Deny:
 				label = e.text.Denied
 			}
 		}
-		return []string{k.Truncate(k.Paint(tone, mark)+" "+k.Paint(kit.ToneStrong, name)+" "+k.Paint(kit.ToneMuted, label), width)}
+		return []string{k.Truncate(k.Paint(kit.ToneDanger, g.Cross)+" "+k.Paint(kit.ToneStrong, name)+" "+k.Paint(kit.ToneMuted, label), width)}
 	}
 	question, subject := fmt.Sprintf(e.text.PermissionQuestion, name), name
 	switch {
