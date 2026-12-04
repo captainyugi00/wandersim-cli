@@ -351,8 +351,9 @@ func entry(name string, b Build) (string, error) {
 		}
 	}
 	clean := strings.TrimPrefix(path.Clean(name), cwdPrefix)
-	if slices.Contains(b.Files, clean) {
-		return clean, nil
+	// The name written is the pinned list's own, never the archive's.
+	if i := slices.Index(b.Files, clean); i >= 0 {
+		return b.Files[i], nil
 	}
 	return "", nil
 }
@@ -448,7 +449,13 @@ func (in Installer) write(r io.Reader, dir, name string, seen map[string]bool) e
 		return fmt.Errorf("%w: %q appears twice", ErrUnsafeArchive, name)
 	}
 	seen[name] = true
-	f, err := os.OpenFile(filepath.Join(dir, name), os.O_CREATE|os.O_EXCL|os.O_WRONLY, exePerm) //nolint:gosec // a checked name inside our build directory
+	// entry already refused anything that climbs; this keeps the write
+	// inside dir whatever the name.
+	dst := filepath.Join(dir, name)
+	if !strings.HasPrefix(dst, filepath.Clean(dir)+string(os.PathSeparator)) {
+		return fmt.Errorf("%w: %q leaves the install directory", ErrUnsafeArchive, name)
+	}
+	f, err := os.OpenFile(dst, os.O_CREATE|os.O_EXCL|os.O_WRONLY, exePerm) //nolint:gosec // a checked name inside our build directory
 	if err != nil {
 		return err
 	}
