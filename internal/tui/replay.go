@@ -12,6 +12,9 @@ import (
 // session looks as it did.
 func (m *Model) replay(msgs []domain.Message) {
 	m.transcript.Clear()
+	// A resumed session is under way: the welcome hero goes with the
+	// old transcript.
+	m.hero = nil
 	var live *LiveEntry
 	end := func() {
 		if live != nil {

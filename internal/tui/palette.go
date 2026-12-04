@@ -242,6 +242,8 @@ func (m *Model) apply(out commands.Outcome) tea.Cmd {
 	case commands.Reset:
 		m.transcript.Clear()
 		m.welcome()
+		m.refreshInfo()
+		return m.heroTicks()
 	case commands.Edit:
 		return m.editFile(o)
 	case commands.Task:

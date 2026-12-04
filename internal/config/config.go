@@ -368,6 +368,17 @@ type UI struct {
 	Dock Dock `json:"dock"`
 	// Layout is the screen's vertical rhythm.
 	Layout Layout `json:"layout"`
+	// Hero is the site's animated wordmark on the welcome screen.
+	Hero Hero `json:"hero"`
+}
+
+// Hero sizes the animated wordmark above the welcome lines. It spans the
+// transcript's width and is Rows tall, less on short terminals, which
+// keep KeepRows of transcript under it; below MinRows it is hidden.
+type Hero struct {
+	Rows     int `json:"rows"`
+	MinRows  int `json:"min_rows"`
+	KeepRows int `json:"keep_rows"`
 }
 
 // Layout is the screen's vertical rhythm: the blank rows between its

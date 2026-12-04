@@ -234,7 +234,8 @@ func (m *Model) onAnim(msg animTick) tea.Cmd {
 	}
 	m.animated = live
 	livePanel := m.tickPanel(now)
-	if len(live) == 0 && !livePanel {
+	liveHero := m.tickHero(now)
+	if len(live) == 0 && !livePanel && !liveHero {
 		m.ticking = false
 		m.animGen++
 		return m.waitPanel()

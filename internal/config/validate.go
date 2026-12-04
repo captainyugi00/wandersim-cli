@@ -74,6 +74,9 @@ func (c Config) Validate() error {
 	v.notNegative("ui.layout.entry_gap", c.UI.Layout.EntryGap)
 	v.notNegative("ui.layout.block_gap", c.UI.Layout.BlockGap)
 	v.positive("ui.layout.min_transcript_rows", c.UI.Layout.MinTranscriptRows)
+	v.notNegative("ui.hero.rows", c.UI.Hero.Rows)
+	v.positive("ui.hero.min_rows", c.UI.Hero.MinRows)
+	v.notNegative("ui.hero.keep_rows", c.UI.Hero.KeepRows)
 	v.positive("ui.dock.tail_rows", c.UI.Dock.TailRows)
 	v.positive("ui.dock.command_keep", c.UI.Dock.CommandKeep)
 

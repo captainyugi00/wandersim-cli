@@ -25,7 +25,6 @@
     "box": { "top_left": "╭", "top_right": "╮", "bottom_left": "╰", "bottom_right": "╯", "horizontal": "─", "vertical": "│", "tee_left": "├", "tee_right": "┤" },
     "diff": { "added": "+", "removed": "-", "context": " " },
     "ramp_dense": "@#$%&8",
-    "ramp_light": "*+=-:.",
     "half_block": "▀",
     "thread": { "current": "●", "other": "○", "on": "(●)", "off": "( )", "mode": "⏵⏵", "tokens": "↓" }
   },
@@ -55,7 +54,6 @@
     "box": { "top_left": "+", "top_right": "+", "bottom_left": "+", "bottom_right": "+", "horizontal": "-", "vertical": "|", "tee_left": "+", "tee_right": "+" },
     "diff": { "added": "+", "removed": "-", "context": " " },
     "ramp_dense": "@#$%&8",
-    "ramp_light": "*+=-:.",
     "half_block": " ",
     "thread": { "current": "*", "other": "o", "on": "(*)", "off": "( )", "mode": ">>", "tokens": "v" }
   }

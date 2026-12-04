@@ -76,6 +76,7 @@ func (m *Model) isCommand(text string) bool {
 
 // remember adds a sent prompt to the history and clears the editor.
 func (m *Model) remember(text string) {
+	m.freezeHero()
 	m.history = append(m.history, text)
 	if over := len(m.history) - m.opts.UI.HistorySize; over > 0 {
 		m.history = m.history[over:]
