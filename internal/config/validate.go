@@ -77,6 +77,10 @@ func (c Config) Validate() error {
 	v.notNegative("ui.hero.rows", c.UI.Hero.Rows)
 	v.positive("ui.hero.min_rows", c.UI.Hero.MinRows)
 	v.notNegative("ui.hero.keep_rows", c.UI.Hero.KeepRows)
+	v.positiveDur("ui.working.glyph_interval", c.UI.Working.GlyphInterval)
+	v.positiveDur("ui.working.shimmer_interval", c.UI.Working.ShimmerInterval)
+	v.positive("ui.working.shimmer_width", c.UI.Working.ShimmerWidth)
+	v.positive("ui.working.count_frames", c.UI.Working.CountFrames)
 	v.positive("ui.dock.tail_rows", c.UI.Dock.TailRows)
 	v.positive("ui.dock.command_keep", c.UI.Dock.CommandKeep)
 

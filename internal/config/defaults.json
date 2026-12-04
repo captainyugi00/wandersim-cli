@@ -74,6 +74,12 @@
       "rows": 12,
       "min_rows": 6,
       "keep_rows": 4
+    },
+    "working": {
+      "glyph_interval": "120ms",
+      "shimmer_interval": "110ms",
+      "shimmer_width": 3,
+      "count_frames": 6
     }
   },
   "runtime": {

@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 
@@ -121,6 +122,8 @@ func BenchmarkFrameLongTurn(b *testing.B) {
 	for _, c := range cases {
 		b.Run(c.name, func(b *testing.B) {
 			m := frameModel(b, c.answer)
+			clock := testClock
+			m.opts.Now = func() time.Time { return clock }
 			b.ReportAllocs()
 			n := 0
 			for b.Loop() {
@@ -129,6 +132,9 @@ func BenchmarkFrameLongTurn(b *testing.B) {
 					_ = m.View()
 					n++
 				}
+				// The clock moves a frame per tick, so the working line
+				// moves as it would on screen.
+				clock = clock.Add(time.Second / time.Duration(m.opts.UI.FPS))
 				m.Update(animTick{gen: m.animGen})
 				_ = m.View()
 			}

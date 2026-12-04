@@ -383,6 +383,23 @@ type UI struct {
 	Layout Layout `json:"layout"`
 	// Hero is the site's animated wordmark on the welcome screen.
 	Hero Hero `json:"hero"`
+	// Working paces the working line shown while a turn runs.
+	Working Working `json:"working"`
+}
+
+// Working paces the working line above the prompt: its spinner, the
+// shimmer across its verb, and how its token counts catch up.
+type Working struct {
+	// GlyphInterval is how long each spinner glyph shows; the spinner
+	// follows wall time, not frames, so it keeps its pace at any FPS.
+	GlyphInterval Duration `json:"glyph_interval"`
+	// ShimmerInterval is how long the bright band rests on each letter
+	// of the verb; ShimmerWidth is how many letters it spans.
+	ShimmerInterval Duration `json:"shimmer_interval"`
+	ShimmerWidth    int      `json:"shimmer_width"`
+	// CountFrames is about how many frames a token count takes to reach
+	// a new value, so it counts up instead of jumping.
+	CountFrames int `json:"count_frames"`
 }
 
 // Hero sizes the animated wordmark above the welcome lines. It spans the

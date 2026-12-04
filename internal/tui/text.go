@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"io/fs"
 	"reflect"
+
+	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 )
 
 // TextFile is the UI copy, relative to the asset root.
@@ -72,11 +74,11 @@ type Text struct {
 	Welcome         string `json:"welcome"`
 	// Streaming turns.
 	ThinkingFolded string `json:"thinking_folded"`
-	Working        string `json:"working"`
-	Reconnecting   string `json:"reconnecting"`
-	Failed         string `json:"failed"`
-	Interrupted    string `json:"interrupted"`
-	ToolRunning    string `json:"tool_running"`
+	// Working is the working line's copy, shown while a turn runs.
+	Working     kit.WorkingText `json:"working"`
+	Failed      string          `json:"failed"`
+	Interrupted string          `json:"interrupted"`
+	ToolRunning string          `json:"tool_running"`
 	// ToolLines are the tools whose line shows a message, by tool name;
 	// ToolTag sets off the message's tag, such as a reported state.
 	ToolTag       string              `json:"tool_tag"`

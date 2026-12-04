@@ -47,8 +47,24 @@
   "thinking": "thinking",
   "welcome": "// ready. type a prompt, or / for commands.",
   "thinking_folded": "thinking · %d words · click or ctrl+t",
-  "working": "working",
-  "reconnecting": "reconnecting… attempt %d of %d",
+  "working": {
+    "verbs": [
+      "Wandering", "Drifting", "Scouting", "Mapping", "Roaming", "Tracing", "Charting", "Sifting",
+      "Trekking", "Foraging", "Surveying", "Wayfinding", "Rambling", "Ranging", "Plotting", "Sounding",
+      "Combing", "Tracking", "Rummaging", "Navigating", "Detouring", "Backtracking", "Orienteering", "Trailblazing"
+    ],
+    "detail": "(%s)",
+    "in": "%s %s in",
+    "cached": "(%s cached)",
+    "out": "%s %s out",
+    "thinking": "%s %s thinking",
+    "state_thinking": "thinking with %s effort",
+    "state_writing": "writing",
+    "state_running": "running %s",
+    "state_running_many": "running %d tools",
+    "state_retrying": "retrying in %s, attempt %d",
+    "state_permission": "waiting for permission"
+  },
   "failed": "%s · %s to retry",
   "interrupted": "interrupted",
   "tool_running": "running",

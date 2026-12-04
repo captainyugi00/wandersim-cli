@@ -144,6 +144,7 @@ func (m *Model) newEntry() *LiveEntry {
 	e.swarmRows = m.opts.UI.SwarmRows
 	e.blockGap = m.opts.UI.Layout.BlockGap
 	e.render = m.opts.Markdown
+	e.work = newWorkLine(m.opts.UI, m.opts.Text.Working, m.info.Effort, m.opts.Pick, m.opts.now())
 	if keys := m.opts.Keys.Keys(ActBackground); len(keys) > 0 {
 		e.backgroundKey = keys[0]
 	}

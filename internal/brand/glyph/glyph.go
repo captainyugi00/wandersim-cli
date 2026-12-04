@@ -76,14 +76,25 @@ type Set struct {
 	Rule        string `json:"rule"`
 	Box         Box    `json:"box"`
 	Diff        Diff   `json:"diff"`
-	// RampDense is a density ramp of dense glyphs that spinners cycle
-	// through. (The hero's glyphs live in wordmark.json.)
-	RampDense string `json:"ramp_dense"`
 	// HalfBlock is the upper half block the pixel renderer draws two
 	// pixels per cell with. A space means the terminal cannot show it:
 	// each cell then shows its upper pixel only.
 	HalfBlock string `json:"half_block"`
 	Thread    Thread `json:"thread"`
+	// Working draws the working line above the prompt while a turn runs.
+	Working Working `json:"working"`
+}
+
+// Working holds the working line's glyphs: the spinner it plays back and
+// forth, and the marks of its token counts.
+type Working struct {
+	// Spinner is played ping-pong on ui.working.glyph_interval; its last
+	// glyph stands still when animations are off.
+	Spinner []string `json:"spinner"`
+	// In, Out and Thinking lead the input, output and thinking tokens.
+	In       string `json:"in"`
+	Out      string `json:"out"`
+	Thinking string `json:"thinking"`
 }
 
 // Thread holds the marks of the thread list under the prompt.

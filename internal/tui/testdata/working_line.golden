@@ -1,0 +1,18 @@
+thinking_2s:
+✻ Wandering… (2s · ↓ 0 out · ∴ 10 thinking · thinking with medium effort)
+writing_14s:
+✻ Wandering… (14s · ↓ 1.2k out · ∴ 100 thinking · writing)
+running_shell:
+✢ Wandering… (5s · ↓ 8 out · running shell)
+running_three:
+✢ Wandering… (5s · ↓ 13 out · running 3 tools)
+retrying:
+✽ Wandering… (3s · ↓ 20 out · retrying in 1s, attempt 2)
+full_breakdown:
+· Wandering… (1m 12s · ↑ 18.4k in (12.1k cached) · ↓ 1.2k out · ∴ 340 thinking · writing)
+narrow:
+· Wandering… (1m 12s · ↑ 18.4k in · ↓ 1.2k out · writing)
+animations_off:
+✽ Wandering… (14s · ↓ 1.1k out · writing)
+ascii:
+* Wandering... (1m 12s - ^ 18.4k in (12.1k cached) - v 1.2k out - ~ 340 thinking - writing)

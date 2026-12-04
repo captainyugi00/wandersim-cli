@@ -11,7 +11,12 @@ const charsPerToken = 4
 // and for providers that report no usage. Real usage from the provider
 // always wins over this estimate.
 func EstimateTokens(s string) int64 {
-	n := utf8.RuneCountInString(s)
+	return EstimateRunes(utf8.RuneCountInString(s))
+}
+
+// EstimateRunes approximates how many tokens n characters cost, for
+// text counted as it streams.
+func EstimateRunes(n int) int64 {
 	return int64((n + charsPerToken - 1) / charsPerToken)
 }
 

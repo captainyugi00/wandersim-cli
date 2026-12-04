@@ -183,18 +183,24 @@ func TestToolCardStates(t *testing.T) {
 	}
 }
 
-func TestReconnectingIsQuiet(t *testing.T) {
+func TestReconnectingShowsTheRetry(t *testing.T) {
 	k := testKit(t)
-	text, shown := testModel(t, nil).opts.Text, false
-	e := newLiveEntry(&text, &shown)
-	e.apply(domain.TextDelta{Text: "partial"}, time.Unix(0, 0))
-	e.apply(domain.Reconnecting{Attempt: 2, Max: 6}, time.Unix(0, 0))
-	if got := ansi.Strip(strings.Join(e.Lines(k, testWidth), "\n")); !strings.Contains(got, "reconnecting… attempt 2 of 6") {
+	m := testModel(t, nil)
+	e := m.newEntry()
+	now := testClock
+	e.apply(domain.TextDelta{Text: "partial"}, now)
+	e.apply(domain.Reconnecting{Attempt: 2, Max: 6, Delay: 4 * time.Second}, now)
+	if got := ansi.Strip(strings.Join(e.Lines(k, 90), "\n")); !strings.Contains(got, "retrying in 4s, attempt 2") {
 		t.Fatalf("%q", got)
 	}
-	e.apply(domain.Resumed{Attempt: 2}, time.Unix(0, 0))
-	e.apply(domain.TextDelta{Text: " answer"}, time.Unix(0, 0))
-	if got := ansi.Strip(strings.Join(e.Lines(k, testWidth), "\n")); strings.Contains(got, "reconnecting") || !strings.Contains(got, "partial answer") {
+	// The wait counts down on the ticks.
+	e.tick(now.Add(1500*time.Millisecond), m.opts.UI.RiseDuration.Std())
+	if got := ansi.Strip(strings.Join(e.Lines(k, 90), "\n")); !strings.Contains(got, "retrying in 3s, attempt 2") {
+		t.Fatalf("%q", got)
+	}
+	e.apply(domain.Resumed{Attempt: 2}, now)
+	e.apply(domain.TextDelta{Text: " answer"}, now)
+	if got := ansi.Strip(strings.Join(e.Lines(k, 90), "\n")); strings.Contains(got, "retrying") || !strings.Contains(got, "partial answer") {
 		t.Fatalf("resumed: %q", got)
 	}
 }

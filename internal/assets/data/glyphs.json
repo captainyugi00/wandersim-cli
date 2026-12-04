@@ -24,9 +24,9 @@
     "rule": "-",
     "box": { "top_left": "╭", "top_right": "╮", "bottom_left": "╰", "bottom_right": "╯", "horizontal": "─", "vertical": "│", "tee_left": "├", "tee_right": "┤" },
     "diff": { "added": "+", "removed": "-", "context": " " },
-    "ramp_dense": "@#$%&8",
     "half_block": "▀",
-    "thread": { "current": "●", "other": "○", "on": "(●)", "off": "( )", "mode": "⏵⏵", "tokens": "↓" }
+    "thread": { "current": "●", "other": "○", "on": "(●)", "off": "( )", "mode": "⏵⏵", "tokens": "↓" },
+    "working": { "spinner": ["·", "✢", "✳", "✶", "✻", "✽"], "in": "↑", "out": "↓", "thinking": "∴" }
   },
   "ascii": {
     "caret": "_",
@@ -53,8 +53,8 @@
     "rule": "-",
     "box": { "top_left": "+", "top_right": "+", "bottom_left": "+", "bottom_right": "+", "horizontal": "-", "vertical": "|", "tee_left": "+", "tee_right": "+" },
     "diff": { "added": "+", "removed": "-", "context": " " },
-    "ramp_dense": "@#$%&8",
     "half_block": " ",
-    "thread": { "current": "*", "other": "o", "on": "(*)", "off": "( )", "mode": ">>", "tokens": "v" }
+    "thread": { "current": "*", "other": "o", "on": "(*)", "off": "( )", "mode": ">>", "tokens": "v" },
+    "working": { "spinner": [".", "+", "x", "*"], "in": "^", "out": "v", "thinking": "~" }
   }
 }

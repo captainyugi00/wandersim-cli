@@ -87,7 +87,9 @@ type Summary struct {
 	Activity string
 	// Tokens and Cost add up the agent's metered model calls.
 	Tokens int64
-	Cost   domain.Micros
+	// Usage is the same metered calls' tokens by kind.
+	Usage domain.Usage
+	Cost  domain.Micros
 	// Started is when the agent was first heard from, Last when it was
 	// last heard from, and Ended when it finished (zero while it runs).
 	Started, Last, Ended time.Time
@@ -426,6 +428,7 @@ func (r *Roster) apply(e domain.Event) bool {
 	case domain.UsageRecorded:
 		a := r.agent(m.Agent, m)
 		a.Tokens += e.Usage.Total()
+		a.Usage = a.Usage.Add(e.Usage)
 		a.Cost += e.Cost
 	default:
 		// Tool calls arrive as chunks; files, usage and the like are

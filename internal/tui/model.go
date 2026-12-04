@@ -119,6 +119,9 @@ type Options struct {
 	Warnings []string
 	// Now is the clock for motion; nil means time.Now.
 	Now func() time.Time
+	// Pick returns a random index below n, such as the working line's
+	// verb for a turn; nil means math/rand. Tests make it fixed.
+	Pick func(n int) int
 	// After delivers msg after d; nil means tea.Tick. Tests make it
 	// immediate.
 	After func(d time.Duration, msg tea.Msg) tea.Cmd

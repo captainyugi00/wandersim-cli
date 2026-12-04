@@ -6,6 +6,7 @@ import (
 	"iter"
 	"strings"
 	"testing"
+	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -22,6 +23,9 @@ const (
 	testWidth  = 64
 	testHeight = 18
 )
+
+// testClock is the still clock of testModel.
+var testClock = time.Date(2026, 12, 4, 9, 0, 0, 0, time.UTC)
 
 func testKit(tb testing.TB) *kit.Kit {
 	tb.Helper()
@@ -41,7 +45,12 @@ func testModel(tb testing.TB, runner Runner) *Model {
 	ui := config.Defaults().UI
 	ui.Animations = false
 	cfg := config.Defaults()
-	m := New(Options{Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Runner: runner, KeyEnv: cfg.API.KeyEnv, Links: cfg.Auth.Links})
+	// The working line's verb is the first, and its clock stands still,
+	// so goldens of running turns are stable.
+	m := New(Options{
+		Kit: testKit(tb), UI: ui, Keys: keys, Text: text, Runner: runner, KeyEnv: cfg.API.KeyEnv, Links: cfg.Auth.Links,
+		Pick: func(int) int { return 0 }, Now: func() time.Time { return testClock },
+	})
 	m.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
 	m.Update(InfoMsg{
 		Model: "glm-5.3-abliterated", Session: "refactor session", Effort: domain.EffortMedium,
