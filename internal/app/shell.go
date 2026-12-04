@@ -48,6 +48,9 @@ type dirs struct {
 	Workspace string
 	// Settings is the user's settings file, which commands update.
 	Settings string
+	// Warnings are one-line notes from loading the settings, such as
+	// removed settings that were ignored; the shell shows them first.
+	Warnings []string
 }
 
 // newShell builds the shell model on a fresh stack and session.
@@ -221,6 +224,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
+		Warnings: d.Warnings,
 	})
 	return &shell{model: m, rt: rt, trees: trees, close: closeAll}, nil
 }

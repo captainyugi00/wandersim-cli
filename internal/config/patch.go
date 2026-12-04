@@ -69,6 +69,9 @@ func (f File) edit(key string, change func(root map[string]any) error) error {
 			return fmt.Errorf("config: %s: %w", f.Path, err)
 		}
 	}
+	// Rewriting the file is the moment to drop settings this version
+	// no longer has.
+	dropRemoved(root)
 	if err := change(root); err != nil {
 		return fmt.Errorf("config: %s: %w", key, err)
 	}

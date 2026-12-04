@@ -73,6 +73,8 @@ type Options struct {
 	Pages *PageFeed
 	// Editor is the command line that edits a file, which is appended.
 	Editor []string
+	// Warnings are shown once, under the welcome line.
+	Warnings []string
 	// Now is the clock for motion; nil means time.Now.
 	Now func() time.Time
 	// After delivers msg after d; nil means tea.Tick. Tests make it
@@ -154,6 +156,9 @@ func New(opts Options) *Model {
 		m.info = opts.Info()
 	}
 	m.transcript.Append(&NoticeEntry{Text: opts.Text.Welcome, Tone: kit.ToneMuted})
+	for _, w := range opts.Warnings {
+		m.transcript.Append(&NoticeEntry{Text: w, Tone: kit.ToneDanger})
+	}
 	return m
 }
 

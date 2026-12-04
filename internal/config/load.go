@@ -28,24 +28,35 @@ func Defaults() Config {
 }
 
 // Load applies sources over the defaults in order and validates the result.
+// Removed settings are ignored; [LoadWarn] also reports them.
 func Load(sources ...Source) (Config, error) {
+	c, _, err := LoadWarn(sources...)
+	return c, err
+}
+
+// LoadWarn is [Load], also returning a warning for every removed setting
+// a source still sets (see removed.json). Unknown settings fail.
+func LoadWarn(sources ...Source) (Config, []Warning, error) {
 	c := Defaults()
+	var warns []Warning
 	for _, src := range sources {
 		raw, err := src.Read()
 		if err != nil {
-			return Config{}, fmt.Errorf("config: %s: %w", src.Name(), err)
+			return Config{}, nil, fmt.Errorf("config: %s: %w", src.Name(), err)
 		}
 		if len(raw) == 0 {
 			continue
 		}
+		raw, ws := stripRemoved(src.Name(), raw)
+		warns = append(warns, ws...)
 		if err := decodeStrict(raw, &c); err != nil {
-			return Config{}, fmt.Errorf("config: %s: %w", src.Name(), err)
+			return Config{}, nil, fmt.Errorf("config: %s: %w", src.Name(), err)
 		}
 	}
 	if err := c.Validate(); err != nil {
-		return Config{}, err
+		return Config{}, nil, err
 	}
-	return c, nil
+	return c, warns, nil
 }
 
 // decodeStrict decodes JSON onto dst, overriding only present fields and

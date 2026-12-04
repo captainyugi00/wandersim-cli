@@ -65,6 +65,9 @@ func Run(ctx context.Context, args []string, stdio IO) ExitCode {
 	}
 	u := newUpdates(cfg, d.State)
 	if fs.Arg(0) == updateCommand {
+		for _, w := range d.Warnings {
+			_, _ = fmt.Fprintf(stdio.Err, "%s: %s\n", Name, w)
+		}
 		return runUpdate(ctx, fs.Args()[1:], stdio, u)
 	}
 	if err := runShell(ctx, cfg, d, stdio, u); err != nil {
@@ -85,7 +88,7 @@ func load() (config.Config, dirs, error) {
 		return config.Config{}, dirs{}, err
 	}
 	settings := filepath.Join(config.Defaults().State.ResolveDir(home), settingsFile)
-	cfg, err := config.Load(config.File{Path: settings}, config.Env{})
+	cfg, warns, err := config.LoadWarn(config.File{Path: settings}, config.Env{})
 	if err != nil {
 		return config.Config{}, dirs{}, err
 	}
@@ -93,5 +96,9 @@ func load() (config.Config, dirs, error) {
 	if err != nil {
 		return config.Config{}, dirs{}, err
 	}
-	return cfg, dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings}, nil
+	d := dirs{State: cfg.State.ResolveDir(home), Workspace: workspace, Settings: settings}
+	for _, w := range warns {
+		d.Warnings = append(d.Warnings, w.String())
+	}
+	return cfg, d, nil
 }
