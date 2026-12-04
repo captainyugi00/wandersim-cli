@@ -1,12 +1,8 @@
 package commands
 
 import (
-	"bytes"
 	"context"
 	"encoding/json"
-	"fmt"
-	"io/fs"
-	"slices"
 	"strings"
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
@@ -15,43 +11,6 @@ import (
 
 // StatusName is the /status command's name.
 const StatusName Name = "status"
-
-// SecretsFile lists the setting names whose values are never shown.
-const SecretsFile = "secrets.json"
-
-// Secrets are setting key segments whose values, and everything under
-// them, /status hides: "env" hides mcp.servers.*.env.*.
-type Secrets struct {
-	Segments []string `json:"segments"`
-}
-
-// LoadSecrets reads the secret key segments.
-func LoadSecrets(fsys fs.FS) (Secrets, error) {
-	raw, err := fs.ReadFile(fsys, SecretsFile)
-	if err != nil {
-		return Secrets{}, err
-	}
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
-	var s Secrets
-	if err := dec.Decode(&s); err != nil {
-		return Secrets{}, fmt.Errorf("commands: %s: %w", SecretsFile, err)
-	}
-	if len(s.Segments) == 0 {
-		return Secrets{}, fmt.Errorf("commands: %s: no segments", SecretsFile)
-	}
-	return s, nil
-}
-
-// Hides reports whether key's value is secret.
-func (s Secrets) Hides(key string) bool {
-	for seg := range strings.SplitSeq(key, ".") {
-		if slices.Contains(s.Segments, strings.ToLower(seg)) {
-			return true
-		}
-	}
-	return false
-}
 
 // StatusHost lists the effective configuration.
 type StatusHost interface {

@@ -151,7 +151,7 @@ func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.
 		if dir == "" {
 			dir = workspace
 		}
-		return tools.Shell(dir, rt.gov, rt.cfg.Tools)
+		return tools.Shell(dir, rt.gov, rt.cfg.Tools, rt.procs)
 	})
 	suite, err := verify.NewSuite(defaults, append(verify.Commands(rt.cfg.Swarm.Verify, runner),
 		verify.FileExists(ws), verify.DiffScope())...)

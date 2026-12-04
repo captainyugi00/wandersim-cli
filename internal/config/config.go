@@ -44,11 +44,13 @@ type Config struct {
 	// Mailbox bounds agents' mailboxes.
 	Mailbox Mailbox `json:"mailbox"`
 	// Roster bounds what the agent views keep about each agent.
-	Roster   Roster   `json:"roster"`
-	Worktree Worktree `json:"worktree"`
-	Update   Update   `json:"update"`
-	Prompts  Prompts  `json:"prompts"`
-	MCP      MCP      `json:"mcp"`
+	Roster Roster `json:"roster"`
+	// Processes bounds the registry of commands agents start.
+	Processes Processes `json:"processes"`
+	Worktree  Worktree  `json:"worktree"`
+	Update    Update    `json:"update"`
+	Prompts   Prompts   `json:"prompts"`
+	MCP       MCP       `json:"mcp"`
 	// Auth is where /login keeps the API key.
 	Auth Auth `json:"auth"`
 }
@@ -113,6 +115,21 @@ type Roster struct {
 	// PreviewRunes caps a tool call's argument preview, and an agent's
 	// current activity line.
 	PreviewRunes int `json:"preview_runes"`
+}
+
+// Processes bounds the registry of commands agents start (mw/procs).
+type Processes struct {
+	// MaxFinished caps the ended commands kept; running ones always are.
+	MaxFinished int `json:"max_finished"`
+	// MaxCommand caps a shown command line, in characters.
+	MaxCommand int `json:"max_command"`
+	// Tail caps the output kept per command; the newest stays.
+	Tail ByteSize `json:"tail"`
+	// LongAfter marks a command running longer as long-running.
+	LongAfter Duration `json:"long_after"`
+	// StaleAfter marks a running command silent longer (no output) as
+	// stale.
+	StaleAfter Duration `json:"stale_after"`
 }
 
 // Liveness configures how the middleware finds and reaps hung agents.
@@ -345,6 +362,8 @@ type UI struct {
 	StatusBar []StatusSlot `json:"status_bar"`
 	// Workflows lays out the /workflows screen.
 	Workflows Workflows `json:"workflows"`
+	// Dock is the list of swarms and commands under the status bar.
+	Dock Dock `json:"dock"`
 }
 
 // Workflows lays out /workflows: the selected swarm's world and the
@@ -360,6 +379,19 @@ type Workflows struct {
 	ListMinRows int `json:"list_min_rows"`
 	// SelectorWidth caps the swarm selector's width.
 	SelectorWidth int `json:"selector_width"`
+}
+
+// Dock configures the dock under the status bar.
+type Dock struct {
+	// MaxRows caps the rows the dock takes below its title line.
+	MaxRows int `json:"max_rows"`
+	// Refresh is how often the dock rereads its sources while something
+	// runs, to move elapsed times and stale marks; idle, it waits.
+	Refresh Duration `json:"refresh"`
+	// Linger keeps ended swarms and commands listed this long.
+	Linger Duration `json:"linger"`
+	// TailRows is how many output lines an opened command shows.
+	TailRows int `json:"tail_rows"`
 }
 
 // Queue configures the prompts queued while a turn runs. The queue is

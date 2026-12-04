@@ -57,7 +57,13 @@
       {"item": "tokens", "priority": 13},
       {"item": "cost", "priority": 10},
       {"item": "context", "priority": 0}
-    ]
+    ],
+    "dock": {
+      "max_rows": 8,
+      "refresh": "1s",
+      "linger": "2m",
+      "tail_rows": 6
+    }
   },
   "runtime": {
     "workers": 32,
@@ -192,6 +198,13 @@
   "mailbox": {
     "capacity": 16,
     "max_letter": "4KiB"
+  },
+  "processes": {
+    "max_finished": 50,
+    "max_command": 200,
+    "tail": "4KiB",
+    "long_after": "30s",
+    "stale_after": "1m"
   },
   "roster": {
     "history": "16KiB",

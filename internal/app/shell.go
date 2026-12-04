@@ -182,7 +182,7 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 		Restore: rew.restore, Prompt: book.System, Warn: book.Warn,
 	})
 	facts := statusFacts{
-		workspace: d.Workspace, trees: trees, roster: rt.roster, backend: apiBackend{mode: cfg.API.Provider, keys: rt.keys},
+		workspace: d.Workspace, trees: trees, roster: rt.roster, procs: rt.procs, backend: apiBackend{mode: cfg.API.Provider, keys: rt.keys},
 		asks: cfg.Permissions.Ask, theme: th.Theme,
 	}
 	info := func() tui.Info {
@@ -238,8 +238,10 @@ func newShell(ctx context.Context, cfg config.Config, d dirs) (_ *shell, err err
 	if err != nil {
 		return nil, err
 	}
+	dock, stopDock := newDockSource(rt.roster, rt.procs, rt.clock, cfg.UI.Dock.Linger.Std())
+	cleanup = append(cleanup, stopDock)
 	m := tui.New(tui.Options{
-		Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
+		Dock: dock, Commands: cmds, Kit: k, UI: cfg.UI, Keys: keys, Text: text, Links: cfg.Auth.Links, Runner: route, Info: info, Context: ctx, Prompts: prompts, Pages: rt.pages,
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
 		Warnings: d.Warnings,
@@ -297,7 +299,7 @@ func (k *toolkit) rooted(dir string, cps fsbroker.Checkpointer) (*tools.Set, *fs
 	if err != nil {
 		return nil, nil, err
 	}
-	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools)), k.shared...)
+	all := append(append(tools.Files(br, k.cfg.Tools), tools.Shell(dir, k.rt.gov, k.cfg.Tools, k.rt.procs)), k.shared...)
 	set, err := tools.NewSet(k.cat, all...)
 	if err != nil {
 		_ = br.Close()
@@ -382,6 +384,7 @@ func newCommands(
 		commands.Login(rt.keys, rt.keyCheck(), account(cfg)),
 		commands.Logout(rt.keys, account(cfg)),
 		commands.Status(status, secrets, panel),
+		commands.Kill(rt.procs, cfg.UI.PickerRows),
 	)
 	worlds.focus = func(ctx context.Context, id domain.AgentID) commands.Outcome { return commands.Focus(ctx, set, id) }
 	flows.focus = func(host commands.AgentsHost, id domain.AgentID) commands.Outcome {

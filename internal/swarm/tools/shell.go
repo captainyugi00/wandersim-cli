@@ -4,15 +4,18 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"os/exec"
 	"runtime"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 )
 
 // Slots is the slice of the governor the shell tool needs.
@@ -20,17 +23,27 @@ type Slots interface {
 	Acquire(ctx context.Context, c governor.Class, n int64) (governor.Release, error)
 }
 
-// ErrTimedOut is returned when a command outlives its timeout.
-var ErrTimedOut = errors.New("command timed out")
+// Errors.
+var (
+	// ErrTimedOut is returned when a command outlives its timeout.
+	ErrTimedOut = errors.New("command timed out")
+	// ErrStopped is returned when the user stopped the command.
+	ErrStopped = errors.New("command stopped by the user")
+)
+
+// noExit is the exit status of a command that has none: it did not
+// start, or a signal ended it.
+const noExit = -1
 
 // waitDelay bounds how long output pipes may stay open after the
 // process is killed, so a stray grandchild cannot hold the tool.
 const waitDelay = time.Second
 
 // Shell returns the shell tool, running commands in dir. Each command
-// holds a CPU slot while it runs.
-func Shell(dir string, slots Slots, cfg config.Tools) Tool {
-	s := shell{dir: dir, slots: slots, cfg: cfg, argv: cfg.ShellFor(runtime.GOOS)}
+// holds a CPU slot while it runs, and is registered with procs, when
+// set, so the shell can show it and the user can stop it.
+func Shell(dir string, slots Slots, cfg config.Tools, procs *procs.Registry) Tool {
+	s := shell{dir: dir, slots: slots, cfg: cfg, argv: cfg.ShellFor(runtime.GOOS), procs: procs}
 	return tool[shellArgs]{"shell", s.run}
 }
 
@@ -39,6 +52,7 @@ type shell struct {
 	slots Slots
 	cfg   config.Tools
 	argv  []string
+	procs *procs.Registry
 }
 
 type shellArgs struct {
@@ -46,7 +60,7 @@ type shellArgs struct {
 	TimeoutSeconds int    `json:"timeout_seconds"`
 }
 
-func (s shell) run(ctx context.Context, _ domain.AgentID, a shellArgs) (string, error) {
+func (s shell) run(ctx context.Context, agent domain.AgentID, a shellArgs) (string, error) {
 	if strings.TrimSpace(a.Command) == "" {
 		return "", fmt.Errorf("%w: command is empty", ErrBadArgs)
 	}
@@ -68,9 +82,21 @@ func (s shell) run(ctx context.Context, _ domain.AgentID, a shellArgs) (string, 
 	cmd.WaitDelay = waitDelay
 	out := &capped{limit: int(s.cfg.ShellMaxOutput)}
 	cmd.Stdout, cmd.Stderr = out, out
+	var stopped atomic.Bool
+	if s.procs != nil {
+		h := s.procs.Start(agent, a.Command, s.dir, func() {
+			stopped.Store(true)
+			cancel()
+		})
+		tee := io.MultiWriter(out, h)
+		cmd.Stdout, cmd.Stderr = tee, tee
+		defer func() { h.Finish(exitCode(cmd, err), ctx.Err() != nil) }()
+	}
 	err = cmd.Run()
 	text := out.String()
 	switch {
+	case stopped.Load():
+		return text, ErrStopped
 	case ctx.Err() != nil && errors.Is(ctx.Err(), context.DeadlineExceeded):
 		return text, fmt.Errorf("%w after %s", ErrTimedOut, timeout)
 	case err != nil:
@@ -80,6 +106,17 @@ func (s shell) run(ctx context.Context, _ domain.AgentID, a shellArgs) (string, 
 		text = "(no output)"
 	}
 	return text, nil
+}
+
+// exitCode is the command's exit status once it ran, or noExit.
+func exitCode(cmd *exec.Cmd, err error) int {
+	if cmd.ProcessState == nil {
+		return noExit
+	}
+	if code := cmd.ProcessState.ExitCode(); code >= 0 || err == nil {
+		return code
+	}
+	return noExit
 }
 
 // capped keeps the first limit bytes written and counts the rest.

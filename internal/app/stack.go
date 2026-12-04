@@ -12,6 +12,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/mock"
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/obscura"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/bus"
@@ -20,6 +21,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/mailbox"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/meter"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/session"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
@@ -43,10 +45,12 @@ type stack struct {
 	provider ports.Provider
 	// transport is the one wreq sidecar transport every API call shares.
 	transport ports.Transport
-	store     *diskstore.Store
-	events    *bus.Bus[domain.Event]
-	meter     *meter.Meter
-	gov       *governor.Governor
+	// procs registers every command the agents start, for the dock.
+	procs  *procs.Registry
+	store  *diskstore.Store
+	events *bus.Bus[domain.Event]
+	meter  *meter.Meter
+	gov    *governor.Governor
 	// live tracks agent heartbeats and reaps hung agents.
 	live *liveness.Tracker
 	// obscura is the one browser process every agent shares; it starts
@@ -83,6 +87,10 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		return nil, err
 	}
 	notes, err := mock.LoadNotes(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	secrets, err := commands.LoadSecrets(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -146,6 +154,7 @@ func newStack(ctx context.Context, cfg config.Config, stateDir string) (*stack, 
 		gov:        governor.New(ctx, cfg.Runtime, nil),
 		live:       live,
 		obscura:    browserProc,
+		procs:      newProcs(cfg.Processes, secrets, clock),
 		browser: cdp.New(obscuraSource{browserProc}, cdp.Options{
 			MaxMessage: int64(cfg.Browser.MaxMessage), ConsoleBuffer: cfg.Browser.ConsoleBuffer,
 			NetworkBuffer: cfg.Browser.NetworkBuffer, Handles: m,
@@ -208,4 +217,12 @@ func (s obscuraSource) Acquire(ctx context.Context) (cdp.Endpoint, func(), error
 		return cdp.Endpoint{}, nil, err
 	}
 	return cdp.Endpoint{URL: ep.URL(), Token: ep.Token, Generation: ep.Generation}, release, nil
+}
+
+// newProcs is the registry of commands the agents start, with secrets
+// in their command lines masked.
+func newProcs(cfg config.Processes, secrets commands.Secrets, clock ports.Clock) *procs.Registry {
+	o := procs.OptionsFrom(cfg)
+	o.Mask, o.Now = secrets.Mask, clock.Now
+	return procs.New(o)
 }

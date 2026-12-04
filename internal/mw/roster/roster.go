@@ -180,6 +180,9 @@ type Roster struct {
 	runs    map[domain.RunID]*run
 	runIDs  []domain.RunID
 	version uint64
+	// watchers are signalled after every change, one per watching view.
+	watchers  map[int]chan struct{}
+	nextWatch int
 }
 
 // run is a run's announced state and its agents, in the order they
@@ -214,6 +217,25 @@ func (r *Roster) Close() {
 
 // Changed is signalled after changes; a view waits on it for news.
 func (r *Roster) Changed() <-chan struct{} { return r.changed }
+
+// Watch returns a channel signalled after changes, for a view that
+// watches beside the one on Changed, and the func that stops it.
+func (r *Roster) Watch() (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.watchers == nil {
+		r.watchers = map[int]chan struct{}{}
+	}
+	id := r.nextWatch
+	r.nextWatch++
+	r.watchers[id] = ch
+	return ch, func() {
+		r.mu.Lock()
+		defer r.mu.Unlock()
+		delete(r.watchers, id)
+	}
+}
 
 // Version grows with every change.
 func (r *Roster) Version() uint64 {
@@ -322,6 +344,12 @@ func (r *Roster) Apply(e domain.Event) {
 	changed := r.apply(e)
 	if changed {
 		r.version++
+		for _, ch := range r.watchers {
+			select {
+			case ch <- struct{}{}:
+			default:
+			}
+		}
 	}
 	r.mu.Unlock()
 	if changed {

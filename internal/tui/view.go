@@ -88,7 +88,7 @@ const minTranscriptRows = 1
 // chrome, the prompt and a line of transcript.
 func (m *Model) fitPanel() {
 	if s, ok := m.panel.(commands.Sizer); ok && m.width > 0 {
-		s.Resize(m.width, max(0, m.height-chromeRows-len(m.promptLines())-minTranscriptRows))
+		s.Resize(m.width, max(0, m.height-chromeRows-len(m.promptLines())-len(m.dockLines())-minTranscriptRows))
 	}
 }
 

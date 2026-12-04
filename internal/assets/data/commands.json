@@ -553,5 +553,24 @@
       "from_file": "%s · from %s · %s",
       "position": "%d/%d"
     }
+  },
+  "kill": {
+    "description": "stop a command an agent started, after asking",
+    "args": [
+      {"name": "id", "kind": "text", "description": "the command's number, as the dock shows it"}
+    ],
+    "messages": {
+      "title": "kill",
+      "hint": "pick a running command · ↑↓ · enter · esc closes",
+      "row": "#%s $ %s",
+      "none": "no command is running",
+      "unknown": "no command #%s was started by an agent",
+      "ended": "#%s already ended: %s",
+      "confirm": "stop #%s $ %s (%s)?",
+      "confirm_hint": "↑↓ · enter · esc keeps it",
+      "keep": "keep it running",
+      "stop": "stop it",
+      "stopped": "stopping #%s"
+    }
   }
 }

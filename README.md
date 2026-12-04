@@ -209,6 +209,9 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+s` | open `/status`: every setting in effect and where it came from |
 | `ctrl+g` | send a running swarm to the background: the turn ends, the swarm goes on; `/workflows` follows it |
 | `s` (in `/workflows`) | open the swarm selector when several swarms run |
+| `ctrl+l` | focus the dock under the status bar (running swarms, agents and commands); `esc` hands keys back to the prompt |
+| `alt+l` | fold or unfold the dock |
+| `ctrl+k` | in the dock, stop the selected command (press twice) |
 | `ctrl+c` | quit |
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in

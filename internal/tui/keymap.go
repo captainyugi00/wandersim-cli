@@ -62,6 +62,12 @@ const (
 	// ActBackground lets a running swarm go on in the background and
 	// ends its turn.
 	ActBackground
+	// ActDock gives the dock under the status bar focus, or hands it
+	// back to the prompt; ActDockCollapse folds it to its title line;
+	// ActDockKill stops the selected command, after a second press.
+	ActDock
+	ActDockCollapse
+	ActDockKill
 )
 
 var actions = enum.New[Action]("action",
@@ -69,7 +75,7 @@ var actions = enum.New[Action]("action",
 	"word_left", "word_right", "home", "end", "backspace", "delete", "delete_word",
 	"clear", "scroll_up", "scroll_down", "page_up", "page_down", "top", "bottom",
 	"toggle_thinking", "retry", "complete", "toggle_page", "page_prev", "page_next", "agents",
-	"send_now", "unqueue", "clear_queue", "status", "background")
+	"send_now", "unqueue", "clear_queue", "status", "background", "dock", "dock_collapse", "dock_kill")
 
 func (a Action) String() string                { return actions.Name(a) }
 func (a *Action) UnmarshalText(b []byte) error { return actions.Unmarshal(a, b) }

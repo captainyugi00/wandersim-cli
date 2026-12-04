@@ -198,8 +198,15 @@ func (e *LiveEntry) swarmLines(k *kit.Kit, p domain.SwarmProgress, width, rows i
 	return out
 }
 
-// statusMark is an agent or layer status's mark and tone.
+// statusMark is an agent or layer status's mark and tone; running ones
+// spin.
 func (e *LiveEntry) statusMark(k *kit.Kit, s domain.AgentStatus) (string, kit.Tone) {
+	return agentMark(k, s, e.spinner(k))
+}
+
+// agentMark is an agent status's mark and tone, with active as the mark
+// of one at work.
+func agentMark(k *kit.Kit, s domain.AgentStatus, active string) (string, kit.Tone) {
 	g := k.Glyphs()
 	switch s {
 	case domain.AgentDone:
@@ -209,7 +216,7 @@ func (e *LiveEntry) statusMark(k *kit.Kit, s domain.AgentStatus) (string, kit.To
 	case domain.AgentIdle:
 		return g.Section, kit.ToneDim
 	case domain.AgentThinking, domain.AgentWorking, domain.AgentVerifying, domain.AgentTalking:
-		return e.spinner(k), kit.TonePrimary
+		return active, kit.TonePrimary
 	}
 	return g.Section, kit.ToneDim
 }

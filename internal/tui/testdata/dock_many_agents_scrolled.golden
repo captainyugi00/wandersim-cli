@@ -1,0 +1,22 @@
+> wandersim                     refactor session             glm-5.3-abliterated
+--------------------------------------------------------------------------------
+
+
+
+
+
+
+
+// ready. type a prompt, or / for commands.
+--------------------------------------------------------------------------------
+>  ask anything · / for commands · shift+enter for a new line
+ WANDERSIM   mock · no key · effort medium · swarms 1 · agents 2998     ctx 12% 
+// running swarms 1 · agents 2998     ↑↓ · enter opens · ctrl+k stops · esc back
+    + s32 L1  edit_file pkg32/a.go                                           32s
+    + s33 L1  edit_file pkg33/a.go                                           33s
+    + s34 L1  edit_file pkg34/a.go                                           34s
+    + s35 L1  edit_file pkg35/a.go                                           35s
+    + s36 L1  edit_file pkg36/a.go                                           36s
+    + s37 L1  edit_file pkg37/a.go                                           37s
+    + s38 L1  edit_file pkg38/a.go                                           38s
+›   + s39 L1  edit_file pkg39/a.go                                           39s
