@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -36,16 +37,30 @@ type swarmRig struct {
 // repository and the swarm gives runs and writing agents worktrees.
 func newSwarmRig(t *testing.T, cfg config.Config, repo bool) swarmRig {
 	t.Helper()
+	cfg.Swarm.Verify = map[string]string{"build": quickCheck, "lint": quickCheck, "test": quickCheck}
+	return newSwarmRigAt(t, cfg, repo, nil)
+}
+
+// newSwarmRigAt is newSwarmRig with cfg's own verifier commands and
+// files, by slash-separated path, added to the workspace.
+func newSwarmRigAt(t *testing.T, cfg config.Config, repo bool, files map[string]string) swarmRig {
+	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 	state, workspace := t.TempDir(), t.TempDir()
-	if err := os.WriteFile(filepath.Join(workspace, "README.md"), []byte("# demo\n"), 0o600); err != nil {
-		t.Fatal(err)
+	files = maps.Clone(files)
+	if files == nil {
+		files = map[string]string{}
+	}
+	files["README.md"] = "# demo\n"
+	for name, body := range files {
+		if err := os.WriteFile(filepath.Join(workspace, filepath.FromSlash(name)), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
 	}
 	if repo {
 		initRepo(t, workspace)
 	}
-	cfg.Swarm.Verify = map[string]string{"build": quickCheck, "lint": quickCheck, "test": quickCheck}
 	rt, err := newStack(ctx, cfg, state)
 	if err != nil {
 		t.Fatal(err)
