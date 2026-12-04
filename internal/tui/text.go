@@ -47,27 +47,26 @@ type Text struct {
 	// provisioned; StatusSetupFailed when that fails.
 	StatusSetup       string `json:"status_setup"`
 	StatusSetupFailed string `json:"status_setup_failed"`
-	// The dock under the status bar.
-	DockTitle         string `json:"dock_title"`
-	DockSwarms        string `json:"dock_swarms"`
-	DockAgents        string `json:"dock_agents"`
-	DockCommands      string `json:"dock_commands"`
-	DockHint          string `json:"dock_hint"`
-	DockFocusedHint   string `json:"dock_focused_hint"`
-	DockCollapsedHint string `json:"dock_collapsed_hint"`
-	DockConfirm       string `json:"dock_confirm"`
-	DockKilled        string `json:"dock_killed"`
-	DockRunDone       string `json:"dock_run_done"`
-	DockRunActive     string `json:"dock_run_active"`
-	DockRunFailed     string `json:"dock_run_failed"`
-	DockRunStale      string `json:"dock_run_stale"`
-	DockCommandID     string `json:"dock_command_id"`
-	DockExit          string `json:"dock_exit"`
-	DockStale         string `json:"dock_stale"`
-	DockLong          string `json:"dock_long"`
-	ScrollMore        string `json:"scroll_more"`
-	Thinking          string `json:"thinking"`
-	Welcome           string `json:"welcome"`
+	// ModeHint follows the permission mode on the mode line.
+	ModeHint string `json:"mode_hint"`
+	// The thread list under the mode line.
+	DockMain        string `json:"dock_main"`
+	DockMore        string `json:"dock_more"`
+	DockHint        string `json:"dock_hint"`
+	DockFocusedHint string `json:"dock_focused_hint"`
+	DockConfirm     string `json:"dock_confirm"`
+	DockKilled      string `json:"dock_killed"`
+	DockRunDone     string `json:"dock_run_done"`
+	DockRunActive   string `json:"dock_run_active"`
+	DockRunFailed   string `json:"dock_run_failed"`
+	DockRunStale    string `json:"dock_run_stale"`
+	DockCommandID   string `json:"dock_command_id"`
+	DockExit        string `json:"dock_exit"`
+	DockStale       string `json:"dock_stale"`
+	DockLong        string `json:"dock_long"`
+	ScrollMore      string `json:"scroll_more"`
+	Thinking        string `json:"thinking"`
+	Welcome         string `json:"welcome"`
 	// Streaming turns.
 	ThinkingFolded string `json:"thinking_folded"`
 	Working        string `json:"working"`

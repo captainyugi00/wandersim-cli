@@ -30,3 +30,15 @@ func TestAgo(t *testing.T) {
 		}
 	}
 }
+
+func TestSpan(t *testing.T) {
+	tests := map[time.Duration]string{
+		-time.Second: "0s", 12 * time.Second: "12s", 98 * time.Second: "1m 38s", 2 * time.Minute: "2m",
+		2*time.Hour + 5*time.Minute + 30*time.Second: "2h 5m", 76 * time.Hour: "3d 4h",
+	}
+	for d, want := range tests {
+		if got := Span(d); got != want {
+			t.Errorf("Span(%v) = %q, want %q", d, got, want)
+		}
+	}
+}

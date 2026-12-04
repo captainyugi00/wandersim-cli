@@ -360,9 +360,14 @@ type UI struct {
 	// StatusBar is what the status bar under the prompt shows, in order,
 	// and which items a narrow terminal drops first.
 	StatusBar []StatusSlot `json:"status_bar"`
+	// ModeLine is what the mode line under the prompt shows after the
+	// permission mode, in the same terms. An item shows on one of the
+	// two, never both.
+	ModeLine []StatusSlot `json:"mode_line"`
 	// Workflows lays out the /workflows screen.
 	Workflows Workflows `json:"workflows"`
-	// Dock is the list of swarms and commands under the status bar.
+	// Dock is the thread list under the mode line: the main thread, the
+	// agents of every listed swarm and the commands they started.
 	Dock Dock `json:"dock"`
 }
 
@@ -381,11 +386,11 @@ type Workflows struct {
 	SelectorWidth int `json:"selector_width"`
 }
 
-// Dock configures the dock under the status bar.
+// Dock configures the thread list under the mode line.
 type Dock struct {
-	// MaxRows caps the rows the dock takes below its title line.
+	// MaxRows caps the rows the list takes, its "+N more" line included.
 	MaxRows int `json:"max_rows"`
-	// Refresh is how often the dock rereads its sources while something
+	// Refresh is how often the list rereads its sources while something
 	// runs, to move elapsed times and stale marks; idle, it waits.
 	Refresh Duration `json:"refresh"`
 	// Linger keeps ended swarms and commands listed this long.

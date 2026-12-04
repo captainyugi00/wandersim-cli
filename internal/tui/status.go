@@ -32,6 +32,8 @@ type statusPart struct {
 	item     config.StatusItem
 	priority int
 	text     string
+	// short, when set, stands in for text before the part is dropped.
+	short string
 }
 
 // statusGaps is the least blank space the bar keeps between its
@@ -42,35 +44,88 @@ const statusGaps = 2
 // configured item.
 const updatePriority = -1
 
-// status renders the bar under the prompt: the brand, then the
-// configured items in order, with the context gauge at the right end.
-// When they do not fit, the item with the highest priority number goes
-// first, until they do.
+// status renders the footer, the screen's last line: the brand, then
+// the configured items in order, with the context gauge at the right
+// end. When they do not fit, the item with the highest priority number
+// goes first, until they do.
 func (m *Model) status() string {
 	k := m.opts.Kit
-	parts := m.statusParts()
-	for {
+	bar := func(parts []statusPart, width int) string {
 		center, right := m.statusLayout(parts)
-		// The parts fit when they leave room for a gap on each side.
-		room := m.width - statusGaps
-		if kit.Width(k.StatusBar(m.opts.Text.Brand, center, right, room)) <= room || len(parts) == 0 {
-			return k.StatusBar(m.opts.Text.Brand, center, right, m.width)
-		}
+		return k.StatusBar(m.opts.Text.Brand, center, right, width)
+	}
+	// The parts fit when they leave room for a gap on each side.
+	room := m.width - statusGaps
+	parts := fitParts(m.statusParts(), func(p []statusPart) bool { return kit.Width(bar(p, room)) <= room })
+	return bar(parts, m.width)
+}
+
+// fitParts takes the part with the highest priority number down until
+// fits says the rest fit, or none is left: to its short form if it has
+// one, and then out.
+func fitParts(parts []statusPart, fits func([]statusPart) bool) []statusPart {
+	for len(parts) > 0 && !fits(parts) {
 		worst := 0
 		for i, p := range parts {
 			if p.priority > parts[worst].priority {
 				worst = i
 			}
 		}
+		if p := &parts[worst]; p.short != "" {
+			p.text, p.short = p.short, ""
+			continue
+		}
 		parts = slices.Delete(parts, worst, worst+1)
 	}
+	return parts
+}
+
+// modeLine is the line under the prompt's bottom rule: the permission
+// mode and the key that changes it, then the other mode line items,
+// and on the right the thread list's hint. It is empty when it has
+// nothing to say.
+func (m *Model) modeLine() string {
+	k := m.opts.Kit
+	hint, urgent := m.dockHint()
+	room := m.width
+	if urgent {
+		// What a kill asks or did is read before the items.
+		hint = k.Truncate(hint, m.width)
+		room = m.width - kit.Width(hint) - statusGaps
+	}
+	parts := fitParts(m.slotParts(m.opts.UI.ModeLine, true), func(p []statusPart) bool {
+		return kit.Width(m.joinParts(texts(p)...)) <= room
+	})
+	left := m.joinParts(texts(parts)...)
+	// Otherwise the hint gives way to the items: whole or not at all.
+	if !urgent && m.width-kit.Width(left)-statusGaps < kit.Width(hint) {
+		hint = ""
+	}
+	if left == "" && hint == "" {
+		return ""
+	}
+	return k.Spread(left, "", hint, m.width)
+}
+
+// texts are the parts' rendered texts.
+func texts(parts []statusPart) []string {
+	out := make([]string, len(parts))
+	for i, p := range parts {
+		out[i] = p.text
+	}
+	return out
+}
+
+// joinParts joins painted parts with the separator, skipping empty ones.
+func (m *Model) joinParts(parts ...string) string {
+	k := m.opts.Kit
+	parts = slices.DeleteFunc(parts, func(s string) bool { return s == "" })
+	return strings.Join(parts, k.Paint(kit.ToneMuted, " "+k.Glyphs().Separator+" "))
 }
 
 // statusLayout joins the parts: the context gauge on the right, the
 // rest in the middle.
 func (m *Model) statusLayout(parts []statusPart) (center, right string) {
-	k := m.opts.Kit
-	sep := k.Paint(kit.ToneMuted, " "+k.Glyphs().Separator+" ")
 	middle := make([]string, 0, len(parts))
 	for _, p := range parts {
 		if p.item == config.StatusContext && p.priority != updatePriority {
@@ -79,7 +134,7 @@ func (m *Model) statusLayout(parts []statusPart) (center, right string) {
 		}
 		middle = append(middle, p.text)
 	}
-	return strings.Join(middle, sep), right
+	return m.joinParts(middle...), right
 }
 
 // statusParts renders every configured item that has something to say,
@@ -103,12 +158,29 @@ func (m *Model) statusParts() []statusPart {
 		}
 		parts = append(parts, statusPart{priority: updatePriority, text: hint})
 	}
-	for _, slot := range m.opts.UI.StatusBar {
+	return append(parts, m.slotParts(m.opts.UI.StatusBar, false)...)
+}
+
+// slotParts renders the slots that have something to say. On the mode
+// line the permissions item reads as a mode, with the key that changes
+// it.
+func (m *Model) slotParts(slots []config.StatusSlot, mode bool) []statusPart {
+	k := m.opts.Kit
+	parts := make([]statusPart, 0, len(slots))
+	for _, slot := range slots {
 		text, tone := m.statusItem(slot.Item)
 		if text == "" {
 			continue
 		}
-		parts = append(parts, statusPart{item: slot.Item, priority: slot.Priority, text: k.Paint(tone, text)})
+		part := statusPart{item: slot.Item, priority: slot.Priority, text: k.Paint(tone, text)}
+		if mode && slot.Item == config.StatusPermissions {
+			// The mode leads, dim while tools ask first and in the
+			// danger tone once nothing asks; the key that changes it
+			// goes before the mode does.
+			part.short = k.Paint(tone, k.Glyphs().Thread.Mode+" "+text)
+			part.text = part.short + " " + k.Paint(kit.ToneDim, fmt.Sprintf(m.opts.Text.ModeHint, m.keyName(ActPermissions)))
+		}
+		parts = append(parts, part)
 	}
 	return parts
 }

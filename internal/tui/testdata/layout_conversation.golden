@@ -4,9 +4,6 @@
 
 
 
-
-
-
 // ready. type a prompt, or / for commands.
 
 > rename Session.Close to Shutdown everywhere
@@ -15,4 +12,7 @@ On it. I will survey the packages that call Close, then edit
 each one in a small agent and run the tests.
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

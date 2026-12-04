@@ -113,16 +113,12 @@
   "background": [
     "ctrl+g"
   ],
-  "dock": [
-    "ctrl+l"
-  ],
-  "dock_collapse": [
-    "alt+l"
-  ],
   "dock_kill": [
     "ctrl+k"
-  ]
-,
+  ],
+  "permissions": [
+    "shift+tab"
+  ],
   "views": {
     "swarms": [
       "s"

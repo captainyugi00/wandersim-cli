@@ -1,8 +1,5 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
-
-// ready. type a prompt, or / for commands.
-
 > hi
 
 Let me
@@ -15,4 +12,7 @@ no API key set · nothing ran · ctrl+r to retry
 │ https://wandersim.lol/login?mode=sign-up.
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

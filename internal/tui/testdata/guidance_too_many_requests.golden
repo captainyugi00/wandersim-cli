@@ -1,9 +1,6 @@
 > wandersim             refactor session     glm-5.3-abliterated
 ----------------------------------------------------------------
 
-
-// ready. type a prompt, or / for commands.
-
 > hi
 
 Let me
@@ -15,4 +12,7 @@ wandersim api · 429 too_many_requests · ctrl+r to retry
 │ for some to finish, or run fewer agents.
 ----------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
+----------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                        
  WANDERSIM        api · no key · effort medium          ctx 12% 

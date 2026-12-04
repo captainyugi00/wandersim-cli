@@ -1,6 +1,6 @@
-200 | WANDERSIM    glm-5.3-abliterated · api · key ws_…abcd · effort high · asks write/exec/net · wandersim-cli · git:feat/174-status-bar · 2 queued · swarms 1 · agents 12 · cmds 3 · $0.00421      ctx 42% |
-120 | WANDERSIM glm-5.3-abliterated · api · key ws_…abcd · effort high · 2 queued · swarms 1 · agents 12 · cmds 3    ctx 42% |
- 80 | WANDERSIM    api · effort high · 2 queued · swarms 1 · agents 12       ctx 42% |
- 64 | WANDERSIM  api · effort high · 2 queued · swarms 1     ctx 42% |
+200 | WANDERSIM                glm-5.3-abliterated · api · key ws_…abcd · effort high · theme forest · wandersim-cli · git:feat/174-status-bar · 2 queued · 12.3k tokens · $0.00421                  ctx 42% |
+120 | WANDERSIM    glm-5.3-abliterated · api · key ws_…abcd · effort high · git:feat/174-status-bar · 2 queued       ctx 42% |
+ 80 | WANDERSIM        api · key ws_…abcd · effort high · 2 queued           ctx 42% |
+ 64 | WANDERSIM api · key ws_…abcd · effort high · 2 queued  ctx 42% |
  40 | WANDERSIM   api · 2 queued     ctx 42% |
  24 | WANDERSIM      ctx 42% |

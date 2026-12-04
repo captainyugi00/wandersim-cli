@@ -5,16 +5,12 @@
 
 
 
-
-
-
-
-
-
-
-
 // ready. type a prompt, or / for commands.
 --------------------------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
- WANDERSIM glm-5.3-abliterated · api · no key · effort medium · cmds 2  ctx 12% 
-// running cmds 2                                         folded · alt+l unfolds
+--------------------------------------------------------------------------------
+
+⏵⏵ asks write/exec (shift+tab to change)                                        
+
+  ● main
+ WANDERSIM  glm-5.3-abliterated · api · key ws_…abcd · effort medium    ctx 12% 
