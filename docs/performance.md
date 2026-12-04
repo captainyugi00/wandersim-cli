@@ -14,6 +14,7 @@ Targets the middleware must hold. Measured results are below.
 | frame during a long live turn (200 entries, open thinking, 40 tool calls), 200×50 | < 1 ms per tick; deltas coalesce to one redraw a frame |
 | live page view, one browser action on the update loop | < 1 ms (decoding the screenshot happens off the loop) |
 | swarm world frame, 1 000 agents, 120×40 | < 1 ms (the frame budget at `world.fps` 12 is 83 ms) |
+| welcome hero frame, 200×12 | < 1 ms (the frame budget at `ui.fps` 30 is 33 ms) |
 | 1 000 queued agents, mock provider | goroutines bounded by config, heap < 64 MB |
 | 1 000-agent swarm with a worktree per writing agent | same, and no worktree left behind |
 | concurrent reads of one file | one disk read (single-flight) |
@@ -94,7 +95,8 @@ would take minutes. Numbers are from the CI budget job (ubuntu-latest).
 | `tui.BenchmarkView500`: one full shell frame with a 500-message transcript, 120×40 | 78 µs, 175 allocs | #19 |
 | `tui.BenchmarkFrameLongTurn`: one frame of a long live turn at 200×50 (200 earlier entries, 60 paragraphs of open thinking, 40 tool calls, a markdown answer), View after every message as Bubble Tea runs it. Before → after #200, measured on main after #192 (#205 later added about 0.1 ms of chrome per View) | tick: 1.4 ms → 0.22 ms (3 910 → 475 allocs); one thinking delta and the tick: 3.0–3.4 ms → 0.39 ms; 8 thinking deltas and the tick: 13.7 ms → 1.6 ms; one answer delta and the tick: 2.5 ms → 0.31 ms; 8 answer deltas and the tick: 11.4 ms → 1.3 ms | #200 |
 | `markdown.BenchmarkStreamToken`: append one streamed word to a long markdown answer (headings, lists, a table, a quote, a highlighted code window) and re-render it, width 48 | 22 µs and 108 allocs per token at 5 KB; 31 µs and 110 allocs at 20 KB | #140 |
-| `wordmark.BenchmarkFrame`: render one splash frame | 0.27 ms | #9 |
+| `wordmark.BenchmarkFrame`: one hero frame on a 200×12 grid (field, words, glitch) painted into 12 row strings in theme shades | 63 µs, 12 allocs (one per row) | #9, #207 |
+| `tui.BenchmarkHeroTick`: one hero tick on the welcome screen, 200×50, and the whole screen drawn | 0.28 ms, 425 allocs | #207 |
 | `tui.BenchmarkPagePane`: add one browser frame, render the page pane in theme shades and draw the screen, 120×40 | 0.17 ms, 321 allocs | #59 |
 | `tui.BenchmarkPrepareShot`: decode a 320×200 PNG screenshot and reduce it, off the update loop | 1.4 ms, 20 allocs | #59 |
 | `pixel.BenchmarkReduceScreenshot`: reduce a 1280×800 screenshot to 240×150 luminance pixels | 7.1 ms, 2 allocs | #59 |

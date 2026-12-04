@@ -11,6 +11,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/wordmark"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -103,6 +104,9 @@ type Options struct {
 	Editor []string
 	// Dock feeds the thread list under the mode line; nil hides it.
 	Dock DockSource
+	// Hero makes the site's animated wordmark shown above the welcome
+	// lines of an empty session; nil shows none.
+	Hero func() *wordmark.Hero
 	// Warnings are shown once, under the welcome line.
 	Warnings []string
 	// Now is the clock for motion; nil means time.Now.
@@ -177,6 +181,8 @@ type Model struct {
 	dock dock
 	// page is the live page view.
 	page pageView
+	// hero is the welcome screen's wordmark, if any.
+	hero *heroEntry
 }
 
 // Fixed rows around the transcript: header, rule, rule, status bar.
@@ -202,6 +208,9 @@ func New(opts Options) *Model {
 // welcome greets the user, warning that nothing runs until /login when
 // no key is set.
 func (m *Model) welcome() {
+	if m.hero = m.newHero(); m.hero != nil {
+		m.transcript.Append(m.hero)
+	}
 	m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Welcome, Tone: kit.ToneMuted})
 	if m.info.NoKey {
 		text := fmt.Sprintf(m.opts.Text.WelcomeLogin, m.opts.KeyEnv, m.opts.Links.SignUp)
@@ -211,8 +220,18 @@ func (m *Model) welcome() {
 
 type caretTick struct{ gen int }
 
-// Init starts the caret blink.
-func (m *Model) Init() tea.Cmd { return tea.Batch(m.tick(), m.listenPages(), m.watchDock()) }
+// Init starts the caret blink and the hero's ticks.
+func (m *Model) Init() tea.Cmd {
+	return tea.Batch(m.tick(), m.listenPages(), m.watchDock(), m.heroTicks())
+}
+
+// heroTicks starts the animation ticks for a moving hero.
+func (m *Model) heroTicks() tea.Cmd {
+	if m.hero == nil || m.hero.frozen {
+		return nil
+	}
+	return m.startTicks()
+}
 
 // listenPages waits for the next browser frames, if browsing is wired.
 func (m *Model) listenPages() tea.Cmd {
@@ -243,6 +262,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	model, cmd := m.handle(msg)
 	m.layoutDock()
 	m.layoutPage()
+	if hero := m.layoutHero(); hero != nil {
+		cmd = tea.Batch(cmd, hero)
+	}
 	return model, cmd
 }
 
@@ -707,7 +729,8 @@ func (m *Model) header() string {
 	if model == "" {
 		model = m.opts.Text.NoModel
 	}
-	left := k.Wordmark(m.opts.Text.Name, false)
+	// The site's header mark, its block caret blinking with the prompt's.
+	left := k.Wordmark(m.opts.Text.Name, m.caretOn)
 	right := k.Paint(kit.ToneStrong, model)
 	if m.info.Backend == BackendMock {
 		// Scripted answers must never pass for real ones.

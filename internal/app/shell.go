@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"math"
+	"math/rand/v2"
 	"os"
 	"path/filepath"
 	"slices"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/markdown"
+	"github.com/captainyugi00/wandersim-cli/internal/brand/wordmark"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -123,6 +125,10 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		return nil, err
 	}
 	lexicon, err := markdown.LoadLexicon(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	hero, err := wordmark.Load(assets.FS())
 	if err != nil {
 		return nil, err
 	}
@@ -296,6 +302,9 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		Editor:   editor(cfg.Prompts, os.Getenv),
 		Markdown: markdown.New(lexicon, cfg.UI.TabWidth),
 		Warnings: d.Warnings,
+		Hero: func() *wordmark.Hero {
+			return wordmark.New(hero, rand.New(rand.NewPCG(rand.Uint64(), rand.Uint64()))) //nolint:gosec // visual noise, not a secret
+		},
 	})
 	return &shell{model: m, rt: rt, trees: trees, runner: route, runs: mgr, close: closeAll}, nil
 }

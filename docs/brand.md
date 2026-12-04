@@ -60,15 +60,53 @@ hierarchy comes from weight (bold), inversion and dimming, not size.
 | receipt: key/value rows, dashed rule, bold total | `kit.Receipt` |
 | `+` bullets | `kit.List` |
 | footer: inverted `WANDERSIM` · centered stats · `© 2026` | `kit.StatusBar` |
-| hero: the word drawn with density glyphs (`@#$%&8*`) over a scrambling character field | `wordmark` splash |
+| hero (`AsciiField`): a drifting glyph field; `wandersim`, `abliterated`, `uncensored` swept in by a bright scramble edge and drawn in dense glyphs (`@#%&$80`) | `wordmark.Hero`, above the welcome lines |
+
+## Hero
+
+`internal/brand/wordmark` ports the site's `AsciiField` cell for cell;
+every number lives in `internal/assets/data/wordmark.json`. One
+terminal cell is one cell of the site's grid.
+
+- **Word mask.** Each word is drawn in Geist ExtraBold, the site's
+  font (`internal/assets/data/fonts`, SIL OFL 1.1, license beside it),
+  with `golang.org/x/image/font/opentype` onto a canvas of 8×16-pixel
+  cells, a terminal cell's shape. A cell belongs to the word when the
+  alpha at its center is above 120/255. The word is centered, its em
+  box's middle at 0.4 of the height, sized to 0.88 of the width as on
+  the site. The site also caps the size at 0.36 of the height, for a
+  hero about 50 rows tall; the terminal hero is 12 rows, so the cap is
+  1.2 of the height (`mask.height_fill`), which keeps the word legible.
+  Masks are cached per size and rebuilt on resize.
+- **Field.** Every cell holds a random glyph from the site's table,
+  re-randomized with chance .004 per frame, at intensity
+  `.02 + .3·s³` of the site's two-sine wave `s(x, y, t)`.
+- **Timeline.** After .3 s each word sweeps in left to right over 1.4 s
+  behind a two-column scramble edge, then holds until 4.2 s; the
+  previous word stays where the edge has not reached. Before the first
+  sweep the first word shows as a dim preview.
+- **Glitch.** Every 1.2–3.6 s a band of 3–8 rows shifts 3–16 columns
+  for .12–.24 s, 1.25× brighter, a quarter of its cells scrambled.
+- **Shades.** Intensity is cut into 16 levels, painted as 16 mixes of
+  the theme's foreground into its background; levels 12 and up are
+  bold, so the word still reads where the terminal has no color. The
+  terminal's color profile downsamples the shades.
+- **Where.** An empty session shows the hero above the welcome lines,
+  `ui.hero.rows` tall (fewer on a short terminal, hidden under
+  `ui.hero.min_rows`), across the transcript's width. Frames are
+  computed on the shell's animation ticks (`ui.fps`, 30 as on the site)
+  and View only reads the last one. When the first prompt is sent, the
+  hero freezes on its frame and scrolls away with the transcript, and
+  the ticks stop. `/clear` brings it back. With `ui.animations` off it
+  shows the site's reduced-motion frame, t = 6 s, and never ticks.
 
 ## Motion
 
-- Caret: hard blink, 1.1 s period, no easing.
+- Caret: hard blink, 1.1 s period, no easing. The header's `> wandersim▮`
+  blinks with the prompt's caret.
 - `rise`: elements enter from 10 px below with fade. In the terminal: new
   lines enter one row low and dim, then settle.
-- Hero: the glyph field re-scrambles continuously; letters keep their
-  density shape.
+- Hero: see above.
 - Default transition: 150 ms, cubic-bezier(.4, 0, .2, 1).
 
 ## Voice

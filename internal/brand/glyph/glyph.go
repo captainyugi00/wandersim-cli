@@ -76,11 +76,9 @@ type Set struct {
 	Rule        string `json:"rule"`
 	Box         Box    `json:"box"`
 	Diff        Diff   `json:"diff"`
-	// RampDense and RampLight are the density ramps of the site's hero:
-	// the word is drawn in dense glyphs over a field of light ones.
-	// Spinners cycle through the dense ramp.
+	// RampDense is a density ramp of dense glyphs that spinners cycle
+	// through. (The hero's glyphs live in wordmark.json.)
 	RampDense string `json:"ramp_dense"`
-	RampLight string `json:"ramp_light"`
 	// HalfBlock is the upper half block the pixel renderer draws two
 	// pixels per cell with. A space means the terminal cannot show it:
 	// each cell then shows its upper pixel only.

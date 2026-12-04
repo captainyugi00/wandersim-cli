@@ -69,6 +69,11 @@
       "entry_gap": 1,
       "block_gap": 1,
       "min_transcript_rows": 6
+    },
+    "hero": {
+      "rows": 12,
+      "min_rows": 6,
+      "keep_rows": 4
     }
   },
   "runtime": {
