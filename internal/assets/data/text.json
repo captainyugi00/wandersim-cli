@@ -12,7 +12,7 @@
   "status_update": "%s available · /update installs it",
   "status_updated": "%s installed · restart to use it",
   "status_api": "api",
-  "status_mock": "mock",
+  "status_mock": "MOCK · scripted answers",
   "status_key": "key %s",
   "status_no_key": "no key",
   "status_asks": "asks %s",
@@ -101,8 +101,9 @@
   "queue_full": "the queue is full at %d · %s drops the last",
   "no_editor": "no editor is set · set $EDITOR or prompts.editor",
   "no_prompt": "%s has no system prompt · /prompts sets one or dismisses this",
-  "no_key": "no wandersim API key · the mock answers · /login signs in",
-  "welcome_login": "// no API key yet: /login signs in to wandersim. until then, a mock answers.",
+  "no_key": "no API key · nothing runs · /login or set %s",
+  "welcome_login": "// no API key: prompts will not run until you sign in. /login signs in, or set %s. no account yet? %s",
+  "header_mock": "MOCK",
   "api": {
     "title": "wandersim api · %d %s",
     "invalid_key": "The API key was refused: it is invalid, or it was re-rolled on the dashboard and the old one stopped working. Run /login with the key from %s.",
@@ -114,6 +115,8 @@
     "model_unavailable": "This model is unavailable right now, even after retrying. /model picks another.",
     "model_error": "The model returned an error: %s",
     "invalid_request": "The API refused the request: %s",
-    "unknown": "The API returned an error: %s"
+    "unknown": "The API returned an error: %s",
+    "no_key_title": "no API key set · nothing ran",
+    "no_key": "No wandersim API key is set, so this prompt did not run and nothing was sent. Run /login and paste your key, or set %s and restart. No account yet? Sign up at %s."
   }
 }

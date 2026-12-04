@@ -1,0 +1,18 @@
+> wandersim             refactor session     glm-5.3-abliterated
+----------------------------------------------------------------
+
+// ready. type a prompt, or / for commands.
+
+> hi
+
+Let me
+no API key set · nothing ran · ctrl+r to retry
+
+│ ✗ no API key set · nothing ran
+│ No wandersim API key is set, so this prompt did not run and
+│ nothing was sent. Run /login and paste your key, or set
+│ WANDERSIM_API_KEY and restart. No account yet? Sign up at
+│ https://wandersim.lol/login?mode=sign-up.
+----------------------------------------------------------------
+>  ask anything · / for commands · shift+enter for a new line
+ WANDERSIM        api · no key · effort medium          ctx 12% 

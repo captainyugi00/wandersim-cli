@@ -10,7 +10,7 @@
 // ready. type a prompt, or / for commands.
 --------------------------------------------------------------------------------
 >  ask anything · / for commands · shift+enter for a new line
- WANDERSIM   mock · no key · effort medium · swarms 1 · agents 2998     ctx 12% 
+ WANDERSIM   api · no key · effort medium · swarms 1 · agents 2998      ctx 12% 
 // running swarms 1 · agents 2998     ↑↓ · enter opens · ctrl+k stops · esc back
     + s32 L1  edit_file pkg32/a.go                                           32s
     + s33 L1  edit_file pkg33/a.go                                           33s

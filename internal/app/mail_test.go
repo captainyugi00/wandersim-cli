@@ -19,7 +19,7 @@ const mailTokenDelay = 2 * time.Millisecond
 // joins its turn, is recorded in its transcript, the agent answers, and
 // its mailbox is freed when the step ends.
 func TestUserJoinsAStepAgent(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(mailTokenDelay)
 	r := newSwarmRig(t, cfg, false)
 	sub, err := r.rt.events.Subscribe(eventBuffer, nil)

@@ -10,8 +10,11 @@ a Go + Bubble Tea terminal app with an in-process Go middleware that bounds
 and measures every agent action, and a layered agent swarm for multi-step
 coding tasks. All HTTP goes through a shared `wreq` Python sidecar. The
 wandersim API (OpenAI-compatible, `internal/adapters/wandersim`) answers
-when a key is set (`/login`, or `WANDERSIM_API_KEY`); without a key a scripted mock provider
-drives the UI, chosen per call (docs/adr/0006). Tests never need a key.
+with a key (`/login`, or `WANDERSIM_API_KEY`); without one every turn fails
+loudly with an error card, never falling back to the mock (docs/adr/0008).
+The scripted mock provider runs only with `api.provider: "mock"`, shown as
+MOCK on screen. Tests never need a key: they set the mock explicitly
+(`mockConfig()` in `internal/app`).
 
 ## Commands
 
@@ -102,4 +105,4 @@ The `flow` workflow rejects PRs that break these conventions.
 - Bubble Tea `View()` must be pure. Animation advances only on tick
   messages, and ticks stop when nothing animates.
 - The sidecar is optional at dev time: without Python + `wreq` installed,
-  the mock provider still runs the full UI.
+  `WANDERSIM_API__PROVIDER=mock` still runs the full UI on the mock.

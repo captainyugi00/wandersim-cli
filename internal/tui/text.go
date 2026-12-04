@@ -139,10 +139,14 @@ type Text struct {
 	NoEditor string `json:"no_editor"`
 	// NoPrompt is the banner shown while the model has no system prompt.
 	NoPrompt string `json:"no_prompt"`
-	// NoKey is the banner shown while the mock answers because no API
-	// key is set; WelcomeLogin follows the welcome then.
+	// NoKey is the banner shown while no API key is set and so nothing
+	// runs (the key variable); WelcomeLogin follows the welcome then
+	// (the key variable, the sign-up page).
 	NoKey        string `json:"no_key"`
 	WelcomeLogin string `json:"welcome_login"`
+	// HeaderMock marks the header while the scripted mock answers, so
+	// nobody mistakes its answers for real ones.
+	HeaderMock string `json:"header_mock"`
 	// API is the guidance for errors from the wandersim API.
 	API APIText `json:"api"`
 }

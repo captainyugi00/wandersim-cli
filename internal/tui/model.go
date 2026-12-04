@@ -32,10 +32,11 @@ type Info struct {
 	// NoPrompt is set while the model runs without a system prompt and
 	// the user has not dismissed the warning; a banner says so.
 	NoPrompt bool
-	// NoKey is set while the mock answers because no API key is set; a
-	// banner points at /login.
+	// NoKey is set while the wandersim API should answer but no API key
+	// is set, so no turn runs; a banner points at /login.
 	NoKey bool
-	// Backend is which provider answers; Key is the API key, which only
+	// Backend is which provider answers: the mock shows a MOCK marker in
+	// the header and the status bar. Key is the API key, which only
 	// ever shows redacted.
 	Backend Backend
 	Key     domain.APIKey
@@ -83,6 +84,9 @@ type Options struct {
 	Text Text
 	// Links are the wandersim pages the API error guidance points at.
 	Links config.Links
+	// KeyEnv is the environment variable that holds the API key
+	// (api.key_env), which the no-key banner and card name.
+	KeyEnv string
 	// Runner answers submitted prompts. Without one, prompts are only
 	// echoed into the transcript.
 	Runner Runner
@@ -197,11 +201,13 @@ func New(opts Options) *Model {
 	return m
 }
 
-// welcome greets the user, suggesting /login when no key is set.
+// welcome greets the user, warning that nothing runs until /login when
+// no key is set.
 func (m *Model) welcome() {
 	m.transcript.Append(&NoticeEntry{Text: m.opts.Text.Welcome, Tone: kit.ToneMuted})
 	if m.info.NoKey {
-		m.transcript.Append(&NoticeEntry{Text: m.opts.Text.WelcomeLogin, Tone: kit.ToneMuted})
+		text := fmt.Sprintf(m.opts.Text.WelcomeLogin, m.opts.KeyEnv, m.opts.Links.SignUp)
+		m.transcript.Append(&NoticeEntry{Text: text, Tone: kit.ToneDanger})
 	}
 }
 
@@ -657,14 +663,19 @@ func (m *Model) header() string {
 	}
 	left := k.Wordmark(m.opts.Text.Name, false)
 	right := k.Paint(kit.ToneStrong, model)
-	center := k.Paint(kit.ToneMuted, session)
-	if m.info.Goal != "" {
-		// The goal takes what room the bar has; it is cut, not dropped.
-		// The center is centered, so the wider side bounds it on both.
-		room := m.width - 2*max(kit.Width(left), kit.Width(right)) - headerGap
-		center = k.Truncate(k.Paint(kit.ToneMuted, fmt.Sprintf(m.opts.Text.HeaderGoal, m.info.Goal)), max(0, room))
+	if m.info.Backend == BackendMock {
+		// Scripted answers must never pass for real ones.
+		right = k.Paint(kit.ToneDanger, m.opts.Text.HeaderMock) + " " + right
 	}
-	return fitBar(left, center, right, m.width, k.Spread)
+	center := session
+	if m.info.Goal != "" {
+		center = fmt.Sprintf(m.opts.Text.HeaderGoal, m.info.Goal)
+	}
+	// The center takes what room the bar has; it is cut, not dropped,
+	// so it never runs into the sides (the MOCK marker widens the
+	// right one). It is centered, so the wider side bounds it on both.
+	room := m.width - 2*max(kit.Width(left), kit.Width(right)) - headerGap
+	return fitBar(left, k.Truncate(k.Paint(kit.ToneMuted, center), max(0, room)), right, m.width, k.Spread)
 }
 
 // noPromptLine is the banner above the prompt while the model runs
@@ -676,13 +687,13 @@ func (m *Model) noPromptLine() string {
 	return m.banner(fmt.Sprintf(m.opts.Text.NoPrompt, m.info.Model))
 }
 
-// noKeyLine is the banner above the prompt while the mock answers
-// because no API key is set.
+// noKeyLine is the banner above the prompt while no API key is set and
+// so nothing runs.
 func (m *Model) noKeyLine() string {
 	if !m.info.NoKey {
 		return ""
 	}
-	return m.banner(m.opts.Text.NoKey)
+	return m.banner(fmt.Sprintf(m.opts.Text.NoKey, m.opts.KeyEnv))
 }
 
 // banner is a warning line above the prompt.

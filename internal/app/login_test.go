@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
@@ -25,21 +24,91 @@ import (
 // four characters may ever show.
 const leakedSecret = "ws_neverprintthis0451"
 
-// TestKeyNeverLeaks runs a turn, signs in through the wired shell, has
-// a key refused, and signs out, then searches the screen, every bus
-// event, the journal and every file the CLI wrote for the key.
-func TestKeyNeverLeaks(t *testing.T) {
+// keylessShell is a shell on the default provider, wandersim, with no
+// API key, whose API transport is api: nothing reaches the network.
+func keylessShell(t *testing.T, d dirs, api ports.Transport) *shell {
+	t.Helper()
 	cfg := config.Defaults()
 	cfg.UI.Animations = false
-	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
 	t.Setenv(cfg.API.KeyEnv, "")
-	ctx := context.Background()
-	d := testDirs(t)
-	sh, err := newShell(ctx, cfg, d)
+	sh, err := newShell(context.Background(), cfg, d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer sh.close()
+	t.Cleanup(sh.close)
+	lazy := sh.rt.transport.(*lazyTransport)
+	lazy.once.Do(func() { lazy.tr = api })
+	return sh
+}
+
+// typeLine is the key presses that type s and press enter.
+func typeLine(s string) []tea.Msg {
+	var out []tea.Msg
+	for _, ch := range s {
+		out = append(out, tea.KeyPressMsg(tea.Key{Code: ch, Text: string(ch)}))
+	}
+	return append(out, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
+}
+
+// TestNoKeyRunsNothing types a chat prompt and an agentic one into a
+// shell with no API key: each fails at once with the no-key card, no
+// request is sent, no consent card comes up, no swarm starts, and
+// nothing is written to the session. The startup banner, welcome and
+// status bar say so first.
+func TestNoKeyRunsNothing(t *testing.T) {
+	api := &slowAPI{}
+	sh := keylessShell(t, testDirs(t), api)
+	m := sh.model
+	m.Update(tea.WindowSizeMsg{Width: 120, Height: 50})
+	start := strings.Join(strings.Fields(ansi.Strip(m.View().Content)), " ")
+	for _, want := range []string{"no API key · nothing runs · /login or set WANDERSIM_API_KEY", "prompts will not run", "no key"} {
+		if !strings.Contains(start, want) {
+			t.Fatalf("startup lacks %q:\n%s", want, ansi.Strip(m.View().Content))
+		}
+	}
+	if strings.Contains(start, "MOCK") {
+		t.Fatal("no mock marker: the mock is not answering")
+	}
+	r := teaexec.New(t, m, nil)
+	for _, prompt := range []string{"hello there", "refactor the session"} {
+		for _, msg := range typeLine(prompt) {
+			r.Send(msg, nil)
+		}
+		s := ansi.Strip(m.View().Content)
+		if strings.Count(s, "no API key set · nothing ran") == 0 || strings.Contains(s, "Run it as a swarm?") {
+			t.Fatalf("%q: want the no-key card and no consent card:\n%s", prompt, s)
+		}
+	}
+	if strings.Count(ansi.Strip(m.View().Content), "so this prompt did not run") != 2 {
+		t.Fatalf("every turn gets the card:\n%s", ansi.Strip(m.View().Content))
+	}
+	if api.calls.Load() != 0 {
+		t.Fatalf("%d requests sent without a key", api.calls.Load())
+	}
+	if runs := sh.rt.roster.Runs(); len(runs) != 0 {
+		t.Fatalf("a swarm started without a key: %+v", runs)
+	}
+	sessions, err := sh.rt.store.List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range sessions {
+		if s.Messages != 0 {
+			t.Fatalf("nothing is recorded for a turn that did not run: %+v", sessions)
+		}
+	}
+}
+
+// TestKeyNeverLeaks has a turn refused without a key, signs in through
+// the wired shell, runs a turn on the API without a restart, has a key
+// refused, and signs out, then searches the screen, every bus event,
+// the journal and every file the CLI wrote for the key.
+func TestKeyNeverLeaks(t *testing.T) {
+	ctx := context.Background()
+	d := testDirs(t)
+	api := &slowAPI{}
+	sh := keylessShell(t, d, api)
+	cfg := sh.rt.cfg
 	events, err := sh.rt.events.Subscribe(math.MaxInt16, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -65,27 +134,28 @@ func TestKeyNeverLeaks(t *testing.T) {
 			look()
 		}
 	}
-	line := func(s string) []tea.Msg {
-		var out []tea.Msg
-		for _, ch := range s {
-			out = append(out, tea.KeyPressMsg(tea.Key{Code: ch, Text: string(ch)}))
-		}
-		return append(out, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
-	}
+	line := typeLine
 
 	if !strings.Contains(ansi.Strip(m.View().Content), "/login") {
 		t.Fatal("with no key, the shell points at /login")
 	}
-	// The turn runs before signing in, so the mock answers it and the
-	// test never reaches the network.
+	// Before signing in the turn is refused and nothing is sent.
 	do(line("hello there")...)
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "no API key set") || api.calls.Load() != 0 {
+		t.Fatalf("without a key: the card, and %d requests:\n%s", api.calls.Load(), s)
+	}
 	do(line("/login")...)
 	do(tea.PasteMsg{Content: leakedSecret}, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))
-	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "signed in · ws_…0451") || strings.Contains(s, "no wandersim API key") {
+	if s := ansi.Strip(m.View().Content); !strings.Contains(s, "signed in · ws_…0451") || strings.Contains(s, "nothing runs") {
 		t.Fatalf("signed in, and the banner went:\n%s", s)
 	}
 	if k, err := sh.rt.keys.APIKey(ctx); err != nil || k.Reveal() != leakedSecret {
 		t.Fatalf("saved %v %v", k, err)
+	}
+	// The next turn goes to the API in the same session: no restart.
+	do(line("hello again")...)
+	if s := ansi.Strip(m.View().Content); api.calls.Load() != 1 || !strings.Contains(s, "api") {
+		t.Fatalf("after /login the turn runs on the API: %d requests\n%s", api.calls.Load(), s)
 	}
 	do(line("/login")...)
 	do(tea.PasteMsg{Content: "ws_wrongkeyvalue7777"}, tea.KeyPressMsg(tea.Key{Code: tea.KeyEnter}))

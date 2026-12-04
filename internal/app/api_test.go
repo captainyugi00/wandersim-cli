@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"errors"
 	"io"
 	"iter"
 	"net/http"
@@ -104,9 +105,12 @@ func streamText(t *testing.T, p ports.Provider) string {
 	return acc.Message("", time.Time{}).Text
 }
 
-// TestProvidersWiring drives the wired provider stack: mock until a key
-// appears, then the API, never more than api.max_concurrent requests
-// in flight however many agents stream at once.
+// TestProvidersWiring drives the wired provider stack: without a key
+// every call fails with ErrNoAPIKey and sends nothing (the mock never
+// stands in); once a key appears the API answers, never more than
+// api.max_concurrent requests in flight however many agents stream at
+// once. With api.provider mock, the mock answers and the API is never
+// called.
 func TestProvidersWiring(t *testing.T) {
 	cfg := config.Defaults()
 	cfg.API.MaxConcurrent = 3
@@ -118,8 +122,18 @@ func TestProvidersWiring(t *testing.T) {
 	api, keys := &slowAPI{}, &settableKeys{}
 	p := providers(cfg, models, scripted, api, keys, upstream.NewGate(cfg.API.MaxConcurrent))
 
-	if got := streamText(t, p); got != "mock" || api.calls.Load() != 0 {
-		t.Fatalf("without a key: %q, %d API calls", got, api.calls.Load())
+	for _, err := range p.Stream(context.Background(), domain.Request{Model: "glm-5.3-flash"}) {
+		if !errors.Is(err, ports.ErrNoAPIKey) {
+			t.Fatalf("without a key: %v, want ErrNoAPIKey", err)
+		}
+	}
+	if api.calls.Load() != 0 {
+		t.Fatalf("without a key: %d API calls", api.calls.Load())
+	}
+	explicit := cfg
+	explicit.API.Provider = domain.ProviderMock
+	if got := streamText(t, providers(explicit, models, scripted, api, keys, upstream.NewGate(1))); got != "mock" || api.calls.Load() != 0 {
+		t.Fatalf("explicit mock: %q, %d API calls", got, api.calls.Load())
 	}
 	keys.key.Store("ws_logged_in_mid_session")
 	if got := streamText(t, p); got != "api" {

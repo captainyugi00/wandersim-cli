@@ -185,8 +185,12 @@ func (s *swarm) close() { _ = s.store.Close() }
 
 // newRouter routes the shell's prompts: agentic ones to the swarm, after
 // the consent card when swarm.ask_first is set; the rest to single.
-// Swarm events carry session()'s ID.
-func newRouter(cfg config.Swarm, sw *swarm, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker intent.Asker) (*router.Router, error) {
+// Swarm events carry session()'s ID. A prompt runs only while ready
+// returns nil: without an API key it fails before anything starts.
+func newRouter(
+	cfg config.Swarm, sw *swarm, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker intent.Asker,
+	ready func(context.Context) error,
+) (*router.Router, error) {
 	lexicon, err := intent.LoadLexicon(assets.FS())
 	if err != nil {
 		return nil, err
@@ -205,7 +209,7 @@ func newRouter(cfg config.Swarm, sw *swarm, mgr *runs.Manager, session func() do
 		Run: func(ctx context.Context, p plan.Plan, run domain.RunID, events router.Publisher) (executor.Result, error) {
 			return sw.executor(session(), run, events).Run(ctx, p)
 		},
-		Runs: mgr, Session: session, Single: single, Text: text,
+		Runs: mgr, Session: session, Single: single, Text: text, Ready: ready,
 	}, nil
 }
 

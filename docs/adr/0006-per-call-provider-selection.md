@@ -1,6 +1,9 @@
 # 0006 · Per-call provider selection and an account-wide request gate
 
-- Status: accepted
+- Status: accepted; the `auto` mode is superseded by
+  [0008](0008-no-key-fails-loudly.md): without a key, calls now fail
+  loudly and the mock answers only when chosen explicitly. Per-call key
+  reads and the request gate stand.
 - Date: 2026-12-04
 - Issue: #155, part of #153
 

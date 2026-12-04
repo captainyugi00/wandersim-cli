@@ -83,6 +83,7 @@ func TestDoctor(t *testing.T) {
 		py         fakePython
 		sidecarErr error
 		keys       ports.KeySource
+		mock       bool
 		code       ExitCode
 		want       []string
 	}{
@@ -90,14 +91,26 @@ func TestDoctor(t *testing.T) {
 			py: fakePython{"python": pinned}, keys: fakeKeys{key: secret}, code: ExitOK,
 			want: []string{"wreq " + pinned, "ws_…cdef", "all required checks passed", "warn  obscura"},
 		},
+		"no key": {
+			py: fakePython{"python": pinned}, keys: fakeKeys{err: ports.ErrNoAPIKey}, code: ExitError,
+			want: []string{"FAIL  api key", "nothing runs without one", "export WANDERSIM_API_KEY", "/login", "wandersim.lol", "1 required check(s) failed"},
+		},
+		"unreadable key": {
+			py: fakePython{"python": pinned}, keys: fakeKeys{err: errors.New("key file: permission denied")}, code: ExitError,
+			want: []string{"FAIL  api key", "permission denied", "1 required check(s) failed"},
+		},
+		"mock without a key": {
+			py: fakePython{"python": pinned}, keys: fakeKeys{err: ports.ErrNoAPIKey}, mock: true, code: ExitOK,
+			want: []string{"warn  api key", "answers are scripted", "all required checks passed"},
+		},
 		"no wreq": {
 			py: fakePython{"python": ""}, sidecarErr: errors.New("Traceback\nModuleNotFoundError: No module named 'wreq'"),
 			keys: fakeKeys{err: ports.ErrNoAPIKey}, code: ExitError,
-			want: []string{"FAIL  wreq", "run wandersim setup", "FAIL  sidecar", "No module named 'wreq'", "export WANDERSIM_API_KEY", "2 required check(s) failed"},
+			want: []string{"FAIL  wreq", "run wandersim setup", "FAIL  sidecar", "No module named 'wreq'", "export WANDERSIM_API_KEY", "3 required check(s) failed"},
 		},
 		"no python": {
 			py: fakePython{}, sidecarErr: errors.New("start python: not found"), keys: fakeKeys{err: ports.ErrNoAPIKey}, code: ExitError,
-			want: []string{"FAIL  python", "install uv", "3 required check(s) failed"},
+			want: []string{"FAIL  python", "install uv", "4 required check(s) failed"},
 		},
 		"other wreq series": {
 			py: fakePython{"python": "9.9.0"}, keys: fakeKeys{key: secret}, code: ExitOK,
@@ -107,7 +120,11 @@ func TestDoctor(t *testing.T) {
 	for name, tc := range tests {
 		t.Run(name, func(t *testing.T) {
 			var out, errOut bytes.Buffer
-			code := testRig(t, tc.py, tc.sidecarErr, tc.keys).run(context.Background(), IO{Out: &out, Err: &errOut})
+			rig := testRig(t, tc.py, tc.sidecarErr, tc.keys)
+			if tc.mock {
+				rig.cfg.API.Provider = domain.ProviderMock
+			}
+			code := rig.run(context.Background(), IO{Out: &out, Err: &errOut})
 			got := out.String()
 			if code != tc.code {
 				t.Fatalf("exit %d, want %d\n%s%s", code, tc.code, got, errOut.String())

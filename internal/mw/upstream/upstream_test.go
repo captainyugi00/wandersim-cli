@@ -170,11 +170,40 @@ func answer(t *testing.T, p ports.Provider) string {
 	return out
 }
 
-func TestAutoSwitchesWhenTheKeyAppears(t *testing.T) {
+// counted is a provider that counts the calls it gets.
+type counted struct {
+	named
+	calls atomic.Int64
+}
+
+func (c *counted) Models(ctx context.Context) ([]domain.Model, error) {
+	c.calls.Add(1)
+	return c.named.Models(ctx)
+}
+
+func (c *counted) Stream(ctx context.Context, req domain.Request) iter.Seq2[domain.Chunk, error] {
+	c.calls.Add(1)
+	return c.named.Stream(ctx, req)
+}
+
+// TestNoKeyFailsLoudly checks the wandersim mode never falls back to the
+// mock: without a key every call fails with ErrNoAPIKey and reaches
+// neither backend, and a key saved mid-session works from the next call.
+func TestNoKeyFailsLoudly(t *testing.T) {
 	k := &keys{}
-	s := NewSwitch(domain.ProviderAuto, k, named("api"), named("mock"))
-	if got := answer(t, s); got != "mock" {
+	api, mock := &counted{named: "api"}, &counted{named: "mock"}
+	s := NewSwitch(domain.ProviderWandersim, k, api, mock)
+	if got := answer(t, s); got != "error: "+ports.ErrNoAPIKey.Error() {
 		t.Fatalf("without a key: %s", got)
+	}
+	if _, err := s.Models(context.Background()); !errors.Is(err, ports.ErrNoAPIKey) {
+		t.Fatalf("models without a key: %v", err)
+	}
+	if err := Ready(context.Background(), domain.ProviderWandersim, k); !errors.Is(err, ports.ErrNoAPIKey) {
+		t.Fatalf("ready without a key: %v", err)
+	}
+	if api.calls.Load() != 0 || mock.calls.Load() != 0 {
+		t.Fatalf("no backend may answer without a key: api %d, mock %d", api.calls.Load(), mock.calls.Load())
 	}
 	k.set("ws_now_logged_in_1234")
 	if got := answer(t, s); got != "api" {
@@ -185,32 +214,34 @@ func TestAutoSwitchesWhenTheKeyAppears(t *testing.T) {
 		t.Fatalf("models %v %v", models, err)
 	}
 	k.set("")
-	if got := answer(t, s); got != "mock" {
+	if got := answer(t, s); got != "error: "+ports.ErrNoAPIKey.Error() {
 		t.Fatalf("after logout: %s", got)
+	}
+	if mock.calls.Load() != 0 {
+		t.Fatal("the mock must never answer in wandersim mode")
 	}
 }
 
-func TestFixedModes(t *testing.T) {
-	k := &keys{}
-	tests := []struct {
-		mode domain.ProviderMode
-		key  domain.APIKey
-		want string
-	}{
-		{domain.ProviderMock, "ws_key_present_1234", "mock"},
-		{domain.ProviderWandersim, "", "api"},
-	}
-	for _, tt := range tests {
-		k.set(tt.key)
-		if got := answer(t, NewSwitch(tt.mode, k, named("api"), named("mock"))); got != tt.want {
-			t.Errorf("%s: %s", tt.mode, got)
+// TestMockOnlyWhenExplicit checks the mock mode answers with or without
+// a key, and never calls the API.
+func TestMockOnlyWhenExplicit(t *testing.T) {
+	for _, key := range []domain.APIKey{"", "ws_key_present_1234"} {
+		k := &keys{}
+		k.set(key)
+		api := &counted{named: "api"}
+		s := NewSwitch(domain.ProviderMock, k, api, named("mock"))
+		if got := answer(t, s); got != "mock" || api.calls.Load() != 0 {
+			t.Errorf("key %v: %s, %d API calls", key, got, api.calls.Load())
+		}
+		if err := Ready(context.Background(), domain.ProviderMock, k); err != nil {
+			t.Errorf("mock is always ready: %v", err)
 		}
 	}
 }
 
 func TestKeySourceFailureSurfaces(t *testing.T) {
 	broken := errors.New("key file unreadable")
-	s := NewSwitch(domain.ProviderAuto, &keys{err: broken}, named("api"), named("mock"))
+	s := NewSwitch(domain.ProviderWandersim, &keys{err: broken}, named("api"), named("mock"))
 	if got := answer(t, s); got != "error: "+broken.Error() {
 		t.Fatal(got)
 	}

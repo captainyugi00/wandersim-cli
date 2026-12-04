@@ -30,7 +30,7 @@ func (n agree) Consent(context.Context, intent.Question) (intent.Answer, error) 
 // real swarm of the chosen size and streams its progress; chat stays
 // with the single agent.
 func TestRouterRunsTheSwarm(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	r := newSwarmRig(t, cfg, false)
 	single := &chatOnly{}
@@ -39,7 +39,7 @@ func TestRouterRunsTheSwarm(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(mgr.Close)
-	route, err := newRouter(cfg.Swarm, r.sw, mgr, func() domain.SessionID { return "main-session" }, single, agree(6))
+	route, err := newRouter(cfg.Swarm, r.sw, mgr, func() domain.SessionID { return "main-session" }, single, agree(6), nil)
 	if err != nil {
 		t.Fatal(err)
 	}

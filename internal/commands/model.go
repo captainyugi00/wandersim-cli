@@ -29,13 +29,16 @@ type Picker struct {
 }
 
 // Model switches the model: directly with an id, or from a picker over
-// the catalogue, grouped by family, with tag chips and price bars.
-func Model(host ModelHost, p Picker) Command {
+// the catalogue, grouped by family, with tag chips and price bars. While
+// unverified reports true (no API key, so the API's model list cannot
+// be read) the picker says the list is the embedded catalogue,
+// unverified; a nil unverified never says so.
+func Model(host ModelHost, p Picker, unverified func() bool) Command {
 	return Func{N: ModelName, F: func(ctx context.Context, spec Spec, inv Invocation) Outcome {
 		if id := inv.Arg(spec, "id"); id != "" {
 			return setModel(ctx, host, spec, domain.ModelID(id))
 		}
-		v := &modelPicker{host: host, spec: spec, pick: p}
+		v := &modelPicker{host: host, spec: spec, pick: p, unverified: unverified != nil && unverified()}
 		v.refilter()
 		v.Sel = max(0, slices.IndexFunc(v.shown, func(m domain.Model) bool { return m.ID == host.Model().ID }))
 		return Open{View: v}
@@ -54,6 +57,9 @@ type modelPicker struct {
 	host ModelHost
 	spec Spec
 	pick Picker
+	// unverified marks the list as the embedded catalogue, not checked
+	// against the API.
+	unverified bool
 	list
 	shown []domain.Model
 	// first maps rendered lines to items, from the latest render.
@@ -124,6 +130,9 @@ func (v *modelPicker) Lines(k *kit.Kit, width int) []string {
 		head += " " + k.Paint(kit.ToneText, v.filter) + k.Caret(true)
 	}
 	out := []string{k.Truncate(head, width)}
+	if v.unverified {
+		out = append(out, k.Truncate(k.Paint(kit.ToneDanger, "  "+v.spec.Msg("unverified")), width))
+	}
 	v.items = map[int]int{}
 	if len(v.shown) == 0 {
 		return append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("empty", v.filter)))

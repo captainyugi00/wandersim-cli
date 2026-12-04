@@ -18,7 +18,7 @@ import (
 // groups each run's agents apart; a third run past swarm.max_runs is
 // refused while they run.
 func TestConcurrentRuns(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.Mock.TokenDelay = config.Duration(stressTokenDelay)
 	cfg.Swarm.MaxRuns = 2
 	cfg.Worktree.MaxActive = cfg.Swarm.MaxRuns + 1

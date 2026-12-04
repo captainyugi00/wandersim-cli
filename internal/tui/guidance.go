@@ -6,6 +6,7 @@ import (
 
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 )
 
 // APIText is the guidance shown when the wandersim API refuses a call,
@@ -24,6 +25,10 @@ type APIText struct {
 	ModelError          string `json:"model_error"`
 	InvalidRequest      string `json:"invalid_request"`
 	Unknown             string `json:"unknown"`
+	// NoKeyTitle heads the card for a turn refused because no API key
+	// is set; NoKey says what to do (the key variable, the sign-up page).
+	NoKeyTitle string `json:"no_key_title"`
+	NoKey      string `json:"no_key"`
 }
 
 // GuidanceEntry is a card that says what an API error means and what
@@ -44,13 +49,17 @@ func (e *GuidanceEntry) Lines(k *kit.Kit, width int) []string {
 // Version implements Entry; a card never changes.
 func (e *GuidanceEntry) Version() uint64 { return 0 }
 
-// guidance returns the card for err, if it is an API error.
+// guidance returns the card for err, if it is an API error or a call
+// refused because no API key is set.
 func (m *Model) guidance(err error) (*GuidanceEntry, bool) {
+	t, links := m.opts.Text.API, m.opts.Links
+	if errors.Is(err, ports.ErrNoAPIKey) {
+		return &GuidanceEntry{Title: t.NoKeyTitle, Body: fmt.Sprintf(t.NoKey, m.opts.KeyEnv, links.SignUp)}, true
+	}
 	var api *domain.APIError
 	if !errors.As(err, &api) {
 		return nil, false
 	}
-	t, links := m.opts.Text.API, m.opts.Links
 	code := api.Code.String()
 	if api.Raw != "" {
 		code = api.Raw

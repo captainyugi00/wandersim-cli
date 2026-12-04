@@ -70,3 +70,7 @@ After a release, on a clean machine (or the `installers` CI job):
 curl -fsSL https://raw.githubusercontent.com/captainyugi00/wandersim-cli/main/scripts/install.sh | sh
 wandersim doctor
 ```
+
+On a machine without an API key, the `api key` check fails and doctor
+exits 1 by design; set `WANDERSIM_API_KEY` (or
+`WANDERSIM_API__PROVIDER=mock`) to check the rest.

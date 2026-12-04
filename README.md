@@ -10,11 +10,14 @@ The command-line agent for [wandersim](https://wandersim.lol): one binary, a
 resource-bounded Go middleware under every agent, and layered agent swarms that
 slice a task into small, self-verified steps.
 
-> Status: the shell and middleware run end to end. With an API key,
-> answers come from the wandersim API; without one, a scripted mock
-> provider answers.
+> Status: the shell and middleware run end to end against the wandersim
+> API. You need an API key: without one, nothing runs.
 
 ## API key
+
+The first run needs a key. Until one is set, the shell says so in red
+and every prompt fails with a card pointing at `/login`; nothing is
+sent, and no fake answer stands in.
 
 Create a key on [wandersim.lol](https://wandersim.lol), then run
 `/login` in the CLI and paste it: the key is checked with the API and
@@ -27,10 +30,13 @@ $env:WANDERSIM_API_KEY = "ws_..."       # Windows PowerShell
 ```
 
 The key is read on every model call, never logged and never stored in
-the config. Without one the CLI runs on the mock provider. Settings
+the config, so `/login` works from the next prompt without a restart.
+`wandersim doctor` fails while no key is set. Settings
 (`WANDERSIM_API__<KEY>` or `api` in `~/.wandersim/config.json`):
-`api.provider` is `auto` (default: the API when a key is set, else the
-mock), `wandersim` or `mock`; `api.max_concurrent` (default 8, the
+`api.provider` is `wandersim` (default) or `mock`, scripted answers for
+tests, demos and screenshots, marked MOCK on screen and never used
+unless you set it (the old `auto` value is refused at load:
+[ADR 0008](docs/adr/0008-no-key-fails-loudly.md)); `api.max_concurrent` (default 8, the
 account limit) bounds requests in flight across every agent;
 `api.max_tokens` caps one answer. Networking runs through a Python
 sidecar that [`wandersim setup`](#the-network-sidecar) installs for you.
@@ -136,8 +142,10 @@ real sidecar handshake, obscura for the browser tools, the API key in
 redacted form, the state directory) with a hint for anything to fix,
 and exits non-zero if a required check fails.
 
-Then set your [API key](#api-key); `wandersim doctor` shows whether one
-is set (redacted), never the key itself.
+Then set your [API key](#api-key): until you do, the API key check
+fails (with `api.provider` set to `mock` it only warns that answers are
+scripted). `wandersim doctor` shows the key redacted, never the key
+itself.
 
 ### Verify a release
 

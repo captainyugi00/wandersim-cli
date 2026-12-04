@@ -37,23 +37,28 @@ func TestStatusFacts(t *testing.T) {
 	reg.Start("r1/a1", "go test ./...", "", nil)
 	f := statusFacts{
 		workspace: filepath.Join("home", "me", "wandersim-cli"), roster: swarmRoster(t), procs: reg,
-		backend: apiBackend{mode: domain.ProviderAuto, keys: noKeys()},
+		backend: apiBackend{mode: domain.ProviderWandersim, keys: noKeys()},
 		theme:   func() string { return "forest" },
 	}
 	var in tui.Info
 	f.fill(&in)
-	if in.Workspace != "wandersim-cli" || in.Theme != "forest" || in.Backend != tui.BackendMock || !in.Key.Empty() {
+	if in.Workspace != "wandersim-cli" || in.Theme != "forest" || in.Backend != tui.BackendAPI || !in.Key.Empty() {
 		t.Fatalf("info = %+v", in)
 	}
 	if in.Agents != 2 || in.Swarms != 1 || in.Commands != 1 {
 		t.Fatalf("running: %d agents in %d swarms and %d commands, want 2 in 1 and 1", in.Agents, in.Swarms, in.Commands)
 	}
-	key := apiBackend{mode: domain.ProviderAuto, keys: testKey("ws_live_0123456789")}
+	key := apiBackend{mode: domain.ProviderWandersim, keys: testKey("ws_live_0123456789")}
 	if key.Backend() != tui.BackendAPI || key.Key().String() != "ws_…6789" {
-		t.Fatalf("auto with a key: %s, key %s", key.Backend(), key.Key())
+		t.Fatalf("wandersim with a key: %s, key %s", key.Backend(), key.Key())
 	}
-	if (apiBackend{mode: domain.ProviderWandersim, keys: noKeys()}).Backend() != tui.BackendAPI {
-		t.Fatal("wandersim mode always names the API")
+	for _, k := range []testKey{noKeys(), "ws_live_0123456789"} {
+		if (apiBackend{mode: domain.ProviderMock, keys: k}).Backend() != tui.BackendMock {
+			t.Fatal("mock mode always names the mock, key or not")
+		}
+	}
+	if !noKey(context.Background(), domain.ProviderWandersim, noKeys()) || noKey(context.Background(), domain.ProviderMock, noKeys()) {
+		t.Fatal("only the wandersim provider needs a key")
 	}
 	if in.Asks == nil || len(in.Asks) != 0 {
 		t.Fatal("no ask rules says nothing asks, rather than hiding the item")

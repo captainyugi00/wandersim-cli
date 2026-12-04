@@ -13,15 +13,17 @@ import (
 // Backend is which provider answers prompts.
 type Backend uint8
 
-// Backends.
+// Backends. The API is the zero value: the mock is only ever chosen
+// explicitly.
 const (
-	// BackendMock is the scripted mock provider.
-	BackendMock Backend = iota
 	// BackendAPI is the wandersim API.
-	BackendAPI
+	BackendAPI Backend = iota
+	// BackendMock is the scripted mock provider; the header and the
+	// status bar mark it.
+	BackendMock
 )
 
-var backends = enum.New[Backend]("backend", "mock", "api")
+var backends = enum.New[Backend]("backend", "api", "mock")
 
 func (b Backend) String() string { return backends.Name(b) }
 
@@ -119,10 +121,14 @@ func (m *Model) statusItem(item config.StatusItem) (string, kit.Tone) {
 	case config.StatusModel:
 		return in.Model, kit.ToneMuted
 	case config.StatusProvider:
-		return m.backendText(), kit.ToneMuted
+		return m.backendItem()
 	case config.StatusKey:
-		if in.Key.Empty() {
-			return t.StatusNoKey, m.noKeyTone()
+		switch {
+		case in.NoKey:
+			// The provider item already says so, in the error style.
+			return "", kit.ToneMuted
+		case in.Key.Empty():
+			return t.StatusNoKey, kit.ToneMuted
 		}
 		return fmt.Sprintf(t.StatusKey, in.Key), kit.ToneMuted
 	case config.StatusEffort:
@@ -176,23 +182,22 @@ func (m *Model) running() (swarms, agents, cmds int) {
 	return m.info.Swarms, m.info.Agents, m.info.Commands
 }
 
-func (m *Model) backendText() string {
+// backendItem names the provider: "no key" in the error style while
+// the API should answer but cannot, and the MOCK marker, in the same
+// style, while the scripted mock answers.
+func (m *Model) backendItem() (string, kit.Tone) {
+	t := m.opts.Text
 	switch m.info.Backend {
 	case BackendAPI:
-		return m.opts.Text.StatusAPI
+		if m.info.NoKey {
+			return t.StatusNoKey, kit.ToneDanger
+		}
+		return t.StatusAPI, kit.ToneMuted
 	case BackendMock:
-		return m.opts.Text.StatusMock
+		return t.StatusMock, kit.ToneDanger
 	default:
-		return ""
+		return "", kit.ToneMuted
 	}
-}
-
-// noKeyTone warns about a missing key only when the API should answer.
-func (m *Model) noKeyTone() kit.Tone {
-	if m.info.Backend == BackendAPI {
-		return kit.ToneDanger
-	}
-	return kit.ToneMuted
 }
 
 // shown formats value, or hides the item when there is none.

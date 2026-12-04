@@ -1,11 +1,15 @@
 package config
 
 import (
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/captainyugi00/wandersim-cli/internal/domain"
 )
 
 func TestRemovedSettingIgnoredWithWarning(t *testing.T) {
@@ -75,5 +79,60 @@ func TestPatchDropsRemovedSettings(t *testing.T) {
 	_, warns, err := LoadWarn(f)
 	if err != nil || len(warns) != 0 {
 		t.Fatalf("LoadWarn = %v, %v", warns, err)
+	}
+}
+
+// TestProviderAutoRejected loads an older config that still picks the
+// removed auto provider, from a file and from the environment: it must
+// fail, naming the setting and both valid values, never fall back to the
+// mock.
+func TestProviderAutoRejected(t *testing.T) {
+	sources := map[string]Source{
+		"file": Bytes{Label: "settings.json", Data: []byte(`{"api":{"provider":"auto"}}`)},
+		"env":  Env{Environ: func() []string { return []string{"WANDERSIM_API__PROVIDER=auto"} }},
+	}
+	for name, src := range sources {
+		t.Run(name, func(t *testing.T) {
+			_, _, err := LoadWarn(src)
+			var removed *RemovedValueError
+			if !errors.As(err, &removed) || removed.Key != "api.provider" || removed.Value != "auto" {
+				t.Fatalf("err = %v, want a removed value error for api.provider", err)
+			}
+			msg := err.Error()
+			for _, want := range []string{"api.provider", `"auto"`, "wandersim", "mock", src.Name()} {
+				if !strings.Contains(msg, want) {
+					t.Errorf("error %q lacks %q", msg, want)
+				}
+			}
+		})
+	}
+	if c, err := Load(Bytes{Label: "x", Data: []byte(`{"api":{"provider":"mock"}}`)}); err != nil || c.API.Provider != domain.ProviderMock {
+		t.Fatalf("mock stays valid: %v %v", c.API.Provider, err)
+	}
+	if Defaults().API.Provider != domain.ProviderWandersim {
+		t.Fatal("the default provider is wandersim")
+	}
+}
+
+// TestRemovedValuesAreInvalid checks every removed value says what to
+// use instead and is refused by the setting itself, so the list cannot
+// shadow a value that still works.
+func TestRemovedValuesAreInvalid(t *testing.T) {
+	for _, r := range removedValues {
+		if r.why == "" {
+			t.Errorf("%s %q: removed_values.json must say what to use instead", r.key, r.value)
+		}
+		raw := map[string]any{}
+		if err := setPath(raw, r.path, json.RawMessage(strconv.Quote(r.value)), false); err != nil {
+			t.Fatal(err)
+		}
+		b, err := json.Marshal(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c := Defaults()
+		if decodeStrict(b, &c) == nil && c.Validate() == nil {
+			t.Errorf("%s %q is listed as removed but still valid", r.key, r.value)
+		}
 	}
 }

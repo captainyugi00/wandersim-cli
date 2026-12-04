@@ -5,7 +5,6 @@ import (
 	"sync"
 
 	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
-	"github.com/captainyugi00/wandersim-cli/internal/adapters/wreq"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/resilience"
@@ -21,13 +20,13 @@ type lazyTransport struct {
 	stateDir string
 
 	once sync.Once
-	tr   *wreq.Transport
+	tr   ports.Transport
 	err  error
 }
 
 var _ ports.Transport = (*lazyTransport)(nil)
 
-func (l *lazyTransport) get() (*wreq.Transport, error) {
+func (l *lazyTransport) get() (ports.Transport, error) {
 	l.once.Do(func() {
 		// The sidecar runs on the private Python environment once it is
 		// ready (docs/adr/0007).

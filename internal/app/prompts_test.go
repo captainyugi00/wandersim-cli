@@ -21,7 +21,7 @@ import (
 func TestPromptAssignmentPersists(t *testing.T) {
 	ctx := context.Background()
 	d := testDirs(t)
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	dir := filepath.Join(d.Workspace, filepath.FromSlash(cfg.Prompts.ProjectDir))
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -63,7 +63,7 @@ func TestPromptAssignmentPersists(t *testing.T) {
 // prompt: a banner names the model, and the agent's first reply (and
 // only the first) says so too. Dismissing the warning hides the banner.
 func TestNoPromptAlerts(t *testing.T) {
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	cfg.UI.Animations = false
 	cfg.Mock.TokenDelay = config.Duration(time.Microsecond)
 	sh, err := newShell(context.Background(), cfg, testDirs(t))
@@ -97,7 +97,7 @@ func TestNoPromptAlerts(t *testing.T) {
 }
 
 func TestEditorChoice(t *testing.T) {
-	cfg := config.Defaults().Prompts
+	cfg := mockConfig().Prompts
 	env := map[string]string{}
 	getenv := func(k string) string { return env[k] }
 	if got := editor(cfg, getenv); len(got) == 0 {

@@ -72,7 +72,7 @@ func TestThousandAgentsStayInBudget(t *testing.T) {
 	if testing.Short() {
 		t.Skip("stress test")
 	}
-	cfg := config.Defaults()
+	cfg := mockConfig()
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
 

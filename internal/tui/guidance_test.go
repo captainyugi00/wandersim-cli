@@ -13,6 +13,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
 )
 
@@ -87,15 +88,56 @@ func TestNoKeyBannerAndWelcome(t *testing.T) {
 	lines := strings.Split(screen(m), "\n")
 	golden.Assert(t, "no_key_banner", strings.Join(lines[len(lines)-3:], "\n"))
 
-	fresh := New(Options{Kit: m.opts.Kit, UI: m.opts.UI, Keys: m.opts.Keys, Text: m.opts.Text, Info: func() Info { return info }})
+	fresh := New(Options{
+		Kit: m.opts.Kit, UI: m.opts.UI, Keys: m.opts.Keys, Text: m.opts.Text, KeyEnv: m.opts.KeyEnv,
+		Links: config.Defaults().Auth.Links, Info: func() Info { return info },
+	})
 	fresh.Update(tea.WindowSizeMsg{Width: testWidth, Height: testHeight})
-	if !strings.Contains(screen(fresh), "/login signs in to wandersim") {
-		t.Fatalf("the welcome suggests /login:\n%s", screen(fresh))
+	welcome := strings.Join(strings.Fields(screen(fresh)), " ")
+	for _, want := range []string{"prompts will not run", "/login signs in", "WANDERSIM_API_KEY", "wandersim.lol"} {
+		if !strings.Contains(welcome, want) {
+			t.Fatalf("the welcome says nothing runs and points at /login (%q):\n%s", want, screen(fresh))
+		}
 	}
-	info.NoKey = false
+	info.NoKey, info.Key = false, "ws_live_0123456789abcd"
 	m.Update(InfoMsg(info))
-	if strings.Contains(screen(m), "no wandersim API key") {
-		t.Fatal("the banner goes once a key is set")
+	if s := screen(m); strings.Contains(s, "no API key") || strings.Contains(s, "no key") {
+		t.Fatalf("the banner and the status warning go once a key is set:\n%s", s)
+	}
+}
+
+// TestNoKeyCard: a turn refused for want of a key gets the error card,
+// naming /login, the key variable and the sign-up page.
+func TestNoKeyCard(t *testing.T) {
+	m := failingModel(t, fmt.Errorf("turn: %w", ports.ErrNoAPIKey))
+	m.opts.KeyEnv = "WANDERSIM_API_KEY"
+	submit(m, "hi")
+	s := screen(m)
+	golden.Assert(t, "guidance_no_key", s)
+	flat := strings.Join(strings.Fields(s), " ")
+	for _, want := range []string{"no API key set", "/login", "WANDERSIM_API_KEY", config.Defaults().Auth.Links.SignUp} {
+		if !strings.Contains(flat, want) {
+			t.Fatalf("card lacks %q:\n%s", want, s)
+		}
+	}
+}
+
+// TestMockMarker: while the scripted mock answers, the header and the
+// status bar say MOCK, so its answers never pass for real ones.
+func TestMockMarker(t *testing.T) {
+	m := testModel(t, nil)
+	info := m.info
+	info.Backend = BackendMock
+	m.Update(InfoMsg(info))
+	lines := strings.Split(screen(m), "\n")
+	golden.Assert(t, "mock_marker", lines[0]+"\n"+lines[len(lines)-1])
+	if !strings.Contains(lines[0], "MOCK") || !strings.Contains(lines[len(lines)-1], "MOCK") {
+		t.Fatalf("the header and the status bar mark the mock:\n%s", strings.Join(lines, "\n"))
+	}
+	info.Backend = BackendAPI
+	m.Update(InfoMsg(info))
+	if strings.Contains(screen(m), "MOCK") {
+		t.Fatal("no marker while the API answers")
 	}
 }
 

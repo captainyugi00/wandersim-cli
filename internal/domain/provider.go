@@ -5,19 +5,19 @@ import "github.com/captainyugi00/wandersim-cli/internal/enum"
 // ProviderMode is which model backend answers.
 type ProviderMode uint8
 
-// Provider modes.
+// Provider modes. There is no fallback between them: without a key the
+// wandersim mode fails every call loudly, and the mock answers only when
+// it is chosen explicitly (docs/adr/0008).
 const (
-	// ProviderAuto uses the wandersim API while an API key is set and the
-	// mock provider otherwise, deciding again on every call.
-	ProviderAuto ProviderMode = iota
-	// ProviderWandersim always uses the wandersim API; calls fail without
-	// a key.
-	ProviderWandersim
-	// ProviderMock always uses the scripted mock provider.
+	// ProviderWandersim always uses the wandersim API, the default; with
+	// no API key every call fails with ports.ErrNoAPIKey.
+	ProviderWandersim ProviderMode = iota
+	// ProviderMock always uses the scripted mock provider, for tests,
+	// demos and screenshots.
 	ProviderMock
 )
 
-var providerModes = enum.New[ProviderMode]("provider mode", "auto", "wandersim", "mock")
+var providerModes = enum.New[ProviderMode]("provider mode", "wandersim", "mock")
 
 func (m ProviderMode) String() string                { return providerModes.Name(m) }
 func (m ProviderMode) Valid() bool                   { return providerModes.Valid(m) }
