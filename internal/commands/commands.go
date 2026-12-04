@@ -230,6 +230,40 @@ func (s *Set) MidTurn(input string) bool {
 	return !ok || spec.MidTurn
 }
 
+// argSep separates a command's name from its arguments.
+const argSep = " "
+
+// Complete completes the argument typed after a command whose
+// implementation is a Completer: the first value it offers that starts
+// with what is typed, ignoring case. When what is typed already is one
+// of them, the next one follows, so repeated tabs cycle. It reports
+// false when there is nothing to complete.
+func (s *Set) Complete(input string) (string, bool) {
+	head, typed, ok := strings.Cut(strings.TrimLeft(input, " \t"), argSep)
+	if !ok || !strings.HasPrefix(head, Prefix) {
+		return "", false
+	}
+	c, found := s.reg.Get(Name(strings.ToLower(strings.TrimPrefix(head, Prefix))))
+	comp, can := c.(Completer)
+	if !found || !can {
+		return "", false
+	}
+	values := comp.Complete()
+	if len(values) == 0 {
+		return "", false
+	}
+	line := func(v string) string { return head + argSep + v }
+	if i := slices.Index(values, typed); i >= 0 {
+		return line(values[(i+1)%len(values)]), true
+	}
+	for _, v := range values {
+		if strings.HasPrefix(strings.ToLower(v), strings.ToLower(typed)) {
+			return line(v), true
+		}
+	}
+	return "", false
+}
+
 // IsCommand reports whether input is meant as a command.
 func IsCommand(input string) bool { return strings.HasPrefix(strings.TrimSpace(input), Prefix) }
 

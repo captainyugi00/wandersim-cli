@@ -3,6 +3,17 @@
   "retry": "Your work failed verification:\n\n%s\n\nFix it, then finish.",
   "verified": "verified",
   "halted": "halted: another step in this layer failed",
-  "commit": "%s: %s",
+  "commit": {
+    "subject": "swarm(%s): %s",
+    "body": "%s\n\nRole: %s\nRun: %s\nChecks: %s\n\nAgent: %s",
+    "verdict": "%s %s",
+    "passed": "passed",
+    "failed": "failed",
+    "join": ", ",
+    "none": "none",
+    "merge": "merge step %s into %s",
+    "apply": "merge swarm run %s",
+    "apply_step": "- %s"
+  },
   "conflict": "could not merge this work with what the swarm already has: %v"
 }

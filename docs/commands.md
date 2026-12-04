@@ -31,6 +31,7 @@
 | `/status` | every setting in effect, with where it came from | #174 |
 | `/workflows` | every swarm on one screen: its world, each agent, a step into any | #172 |
 | `/kill [id]` | stop a command an agent started, after asking | #173 |
+| `/merge [run]` | apply a finished swarm run's branch to your checkout | #191 |
 
 ## Subcommands
 
@@ -133,6 +134,58 @@ under it.
 
 `/workflows`, `/agents`, `/world` and the dock follow every run,
 however it started; `/diff` shows the branch with its merged work.
+
+### Applying a run: the offer card and `/merge`
+
+A run's verified work lands on its own branch; your checkout is not
+touched until you apply it. When a run the agent followed (not one sent
+to the background) ends with changes, `swarm.apply` decides what comes
+next:
+
+| `swarm.apply` | after a run with changes |
+|---|---|
+| `ask` (default) | the offer card asks: apply now, review in `/diff`, or keep the branch |
+| `auto` | merges at once when every step passed its checks and your tree is clean, and the card says so; otherwise it asks |
+| `never` | keeps the branch; `/merge` applies it |
+
+```
+? The swarm “fix bug calc.go” left its changes on
+  wandersim/01J9Z/01J9ZRUN. Apply them to your checkout?
+  › 1 apply now: merge them into your current branch
+    2 review it in /diff first
+    3 keep the branch: /merge applies it later
+  ↑↓ choose · enter · esc keeps the branch
+```
+
+| key | does |
+|---|---|
+| `enter`, or `1` `2` `3` | apply now (the merge `/merge` makes), open `/diff`, or keep the branch |
+| `up` / `down` | pick |
+| `esc` | keep the branch |
+
+The card then shrinks to one line saying what happened, and the agent
+is told: the branch, whether you applied it, and that the decision is
+yours. The model has no tool to merge a branch.
+
+`/merge` applies a run later: `/merge` takes the latest finished run
+with changes, `/merge <run>` names one by label (`tab` completes the
+labels, again to cycle). It merges the run's branch into your current
+branch with a merge commit (`merge swarm run <label>`, its body listing
+the run's commits) and reports the new `HEAD` and the files changed.
+With `swarm.delete_merged_branch` (default on) the run's branch and
+worktree are deleted afterwards; off, they stay. It never forces or
+resets anything, and refuses with the reason:
+
+| refusal | what you see |
+|---|---|
+| uncommitted changes | the changed files; commit or stash them, then `/merge` again |
+| the run is still running | merge it once it ends |
+| a conflict | the conflicting files; the merge is aborted and your tree left exactly as it was: review the run in `/diff`, or merge the branch in git |
+| no changes | your checkout already has every change of the run |
+
+`/merge` knows the runs of the current session. In a workspace that is
+not a git repository runs share the workspace, so there is nothing to
+apply.
 
 ## Adding a command
 

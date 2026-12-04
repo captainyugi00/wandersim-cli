@@ -132,7 +132,7 @@
   },
   "swarm": {
     "effect": "read",
-    "description": "Start a swarm of agents on a task: it is planned into layers of parallel steps (explore, design, implement, test, verify, document), each step run by its own agent and checked by verifiers. Writing agents work in git worktrees and their passing work is merged onto one branch the user reviews; the user's checkout is not touched. Returns the plan, each step's answer, the checks and the branch. Use it for broad exploration, independent subtasks or large changes; answer small questions yourself.",
+    "description": "Start a swarm of agents on a task: it is planned into layers of parallel steps (explore, design, implement, test, verify, document), each step run by its own agent and checked by verifiers. Writing agents work in git worktrees and their passing work is merged onto one branch; the user's checkout is not touched, and only the user applies the branch (never merge it yourself). Returns the plan, each step's answer, the checks, the branch and what the user chose to do with it. Use it for broad exploration, independent subtasks or large changes; answer small questions yourself.",
     "schema": {
       "type": "object",
       "properties": {

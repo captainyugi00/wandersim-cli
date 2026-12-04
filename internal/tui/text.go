@@ -117,8 +117,17 @@ type Text struct {
 	ConsentHint     string `json:"consent_hint"`
 	ConsentSwarmed  string `json:"consent_swarmed"`
 	ConsentSingled  string `json:"consent_singled"`
-	SwarmLayer      string `json:"swarm_layer"`
-	SwarmMore       string `json:"swarm_more"`
+	// The card offering a finished run's branch (swarm.apply).
+	OfferQuestion  string `json:"offer_question"`
+	OfferApply     string `json:"offer_apply"`
+	OfferReview    string `json:"offer_review"`
+	OfferKeep      string `json:"offer_keep"`
+	OfferHint      string `json:"offer_hint"`
+	OfferApplying  string `json:"offer_applying"`
+	OfferReviewing string `json:"offer_reviewing"`
+	OfferKept      string `json:"offer_kept"`
+	SwarmLayer     string `json:"swarm_layer"`
+	SwarmMore      string `json:"swarm_more"`
 	// SwarmBackground hints at the key that sends a swarm to the
 	// background; Backgrounded ends a turn sent there.
 	SwarmBackground string `json:"swarm_background"`

@@ -26,6 +26,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/control"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/executor"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/manual"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/permission"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
@@ -218,7 +219,17 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	up := &updateRun{u: newUpdates(cfg, d.State), gov: rt.gov}
 	// /model marks its list unverified while no key lets it ask the API.
 	unverified := func() bool { return noKey(ctx, cfg.API.Provider, rt.keys) }
-	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, unverified)
+	// Finished runs' branches land here: /merge and the offer card apply
+	// them. The run manager joins once it is built below.
+	commits, err := executor.LoadText(assets.FS())
+	if err != nil {
+		return nil, err
+	}
+	land, err := newLanding(cfg, trees, nil, commits.Commit)
+	if err != nil {
+		return nil, err
+	}
+	cmds, err := newCommands(cfg, rt, ctl, th, perms, rew, up, trees, promptHost{Book: book, ctl: ctl}, traced(d.Trace), keys, unverified, land)
 	if err != nil {
 		return nil, err
 	}
@@ -258,6 +269,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 		return nil, err
 	}
 	cleanup = append(cleanup, mgr.Close)
+	land.runs = mgr
 	// The key is checked before every prompt, so one saved by /login
 	// works from the next turn and a turn without one fails at once.
 	ready := func(ctx context.Context) error { return upstream.Ready(ctx, cfg.API.Provider, rt.keys) }
@@ -271,7 +283,7 @@ func shellOn(ctx context.Context, rt *stack, cfg config.Config, d dirs) (_ *shel
 	if err != nil {
 		return nil, err
 	}
-	route, err := newRouter(cfg, sw, planner, mgr, ctl.ID, ctl, prompts, ready)
+	route, err := newRouter(cfg, sw, planner, mgr, ctl.ID, ctl, prompts, ready, land, prompts)
 	if err != nil {
 		return nil, err
 	}
@@ -371,7 +383,7 @@ func (k *toolkit) at(shared *tools.Set) func(dir string) (*tools.Set, func(), er
 func newCommands(
 	cfg config.Config, rt *stack, ctl *control.Controller, th *themes, perms *permissions, rew *rewinder,
 	up commands.UpdateHost, trees *agentTrees, prompts promptHost, status commands.StatusHost, keys tui.Keymap,
-	unverified func() bool,
+	unverified func() bool, merge commands.MergeHost,
 ) (*commands.Set, error) {
 	swarmsKey := strings.Join(keys.ViewKeys(commands.ViewSwarms), "/")
 	cat, err := commands.LoadCatalogue(assets.FS())
@@ -427,6 +439,7 @@ func newCommands(
 		commands.Logout(rt.keys, account(cfg)),
 		commands.Status(status, secrets, panel),
 		commands.Kill(rt.procs, cfg.UI.PickerRows),
+		commands.Merge(merge, cfg.UI.PickerRows),
 	)
 	worlds.focus = func(ctx context.Context, id domain.AgentID) commands.Outcome { return commands.Focus(ctx, set, id) }
 	flows.focus = func(host commands.AgentsHost, id domain.AgentID) commands.Outcome {

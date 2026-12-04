@@ -611,6 +611,17 @@ type Swarm struct {
 	Verify map[string]string `json:"verify"`
 	// Planner bounds the model-backed planner.
 	Planner SwarmPlanner `json:"planner"`
+	// Apply says what happens to a finished run's branch when the caller
+	// followed the run: ask (offer apply, review or keep), auto (merge
+	// when every verifier passed and the tree is clean, else ask) or
+	// never (keep it; /merge applies it).
+	Apply ApplyMode `json:"apply"`
+	// DeleteMergedBranch deletes a run's branch and worktree once /merge
+	// (or an apply from the card) merged it into the workspace.
+	DeleteMergedBranch bool `json:"delete_merged_branch"`
+	// CommitSubject caps the step brief in an agent commit's subject, in
+	// runes, cut on a word boundary; the body keeps the whole brief.
+	CommitSubject int `json:"commit_subject"`
 }
 
 // SwarmPlanner bounds how the model plans a swarm.

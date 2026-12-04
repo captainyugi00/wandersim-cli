@@ -28,7 +28,7 @@ func TestSwarmGivesWritersWorktrees(t *testing.T) {
 	}
 	defer sub.Close()
 	p := r.plan(t, "fix the parser", 8)
-	res, err := r.sw.executor("main-session", "", nil).Run(context.Background(), p)
+	res, err := r.sw.labelled("main-session", "", "", nil).Run(context.Background(), p)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -106,7 +106,7 @@ func TestRunSpacesMergeBack(t *testing.T) {
 	write(a, "a.txt", "a\n")
 	write(b, "b.txt", "b\n")
 	for _, co := range []executor.Checkout{a, b} {
-		if err := co.Merge(ctx, "work"); err != nil {
+		if err := co.Merge(ctx, "work", "merge work"); err != nil {
 			t.Fatal(err)
 		}
 		if err := co.Finish(ctx); err != nil {
@@ -123,10 +123,10 @@ func TestRunSpacesMergeBack(t *testing.T) {
 	d := checkout("run/d")
 	write(c, "README.md", "# c\n")
 	write(d, "README.md", "# d\n")
-	if err := c.Merge(ctx, "c"); err != nil {
+	if err := c.Merge(ctx, "c", "merge c"); err != nil {
 		t.Fatal(err)
 	}
-	if err := d.Merge(ctx, "d"); !errors.Is(err, worktree.ErrConflict) {
+	if err := d.Merge(ctx, "d", "merge d"); !errors.Is(err, worktree.ErrConflict) {
 		t.Fatalf("conflicting merge: %v", err)
 	}
 	// core.autocrlf may check the merge out with CRLF.

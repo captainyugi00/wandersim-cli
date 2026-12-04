@@ -11,6 +11,7 @@ import (
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/router"
 )
 
 // liveProject is a tiny module with one bug: Add subtracts, and the
@@ -139,7 +140,7 @@ func runLiveSwarm(t *testing.T, r swarmRig, p plan.Plan) {
 			}
 		}
 	}()
-	res, runErr := r.sw.executor("main-session", "", nil).Run(ctx, p)
+	res, runErr := r.sw.labelled("main-session", "", liveLabel, nil).Run(ctx, p)
 	sub.Close()
 	<-drained
 	t.Logf("ran in %s, tools %v, usage %+v, cost %d micros", time.Since(start).Round(time.Second), tools, usage, cost)
@@ -160,14 +161,30 @@ func runLiveSwarm(t *testing.T, r swarmRig, p plan.Plan) {
 	if !strings.Contains(body, "a + b") {
 		t.Errorf("calc.go not fixed on %s:\n%s", res.Work.Branch, body)
 	}
-	runGit(t, r.workspace, append(gitIdentity, "merge", "-q", "--no-edit", res.Work.Branch)...)
+	// Apply it as /merge does: through the landing and the worktree
+	// manager, with the run's own merge commit.
+	land, err := newLanding(r.rt.cfg, r.trees, nil, r.sw.text.Commit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	land.Land(router.Landing{Label: liveLabel, Branch: res.Work.Branch, Passed: true})
+	m, err := land.Merge(ctx, liveLabel)
+	if err != nil {
+		t.Fatalf("merge %s: %v", res.Work.Branch, err)
+	}
+	text, _ := land.report(liveLabel, m, nil)
+	t.Logf("/merge: %s", text)
 	test := exec.CommandContext(ctx, "go", "test", "./...")
 	test.Dir = r.workspace
 	if out, err := test.CombinedOutput(); err != nil {
 		t.Errorf("go test after merging %s: %v\n%s", res.Work.Branch, err, out)
 	}
-	t.Logf("git log:\n%s", runGit(t, r.workspace, "log", "--oneline", "-5"))
+	t.Logf("git log:\n%s", runGit(t, r.workspace, "log", "--graph", "--format=%h %s", "-12"))
+	t.Logf("commits:\n%s", runGit(t, r.workspace, "log", "--format=----- %h%n%B", "-12"))
 }
+
+// liveLabel labels the live runs, as the run manager would.
+const liveLabel = "fix bug calc.go"
 
 func oneLine(s string) string {
 	s = strings.Join(strings.Fields(s), " ")

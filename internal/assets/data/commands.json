@@ -571,5 +571,25 @@
       "stop": "stop it",
       "stopped": "stopping #%s"
     }
+  },
+  "merge": {
+    "description": "apply a finished swarm run's branch to your checkout",
+    "args": [
+      {"name": "run", "kind": "text", "description": "the run's label (tab completes); leave out for the latest finished run with changes"}
+    ],
+    "messages": {
+      "none": "no finished swarm run has changes to apply",
+      "running": "swarm run “%s” is still running: /merge it once it ends",
+      "unknown": "no finished swarm run “%s” has changes to apply · tab lists the ones that do",
+      "merged": "merged “%s” into %s at %s · changed %s",
+      "deleted": " · branch deleted",
+      "kept": " · branch %s kept",
+      "dirty": "not merged: your checkout has uncommitted changes in %s. Commit or stash them, then /merge %s again.",
+      "conflict": "not merged: “%s” conflicts with your checkout in %s. The merge was aborted and your files are as they were: review the run in /diff, or merge %s in git and resolve them.",
+      "nothing": "not merged: your checkout already has every change of “%s”",
+      "failed": "not merged: “%s”: %v",
+      "join": ", ",
+      "more": "%s and %d more"
+    }
   }
 }

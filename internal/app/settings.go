@@ -11,6 +11,7 @@ import (
 const (
 	modelKey  = "model.default"
 	effortKey = "model.effort"
+	applyKey  = "swarm.apply"
 )
 
 // settingsHost is /config's host: it reads the effective configuration
@@ -54,6 +55,10 @@ func (h *settingsHost) Choices(key string) []string {
 	case effortKey:
 		for _, e := range domain.Efforts() {
 			out = append(out, e.String())
+		}
+	case applyKey:
+		for _, a := range config.ApplyModes() {
+			out = append(out, a.String())
 		}
 	}
 	return out

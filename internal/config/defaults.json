@@ -140,7 +140,10 @@
     "planner": {
       "attempts": 3,
       "proposed": 8
-    }
+    },
+    "apply": "ask",
+    "delete_merged_branch": true,
+    "commit_subject": 60
   },
   "mock": {
     "token_delay": "25ms"

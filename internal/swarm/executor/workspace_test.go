@@ -26,6 +26,7 @@ type spaces struct {
 
 	mu       sync.Mutex
 	log      []string
+	messages []string // commit and merge messages, in pairs
 	active   atomic.Int64
 	peak     atomic.Int64
 	finished atomic.Int64
@@ -87,11 +88,14 @@ func (c *checkout) Dir() string { return "trees/" + string(c.agent) }
 
 var errConflict = errors.New("conflict in README.md")
 
-func (c *checkout) Merge(context.Context, string) error {
+func (c *checkout) Merge(_ context.Context, commit, merge string) error {
 	if c.s.conflict[c.agent] {
 		return errConflict
 	}
 	c.s.note("merge:" + string(c.agent))
+	c.s.mu.Lock()
+	c.s.messages = append(c.s.messages, commit, merge)
+	c.s.mu.Unlock()
 	return nil
 }
 

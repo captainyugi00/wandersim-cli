@@ -43,7 +43,7 @@ func TestConcurrentRuns(t *testing.T) {
 		run, err := mgr.Start(context.Background(), "main-session", task, nil,
 			func(ctx context.Context, id domain.RunID, events runs.Publisher) (string, error) {
 				<-gate
-				_, err := r.sw.executor("main-session", id, events).Run(ctx, p)
+				_, err := r.sw.labelled("main-session", id, "", events).Run(ctx, p)
 				return "", err
 			})
 		if err != nil {

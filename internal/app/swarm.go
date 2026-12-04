@@ -190,18 +190,21 @@ func buildSwarm(rt *stack, workspace string, ws verify.Stater, store *diskstore.
 	return &swarm{rt: rt, store: store, suite: suite, text: text}, nil
 }
 
-// executor returns an executor running one run for session, publishing
+// labelled returns an executor running one run for session, publishing
 // to events (the run's publisher: the bus and the turn's progress), or
-// to the bus alone when events is nil. An empty run mints one.
-func (s *swarm) executor(session domain.SessionID, run domain.RunID, events router.Publisher) *executor.Executor {
+// to the bus alone when events is nil. An empty run mints one. label,
+// which its commits name, is the run's label; empty names them by the
+// run's ID.
+func (s *swarm) labelled(session domain.SessionID, run domain.RunID, label string, events router.Publisher) *executor.Executor {
 	if events == nil {
 		events = s.rt.events
 	}
 	return executor.New(executor.Options{
 		Spawner: s.agents, Verifier: s.suite, Pool: s.rt.gov, Slots: s.rt.gov, Changes: s.rt.changes, Leases: s.rt.live,
 		Workspaces: s.spaces, Writers: s.writers,
-		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session, Run: run,
-		RetryBudget: s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
+		Events: events, Clock: s.rt.clock, IDs: s.rt.ids, Text: s.text, Session: session, Run: run, Label: label,
+		SubjectRunes: s.rt.cfg.Swarm.CommitSubject,
+		RetryBudget:  s.rt.cfg.Swarm.RetryBudget, MaxAlive: s.rt.cfg.Swarm.MaxAgents,
 	})
 }
 
@@ -213,10 +216,12 @@ func (s *swarm) close() { _ = s.store.Close() }
 // when swarm.ask_first is set, run on sw under mgr. Swarm events carry
 // session()'s ID. A prompt runs only while ready returns nil: without an
 // API key it fails before anything starts. A background run's report is
-// posted to its caller's mailbox.
+// posted to its caller's mailbox. Runs that change files land: their
+// branches are remembered for /merge, and a followed run's is settled
+// by swarm.apply, asking through offers.
 func newRouter(
 	cfg config.Config, sw *swarm, planner plan.Planner, mgr *runs.Manager, session func() domain.SessionID, single router.Single, asker consent.Asker,
-	ready func(context.Context) error,
+	ready func(context.Context) error, land router.Lander, offers consent.Offerer,
 ) (*router.Router, error) {
 	text, err := router.LoadText(assets.FS())
 	if err != nil {
@@ -225,11 +230,16 @@ func newRouter(
 	return &router.Router{
 		Planner: planner, Asker: asker, AskFirst: cfg.Swarm.AskFirst, Validate: sw.suite.Validate,
 		Run: func(ctx context.Context, p plan.Plan, run domain.RunID, events router.Publisher) (executor.Result, error) {
-			return sw.executor(session(), run, events).Run(ctx, p)
+			label := ""
+			if r, ok := mgr.Get(run); ok {
+				label = r.Label
+			}
+			return sw.labelled(session(), run, label, events).Run(ctx, p)
 		},
 		Runs: mgr, Session: session, Single: single, Text: text, Ready: ready,
 		MaxAgents: cfg.Swarm.MaxAgents, Nesting: cfg.Swarm.Nesting, AnswerRunes: cfg.Swarm.AnswerRunes,
 		Deliver: sw.rt.mail.Post, MaxLetter: int(cfg.Mailbox.MaxLetter),
+		Land: land, Apply: cfg.Swarm.Apply, Offerer: offers,
 	}, nil
 }
 
