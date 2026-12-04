@@ -20,6 +20,24 @@ Download the archive for your OS and architecture from
 check it against `checksums.txt`, and put `wandersim` on your `PATH`.
 `wandersim --version` prints the release tag.
 
+### Verify a release
+
+`checksums.txt` is signed keyless with [cosign](https://docs.sigstore.dev/)
+by the release workflow, and every archive has a build provenance
+attestation. With the archive, `checksums.txt` and
+`checksums.txt.sigstore.json` from the same release in one directory:
+
+```sh
+# the checksums file was signed by this repository's release workflow
+cosign verify-blob   --bundle checksums.txt.sigstore.json   --certificate-identity "https://github.com/captainyugi00/wandersim-cli/.github/workflows/release.yml@refs/heads/main"   --certificate-oidc-issuer https://token.actions.githubusercontent.com   checksums.txt
+
+# the archive matches it
+sha256sum --ignore-missing -c checksums.txt
+
+# the archive was built by that workflow from this repository
+gh attestation verify wandersim_<version>_<os>_<arch>.tar.gz -R captainyugi00/wandersim-cli
+```
+
 ### Updates
 
 Release builds check GitHub Releases for a newer version in the
@@ -27,7 +45,7 @@ background (at most once a day) and show a hint in the status bar.
 
 ```sh
 wandersim update --check      # check now
-wandersim update              # download, verify (sha-256) and install the newest release
+wandersim update              # download, verify (sha-256 against checksums.txt) and install the newest release
 wandersim update --rollback   # restore the version the last update replaced
 ```
 

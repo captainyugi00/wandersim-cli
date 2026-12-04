@@ -48,7 +48,8 @@ issue ──► branch ──► commits ──► pull request ──► CI gre
    title, so it follows the same format. The body must contain
    `Closes #<issue>` for the issue in the branch name.
 5. **CI must be green**: build and race tests on Linux, Windows and macOS,
-   lint, sidecar tests, the resource budget, and the flow check.
+   lint, sidecar tests, the real-obscura browser test, the resource
+   budget, and the flow check.
 6. **Squash merge** and delete the branch. The issue closes automatically,
    and the epic's checklist is ticked.
 
@@ -119,7 +120,16 @@ squash merges ──► release PR (release-please) ──► merge ──► ta
    with `checksums.txt` (SHA-256), and the run attests build provenance
    for every archive (`gh attestation verify <archive> -R
    captainyugi00/wandersim-cli`).
-4. **Version stamping:** GoReleaser links the tag into
+4. **Signing:** GoReleaser signs `checksums.txt` with cosign keyless
+   (Sigstore, through the job's GitHub OIDC token, so there is no key to
+   keep) and uploads the bundle as `checksums.txt.sigstore.json`. The
+   README's "Verify a release" shows the commands. The self-updater
+   checks archives against `checksums.txt` but does not verify the
+   signature yet: that needs a Sigstore verifier in Go
+   (`sigstore-go`, with its TUF trust root), a large dependency for one
+   check. Until then, `wandersim update` trusts `checksums.txt` as served
+   by GitHub Releases over TLS.
+5. **Version stamping:** GoReleaser links the tag into
    `internal/buildinfo` with `-ldflags -X`, as `make build` does with
    `git describe`. `wandersim --version` on a released binary prints the
    tag.
@@ -130,6 +140,29 @@ Configuration: `release-please-config.json`,
 GoReleaser snapshot on every PR and checks the stamped version. To rebuild
 the assets of an existing tag, run the `release` workflow by hand with
 that tag.
+
+### CI on the release PR
+
+GitHub does not run workflows for pull requests opened or updated with
+the workflow's own `GITHUB_TOKEN`, so a release PR made that way shows no
+real checks (they stay pending or `action_required`). The `release`
+workflow therefore passes release-please
+`secrets.RELEASE_PLEASE_TOKEN || secrets.GITHUB_TOKEN`: with the secret
+set, the release PR is opened by another identity and gets the full CI.
+Either works:
+
+- **Fine-grained personal access token**, scoped to this repository only,
+  with Contents: read and write, Pull requests: read and write and
+  Issues: read and write (release-please labels its PR). Simple, but tied
+  to one account and it expires.
+- **GitHub App** installed on this repository with the same permissions,
+  its token minted per run by `actions/create-github-app-token` (would
+  need the app ID and private key as secrets and a step before
+  release-please). Not tied to a person; more setup.
+
+Store it as the repository secret `RELEASE_PLEASE_TOKEN`. Without it,
+release-please still works, and the checks can be run on the release PR
+by pushing an empty commit to its branch with your own credentials.
 
 The workflow uses only the default `GITHUB_TOKEN`. For release-please to
 open its PR, the repository setting *Actions → General → Allow GitHub
