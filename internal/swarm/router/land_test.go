@@ -149,14 +149,23 @@ func TestNothingToSettle(t *testing.T) {
 		t.Fatalf("unchanged run: next %q offers %d landed %d", rep.Next, len(card.offers), len(land.landed))
 	}
 
-	r, _ = newRouter(t, nil, branchRun(true, false))
+	// The run waits until the tool has returned, so it is detached
+	// before it ends.
+	gate, changed := make(chan struct{}), branchRun(true, false)
+	gated := func(ctx context.Context, p plan.Plan, id domain.RunID, pub Publisher) (executor.Result, error) {
+		<-gate
+		return changed(ctx, p, id, pub)
+	}
+	r, _ = newRouter(t, nil, gated)
 	r.AskFirst = false
 	r.Land, r.Offerer = land, card
 	r.Detach = mainOnly
 	if _, _, err := collect(t, turn(context.Background(), r, swarmReq())); err != nil {
 		t.Fatal(err)
 	}
-	for _, run := range r.Runs.Live() {
+	live := r.Runs.Live()
+	close(gate)
+	for _, run := range live {
 		<-run.Done()
 	}
 	land.mu.Lock()
