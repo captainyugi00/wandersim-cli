@@ -48,17 +48,19 @@ type Diff struct {
 
 // Set is one complete glyph set.
 type Set struct {
-	Caret       string `json:"caret"`
-	Prompt      string `json:"prompt"`
-	Cursor      string `json:"cursor"`
-	Question    string `json:"question"`
-	Select      string `json:"select"`
-	Section     string `json:"section"`
-	Bullet      string `json:"bullet"`
-	Dot         string `json:"dot"`
-	Close       string `json:"close"`
-	Arrow       string `json:"arrow"`
-	Separator   string `json:"separator"`
+	Caret     string `json:"caret"`
+	Prompt    string `json:"prompt"`
+	Cursor    string `json:"cursor"`
+	Question  string `json:"question"`
+	Select    string `json:"select"`
+	Section   string `json:"section"`
+	Bullet    string `json:"bullet"`
+	Dot       string `json:"dot"`
+	Close     string `json:"close"`
+	Arrow     string `json:"arrow"`
+	Separator string `json:"separator"`
+	// Of joins a position and a count: "3/42".
+	Of          string `json:"of"`
 	Ellipsis    string `json:"ellipsis"`
 	Check       string `json:"check"`
 	Cross       string `json:"cross"`

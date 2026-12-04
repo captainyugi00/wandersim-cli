@@ -96,13 +96,13 @@ func Config(host ConfigHost, settings []Setting, p Panel) Command {
 			return Notice{Text: spec.Msg("saved", key, raw, host.Path()), Tone: kit.ToneSuccess}
 		}
 		v := &configView{host: host, spec: spec, panel: p, settings: settings}
-		v.list.n = len(settings)
+		v.list.N = len(settings)
 		if key != "" {
 			i := slices.IndexFunc(settings, func(s Setting) bool { return s.Key == key })
 			if i < 0 {
 				return Notice{Text: spec.Msg("unknown", key), Tone: kit.ToneDanger}
 			}
-			v.list.sel = i
+			v.list.Sel = i
 		}
 		return Open{View: v}
 	}}
@@ -120,7 +120,7 @@ type configView struct {
 	tone    kit.Tone
 }
 
-func (v *configView) selected() Setting { return v.settings[v.list.sel] }
+func (v *configView) selected() Setting { return v.settings[v.list.Sel] }
 
 func (v *configView) Type(s string) {
 	if v.editing != nil {
@@ -207,7 +207,7 @@ func (v *configView) Lines(k *kit.Kit, width int) []string {
 			section = sec
 			out = append(out, k.Paint(kit.ToneMuted, "  "+k.Glyphs().Section+" "+sec))
 		}
-		out = append(out, k.Truncate(k.Row(pad(s.Label, labelWidth)+"  "+v.shown(k, s, i == v.list.sel), i == v.list.sel, w), width))
+		out = append(out, k.Truncate(k.Row(pad(s.Label, labelWidth)+"  "+v.shown(k, s, i == v.list.Sel), i == v.list.Sel, w), width))
 	}
 	foot := k.Paint(kit.ToneMuted, "  "+v.selected().Description)
 	if v.status != "" {

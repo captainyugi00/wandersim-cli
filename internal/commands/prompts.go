@@ -131,7 +131,7 @@ type promptsView struct {
 	host   PromptHost
 	spec   Spec
 	browse PromptBrowser
-	list   list
+	list
 	shown  []domain.Prompt
 	status Notice
 }
@@ -139,16 +139,16 @@ type promptsView struct {
 func (v *promptsView) refilter() {
 	v.shown = v.shown[:0]
 	for _, p := range v.host.Prompts() {
-		if _, ok := Match(v.list.filter, string(p.Name)); ok {
+		if _, ok := Match(v.filter, string(p.Name)); ok {
 			v.shown = append(v.shown, p)
 		}
 	}
-	v.list.n, v.list.rows = len(v.shown), v.browse.Rows
-	v.list.sel = min(v.list.sel, max(0, len(v.shown)-1))
+	v.N, v.Rows = len(v.shown), v.browse.Rows
+	v.Sel = min(v.Sel, max(0, len(v.shown)-1))
 }
 
 func (v *promptsView) Type(text string) {
-	v.list.typed(text)
+	v.typed(text)
 	v.refilter()
 }
 
@@ -160,28 +160,28 @@ func (v *promptsView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 		if len(v.shown) == 0 {
 			break
 		}
-		name := v.shown[v.list.sel].Name
+		name := v.shown[v.Sel].Name
 		if v.host.Assigned(v.host.Model().ID) == name {
 			name = ""
 		}
 		v.status = assignPrompt(v.host, v.spec, name)
 	case NavErase:
-		v.list.erase()
+		v.erase()
 		v.refilter()
 	case NavUp, NavDown:
-		v.list.move(n)
+		v.move(n)
 		v.status = Notice{}
 	}
 	return nil, false
 }
 
 func (v *promptsView) Lines(k *kit.Kit, width int) []string {
-	out := []string{panelHead(k, v.spec, width), k.Truncate("  "+v.current(k), width)}
+	out := []string{k.Truncate(panelHead(k, v.spec, width)+v.position(k), width), k.Truncate("  "+v.current(k), width)}
 	switch {
 	case len(v.host.Prompts()) == 0:
 		out = append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("empty")))
 	case len(v.shown) == 0:
-		out = append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("no_match", v.list.filter)))
+		out = append(out, k.Paint(kit.ToneMuted, "  "+v.spec.Msg("no_match", v.filter)))
 	}
 	model := v.host.Model().ID
 	own, def := v.host.Assigned(model), v.host.Default()
@@ -189,7 +189,7 @@ func (v *promptsView) Lines(k *kit.Kit, width int) []string {
 	for _, p := range v.shown {
 		nameWidth = max(nameWidth, kit.Width(string(p.Name)))
 	}
-	first, last := v.list.window()
+	first, last := v.window()
 	for i := first; i < last; i++ {
 		p := v.shown[i]
 		mark := " "
@@ -201,10 +201,10 @@ func (v *promptsView) Lines(k *kit.Kit, width int) []string {
 			cells = append(cells, v.spec.Msg("default"), k.Glyphs().Separator)
 		}
 		cells = append(cells, p.Description)
-		out = append(out, k.Truncate(k.Row(strings.Join(cells, " "), i == v.list.sel, width), width))
+		out = append(out, k.Truncate(k.Row(strings.Join(cells, " "), i == v.Sel, width), width))
 	}
 	if len(v.shown) > 0 {
-		out = append(out, v.preview(k, v.shown[v.list.sel], width)...)
+		out = append(out, v.preview(k, v.shown[v.Sel], width)...)
 	}
 	foot := k.Paint(kit.ToneMuted, "  "+v.spec.Msg("legend", v.browse.Where))
 	if v.status.Text != "" {

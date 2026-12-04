@@ -53,7 +53,7 @@ func Permissions(host PermissionHost) Command {
 		rule, tool := inv.Arg(spec, "rule"), domain.ToolName(inv.Arg(spec, "tool"))
 		if rule == "" {
 			v := &permissionsView{host: host, spec: spec}
-			v.list.n = v.rows()
+			v.list.N = v.rows()
 			return Open{View: v}
 		}
 		var r permission.Rule
@@ -99,8 +99,8 @@ func (v *permissionsView) rows() int { return len(v.host.Access()) + len(v.host.
 
 func (v *permissionsView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 	access := v.host.Access()
-	v.list.n = v.rows()
-	v.list.sel = min(v.list.sel, max(0, v.list.n-1))
+	v.list.N = v.rows()
+	v.list.Sel = min(v.list.Sel, max(0, v.list.N-1))
 	switch n {
 	case NavCancel:
 		return None{}, true
@@ -108,11 +108,11 @@ func (v *permissionsView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 		v.list.move(n)
 		v.status = ""
 	case NavSelect:
-		if v.list.sel >= len(access) {
-			v.cycleSite(v.host.Sites()[v.list.sel-len(access)])
+		if v.list.Sel >= len(access) {
+			v.cycleSite(v.host.Sites()[v.list.Sel-len(access)])
 			break
 		}
-		a := access[v.list.sel]
+		a := access[v.list.Sel]
 		next := nextRule(a.Rule)
 		if err := v.host.SetRule(a.Name, next); err != nil {
 			v.status, v.tone = err.Error(), kit.ToneDanger
@@ -120,8 +120,8 @@ func (v *permissionsView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 		}
 		v.status, v.tone = v.spec.Msg("saved", a.Name, v.spec.Msg("rule_"+next.String())), kit.ToneSuccess
 	case NavErase:
-		if v.list.sel < len(access) && access[v.list.sel].Granted {
-			a := access[v.list.sel]
+		if v.list.Sel < len(access) && access[v.list.Sel].Granted {
+			a := access[v.list.Sel]
 			v.host.Revoke(a.Name)
 			v.status, v.tone = v.spec.Msg("revoked", a.Name), kit.ToneMuted
 		}
@@ -137,8 +137,8 @@ func (v *permissionsView) cycleSite(s SiteAccess) {
 		v.status, v.tone = err.Error(), kit.ToneDanger
 		return
 	}
-	v.list.n = v.rows()
-	v.list.sel = min(v.list.sel, max(0, v.list.n-1))
+	v.list.N = v.rows()
+	v.list.Sel = min(v.list.Sel, max(0, v.list.N-1))
 	v.status, v.tone = v.spec.Msg("saved", v.spec.Msg("site_prefix")+s.Site, v.spec.Msg("rule_"+next.String())), kit.ToneSuccess
 }
 
@@ -163,11 +163,11 @@ func (v *permissionsView) Lines(k *kit.Kit, width int) []string {
 		if a.Granted {
 			cells = append(cells, k.Glyphs().Check+" "+v.spec.Msg("granted"))
 		}
-		out = append(out, k.Truncate(k.Row(strings.Join(cells, "  "), i == v.list.sel, width), width))
+		out = append(out, k.Truncate(k.Row(strings.Join(cells, "  "), i == v.list.Sel, width), width))
 	}
 	for i, s := range sites {
 		cells := []string{pad(prefix+s.Site, nameWidth), pad(domain.EffectNet.String(), effectWidth), v.spec.Msg("rule_" + s.Rule.String())}
-		out = append(out, k.Truncate(k.Row(strings.Join(cells, "  "), len(access)+i == v.list.sel, width), width))
+		out = append(out, k.Truncate(k.Row(strings.Join(cells, "  "), len(access)+i == v.list.Sel, width), width))
 	}
 	foot := k.Paint(kit.ToneMuted, "  "+v.spec.Msg("legend"))
 	if v.status != "" {

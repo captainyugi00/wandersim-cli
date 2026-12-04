@@ -108,55 +108,64 @@ type Clicker interface {
 	Click(ctx context.Context, line int) (out Outcome, done bool)
 }
 
-// list is the cursor and filter shared by list views.
+// list is the cursor and filter shared by list views. The cursor is
+// the kit's, so every list scrolls the way the command palette does.
 type list struct {
 	filter string
-	sel    int
-	n      int
-	// rows caps how many items show; the window follows the cursor.
-	rows int
+	kit.Cursor
 }
 
+// move steps the cursor, wrapping at the ends.
 func (l *list) move(n Nav) {
-	if l.n == 0 {
-		return
-	}
 	switch n {
 	case NavUp:
-		l.sel = (l.sel + l.n - 1) % l.n
+		l.Step(-1)
 	case NavDown:
-		l.sel = (l.sel + 1) % l.n
+		l.Step(1)
 	case NavSelect, NavCancel, NavErase:
 	}
 }
 
-// page moves the cursor by the rows the list shows, or to an end,
-// stopping at the ends rather than wrapping.
-func (l *list) page(p Page) {
-	if l.n == 0 {
-		return
-	}
-	step := l.rows
-	if step <= 0 {
-		step = l.n
-	}
+// Move pages a cursor by the rows it shows, or to an end, stopping at
+// the ends rather than wrapping.
+func (p Page) Move(c *kit.Cursor) {
 	switch p {
 	case PageUp:
-		l.sel = max(0, l.sel-step)
+		c.Jump(-c.PageSize())
 	case PageDown:
-		l.sel = min(l.n-1, l.sel+step)
+		c.Jump(c.PageSize())
 	case PageTop:
-		l.sel = 0
+		c.First()
 	case PageBottom:
-		l.sel = l.n - 1
+		c.Last()
 	}
+}
+
+// Page moves the cursor by a page or to an end. List views embed list,
+// so they are Pagers.
+func (l *list) Page(p Page) { p.Move(&l.Cursor) }
+
+// Scroll moves the cursor under the mouse wheel, stopping at the ends.
+// List views embed list, so they are Scrollers.
+func (l *list) Scroll(lines int) bool {
+	l.Jump(lines)
+	return l.N > 0
+}
+
+// position is the cursor's place in a list longer than it shows, dim,
+// with a leading space; empty when every item shows.
+func (l *list) position(k *kit.Kit) string {
+	if pos := k.Position(l.Cursor); pos != "" {
+		return " " + k.Paint(kit.ToneDim, pos)
+	}
+	return ""
 }
 
 // typed extends the filter; the cursor returns to the top.
 func (l *list) typed(text string) {
 	if text != "" {
 		l.filter += text
-		l.sel = 0
+		l.Sel = 0
 	}
 }
 
@@ -164,18 +173,12 @@ func (l *list) typed(text string) {
 func (l *list) erase() {
 	if r := []rune(l.filter); len(r) > 0 {
 		l.filter = string(r[:len(r)-1])
-		l.sel = 0
+		l.Sel = 0
 	}
 }
 
 // window returns the first and last+1 item indexes to show.
-func (l *list) window() (int, int) {
-	if l.rows <= 0 || l.n <= l.rows {
-		return 0, l.n
-	}
-	first := min(max(0, l.sel-l.rows/2), l.n-l.rows)
-	return first, first + l.rows
-}
+func (l *list) window() (int, int) { return l.Window() }
 
 // splitLines splits rendered text into lines.
 func splitLines(s string) []string { return strings.Split(s, "\n") }

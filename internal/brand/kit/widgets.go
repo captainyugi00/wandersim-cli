@@ -95,6 +95,9 @@ type Option struct {
 type Select struct {
 	Question string
 	Hint     string
+	// Position, if set, says where the cursor is in a longer list
+	// (see [Kit.Position]); it follows the hint.
+	Position string
 	Options  []Option
 	Cursor   int
 	Width    int
@@ -107,6 +110,9 @@ func (k *Kit) Select(s Select) string {
 	b.WriteString(k.s.muted.Render(k.g.Question) + " " + k.s.strong.Render(s.Question))
 	if s.Hint != "" {
 		b.WriteString(" " + k.s.muted.Render("("+s.Hint+")"))
+	}
+	if s.Position != "" {
+		b.WriteString(" " + k.s.dim.Render(s.Position))
 	}
 	for i, o := range s.Options {
 		b.WriteByte('\n')

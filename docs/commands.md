@@ -31,11 +31,16 @@
 
 Typing `/` opens the palette above the prompt. It fuzzy-matches as you
 type: matches at the start of a name rank first, then runs of
-consecutive letters.
+consecutive letters. It lists every match: at most `ui.palette_rows`
+show at once, the window follows the selection, and the title shows
+where the selection is (`11/22`) when some matches are out of view.
 
 | key | does |
 |---|---|
-| `↑` `↓` | move the selection bar |
+| `↑` `↓` | move the selection bar, wrapping at the ends |
+| `pgup` `pgdn` | move it a page, stopping at the ends |
+| `home` `end`, `ctrl+home` `ctrl+end` | move it to the first or last command |
+| mouse wheel | move it by `ui.scroll_step` while the pointer is over the palette |
 | `tab` | complete the selected command |
 | `enter` | run it, or complete it if it needs arguments |
 | `esc` | close the palette |
@@ -69,6 +74,13 @@ fuzzy filter. A view that also implements `Clicker` takes mouse clicks.
 When `Nav` reports done, the view closes and its outcome applies. The
 cursor and filter that lists share live in `commands.list`, and the
 selection bar is `kit.Row`.
+
+Every list scrolls the same way, through `kit.Cursor`: the palette and
+each picker that embeds `commands.list` (`/model`, `/prompts`,
+`/resume`, `/rewind` and the other choice views) move with `↑` `↓`
+(wrapping), page with `pgup` `pgdn`, jump with `home` `end`, follow the
+mouse wheel, and show their position (`kit.Position`, `3/42`) when the
+list is longer than its window. `/agents` does the same in its list.
 
 A command's own copy (titles, hints, confirmations) lives in its
 `messages` in `commands.json` and is read with `Spec.Msg`.

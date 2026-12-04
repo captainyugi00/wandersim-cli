@@ -104,6 +104,25 @@ func TestResumeEdges(t *testing.T) {
 	}
 }
 
+func TestResumePickerScrolls(t *testing.T) {
+	p := pastSessions()
+	o := mustRun(t, resumeSet(t, p, 2), "/resume").(Open)
+	pg, ok := o.View.(Pager)
+	sc, scrolls := o.View.(Scroller)
+	if !ok || !scrolls {
+		t.Fatal("a windowed picker pages and takes the wheel")
+	}
+	pg.Page(PageBottom)
+	golden.Assert(t, "resume_picker_scrolled", render(t, o.View))
+	pg.Page(PageTop)
+	if !sc.Scroll(2) {
+		t.Fatal("the wheel moves the cursor")
+	}
+	if out := mustOutcome(t, o.View); len(p.resumed) != 1 || p.resumed[0] != "auth" {
+		t.Fatalf("the wheel's pick resumes: %+v %v", out, p.resumed)
+	}
+}
+
 func mustOutcome(t *testing.T, v View) Outcome {
 	t.Helper()
 	out, done := v.Nav(context.Background(), NavSelect)

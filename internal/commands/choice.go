@@ -20,8 +20,8 @@ type choiceView struct {
 	all     []Choice
 	shown   []Choice
 	current string
-	list    list
-	pick    func(ctx context.Context, value string) Outcome
+	list
+	pick func(ctx context.Context, value string) Outcome
 	// preview, if set, shows a value before it is picked.
 	preview func(value string) Outcome
 }
@@ -37,7 +37,7 @@ func newChoiceView(spec Spec, choices []Choice, current string, pick func(ctx co
 	v.refilter()
 	for i, c := range v.shown {
 		if c.Value == current {
-			v.list.sel = i
+			v.Sel = i
 		}
 	}
 	return v
@@ -47,7 +47,7 @@ func newChoiceView(spec Spec, choices []Choice, current string, pick func(ctx co
 // the window follows the cursor.
 func ChooseWindow(spec Spec, choices []Choice, current string, rows int, pick func(ctx context.Context, value string) Outcome) View {
 	v := newChoiceView(spec, choices, current, pick)
-	v.list.rows = rows
+	v.Rows = rows
 	return v
 }
 
@@ -66,7 +66,7 @@ func (l livePreview) Preview() Outcome {
 	if len(l.shown) == 0 {
 		return None{}
 	}
-	return l.preview(l.shown[l.list.sel].Value)
+	return l.preview(l.shown[l.Sel].Value)
 }
 
 func (l livePreview) Nav(ctx context.Context, n Nav) (Outcome, bool) {
@@ -79,15 +79,15 @@ func (l livePreview) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 func (v *choiceView) refilter() {
 	v.shown = v.shown[:0]
 	for _, c := range v.all {
-		if _, ok := Match(v.list.filter, c.Label); ok {
+		if _, ok := Match(v.filter, c.Label); ok {
 			v.shown = append(v.shown, c)
 		}
 	}
-	v.list.n = len(v.shown)
+	v.N = len(v.shown)
 }
 
 func (v *choiceView) Type(text string) {
-	v.list.typed(text)
+	v.typed(text)
 	v.refilter()
 }
 
@@ -99,28 +99,28 @@ func (v *choiceView) Nav(ctx context.Context, n Nav) (Outcome, bool) {
 		if len(v.shown) == 0 {
 			return nil, false
 		}
-		return v.pick(ctx, v.shown[v.list.sel].Value), true
+		return v.pick(ctx, v.shown[v.Sel].Value), true
 	case NavErase:
-		v.list.erase()
+		v.erase()
 		v.refilter()
 	case NavUp, NavDown:
-		v.list.move(n)
+		v.move(n)
 	}
 	return nil, false
 }
 
 // Click picks the clicked option; line 0 is the question.
 func (v *choiceView) Click(ctx context.Context, line int) (Outcome, bool) {
-	first, last := v.list.window()
+	first, last := v.window()
 	if line < 1 || line > last-first {
 		return nil, false
 	}
-	v.list.sel = first + line - 1
+	v.Sel = first + line - 1
 	return v.Nav(ctx, NavSelect)
 }
 
 func (v *choiceView) Lines(k *kit.Kit, width int) []string {
-	first, last := v.list.window()
+	first, last := v.window()
 	opts := make([]kit.Option, 0, last-first)
 	for _, c := range v.shown[first:last] {
 		label := c.Label
@@ -132,8 +132,8 @@ func (v *choiceView) Lines(k *kit.Kit, width int) []string {
 		opts = append(opts, kit.Option{Label: label, Detail: c.Detail})
 	}
 	hint := v.spec.Msg("hint")
-	if v.list.filter != "" {
-		hint += " " + v.list.filter
+	if v.filter != "" {
+		hint += " " + v.filter
 	}
-	return splitLines(k.Select(kit.Select{Question: v.spec.Msg("title"), Hint: hint, Options: opts, Cursor: v.list.sel - first, Width: width}))
+	return splitLines(k.Select(kit.Select{Question: v.spec.Msg("title"), Hint: hint, Position: k.Position(v.Cursor), Options: opts, Cursor: v.Sel - first, Width: width}))
 }

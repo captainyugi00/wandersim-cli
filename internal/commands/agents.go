@@ -100,7 +100,7 @@ type agentsView struct {
 
 func newAgentsView(host AgentsHost, spec Spec, lay AgentsLayout) *agentsView {
 	v := &agentsView{host: host, spec: spec, lay: lay, stop: make(chan struct{})}
-	v.list.rows = lay.Rows
+	v.list.Rows = lay.Rows
 	v.reload()
 	return v
 }
@@ -115,8 +115,8 @@ func (v *agentsView) reload() {
 			v.shown = append(v.shown, s)
 		}
 	}
-	v.list.n = len(v.shown)
-	v.list.sel = min(v.list.sel, max(0, v.list.n-1))
+	v.list.N = len(v.shown)
+	v.list.Sel = min(v.list.Sel, max(0, v.list.N-1))
 	if v.mode != modeFocus {
 		return
 	}
@@ -182,14 +182,26 @@ func (v *agentsView) Nav(_ context.Context, n Nav) (Outcome, bool) {
 	case NavUp, NavDown:
 		v.list.move(n)
 	case NavSelect:
-		if v.list.sel < len(v.shown) {
-			v.focus(v.shown[v.list.sel].Agent)
+		if v.list.Sel < len(v.shown) {
+			v.focus(v.shown[v.list.Sel].Agent)
 		}
 	case NavErase:
 		v.list.erase()
 		v.reload()
 	}
 	return nil, false
+}
+
+// Page implements Pager: in the list, page the cursor.
+func (v *agentsView) Page(p Page) {
+	if v.mode == modeAgents {
+		v.list.Page(p)
+	}
+}
+
+// Scroll implements Scroller: the wheel moves the list's cursor.
+func (v *agentsView) Scroll(lines int) bool {
+	return v.mode == modeAgents && v.list.Scroll(lines)
 }
 
 func (v *agentsView) focusNav(n Nav) (Outcome, bool) {
@@ -245,7 +257,7 @@ func (v *agentsView) Lines(k *kit.Kit, width int) []string {
 }
 
 func (v *agentsView) listLines(k *kit.Kit, width int) []string {
-	head := panelHead(k, v.spec, width)
+	head := k.Truncate(panelHead(k, v.spec, width)+v.list.position(k), width)
 	if v.list.filter != "" {
 		head = k.Truncate(head+" "+k.Paint(kit.ToneText, v.list.filter), width)
 	}

@@ -139,10 +139,16 @@ func (m *Model) viewLines() []string {
 	return m.panel.Lines(m.opts.Kit, m.width)
 }
 
+// footerLine is a screen row counted from the first line above the
+// prompt, where an open view or the palette starts.
+func (m *Model) footerLine(row int) int {
+	return row - (transcriptTop + m.transcriptHeight() + 1)
+}
+
 // viewLine is the open view's line at a screen row, if the row is on
 // the view.
 func (m *Model) viewLine(row int) (int, bool) {
-	line := row - (transcriptTop + m.transcriptHeight() + 1)
+	line := m.footerLine(row)
 	return line, line >= 0 && line < len(m.viewLines())
 }
 

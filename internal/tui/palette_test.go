@@ -2,12 +2,14 @@ package tui
 
 import (
 	"context"
+	"fmt"
 	"strings"
 	"testing"
 
 	tea "charm.land/bubbletea/v2"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/brand/kit"
 	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/testutil/golden"
@@ -149,5 +151,140 @@ func TestPaletteClick(t *testing.T) {
 	drive(m, func() tea.Msg { return tea.MouseClickMsg(tea.Mouse{X: 4, Y: row}) })
 	if !strings.Contains(screen(m), "ran resume") {
 		t.Fatalf("click must run the command:\n%s", screen(m))
+	}
+}
+
+// catalogueModel is a shell with every command of the shipped
+// catalogue registered, each answering with a notice.
+func catalogueModel(t *testing.T) *Model {
+	t.Helper()
+	cat, err := commands.LoadCatalogue(assets.FS())
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmds := make([]commands.Command, 0, len(cat))
+	for name := range cat {
+		cmds = append(cmds, commands.Func{N: name, F: func(context.Context, commands.Spec, commands.Invocation) commands.Outcome {
+			return commands.Notice{Text: "ran " + string(name)}
+		}})
+	}
+	set, err := commands.NewSet(cat, cmds...)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := testModel(t, fullTurn())
+	m.opts.Commands = set
+	return m
+}
+
+// selectedCommand is the command on the palette's selection bar, read
+// from the screen.
+func selectedCommand(t *testing.T, m *Model) string {
+	t.Helper()
+	sel := m.opts.Kit.Glyphs().Select
+	for _, l := range strings.Split(screen(m), "\n") {
+		if rest, ok := strings.CutPrefix(strings.TrimSpace(l), sel+" "+commands.Prefix); ok {
+			return strings.Fields(rest)[0]
+		}
+	}
+	t.Fatalf("no command selected on screen:\n%s", screen(m))
+	return ""
+}
+
+func TestPaletteReachesEveryCommandByArrows(t *testing.T) {
+	m := catalogueModel(t)
+	specs := m.opts.Commands.Specs()
+	if len(specs) <= m.opts.UI.PaletteRows {
+		t.Fatalf("the catalogue (%d) must outgrow the palette (%d) for this test to mean anything", len(specs), m.opts.UI.PaletteRows)
+	}
+	typeText(m, "/")
+	seen := map[string]bool{}
+	for range specs {
+		seen[selectedCommand(t, m)] = true
+		press(m, "down")
+	}
+	for _, s := range specs {
+		if !seen[string(s.Name)] {
+			t.Errorf("/%s cannot be reached with the down arrow", s.Name)
+		}
+	}
+	if m.palette.sel != 0 {
+		t.Fatalf("down past the last command wraps to the first, sel = %d", m.palette.sel)
+	}
+	press(m, "up")
+	if got, want := selectedCommand(t, m), string(m.paletteHits()[len(specs)-1].Spec.Name); got != want {
+		t.Fatalf("up from the first shows the last: %s, want %s", got, want)
+	}
+}
+
+func TestPaletteScrollGoldens(t *testing.T) {
+	m := catalogueModel(t)
+	typeText(m, "/")
+	golden.Assert(t, "palette_window_top", screen(m))
+	press(m, "down", "down", "down", "down", "down", "down", "down", "down", "down", "down")
+	golden.Assert(t, "palette_window_scrolled", screen(m))
+	press(m, "end")
+	golden.Assert(t, "palette_window_bottom", screen(m))
+}
+
+func TestPalettePagesAndWheel(t *testing.T) {
+	m := catalogueModel(t)
+	rows, n := m.opts.UI.PaletteRows, len(m.opts.Commands.Specs())
+	typeText(m, "/")
+	press(m, "pgdown")
+	if m.palette.sel != rows {
+		t.Fatalf("page down moves a page: sel = %d", m.palette.sel)
+	}
+	press(m, "end")
+	if m.palette.sel != n-1 {
+		t.Fatalf("end selects the last: sel = %d", m.palette.sel)
+	}
+	press(m, "pgdown")
+	if m.palette.sel != n-1 {
+		t.Fatal("page down stops at the end")
+	}
+	press(m, "pgup")
+	if m.palette.sel != n-1-rows {
+		t.Fatalf("page up moves a page: sel = %d", m.palette.sel)
+	}
+	press(m, "home")
+	if m.palette.sel != 0 || m.editor.Value() != commands.Prefix {
+		t.Fatalf("home selects the first and leaves the prompt: sel = %d, %q", m.palette.sel, m.editor.Value())
+	}
+	row := -1
+	for i, l := range strings.Split(screen(m), "\n") {
+		if strings.Contains(l, m.opts.Text.PaletteTitle) {
+			row = i + 1
+		}
+	}
+	m.Update(tea.MouseWheelMsg(tea.Mouse{Button: tea.MouseWheelDown, Y: row}))
+	if m.palette.sel != m.opts.UI.ScrollStep {
+		t.Fatalf("the wheel over the palette moves its cursor: sel = %d", m.palette.sel)
+	}
+	if !strings.Contains(screen(m), fmt.Sprintf("%d/%d", m.palette.sel+1, n)) {
+		t.Fatalf("the palette shows where the cursor is:\n%s", screen(m))
+	}
+	m.Update(tea.MouseWheelMsg(tea.Mouse{Button: tea.MouseWheelUp, Y: 0}))
+	if m.palette.sel != m.opts.UI.ScrollStep {
+		t.Fatal("the wheel elsewhere leaves the palette alone")
+	}
+}
+
+func TestPaletteClickInScrolledWindow(t *testing.T) {
+	m := catalogueModel(t)
+	typeText(m, "/")
+	press(m, "end")
+	hits := m.paletteHits()
+	last := commands.Prefix + selectedCommand(t, m)
+	want := string(hits[len(hits)-2].Spec.Name)
+	row := -1
+	for i, l := range strings.Split(screen(m), "\n") {
+		if strings.HasPrefix(strings.TrimSpace(l), m.opts.Kit.Glyphs().Select+" "+last) {
+			row = i - 1 // the command above the last
+		}
+	}
+	drive(m, func() tea.Msg { return tea.MouseClickMsg(tea.Mouse{X: 4, Y: row}) })
+	if !strings.Contains(screen(m), "ran "+want) && m.editor.Value() != commands.Prefix+want+" " {
+		t.Fatalf("a click in a scrolled window picks the command under it (/%s):\n%s", want, screen(m))
 	}
 }
