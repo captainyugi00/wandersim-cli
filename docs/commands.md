@@ -51,11 +51,58 @@ A click also runs a command. Arguments follow the name. Quote one that
 has spaces, or let it run to the end of the line when it is the last
 text argument: `/rename my new name`.
 
+## While an answer runs
+
+`enter` never blocks and never drops a message. While a turn (or a
+swarm run, or a command's stream such as `/compact`) runs, `enter`
+queues the prompt instead. The queue shows numbered above the prompt;
+when the turn ends, its messages go in order, each as its own turn.
+
+| key | does |
+|---|---|
+| `enter` | queue the prompt |
+| `ctrl+enter`, `alt+enter` | interrupt the turn and send the prompt now, ahead of the queue; on an empty prompt, interrupt and send the next queued message |
+| `up` on an empty prompt | take the last queued message back into the editor |
+| `ctrl+x` | drop the last queued message |
+| `alt+x` | clear the queue |
+| `esc` | interrupt the turn; the queue stays |
+
+Decisions:
+
+- **Failure stops the queue.** A turn that fails or is interrupted
+  keeps the rest queued (`ui.queue.drain: "success"`); `enter` on an
+  empty prompt resumes it. `"always"` sends the next message after any
+  turn. Send-now always goes on: its own interrupt does not hold the
+  queue.
+- **Send-now is the interrupt.** It takes the same path as `esc`, so the
+  partial answer stays in the transcript marked interrupted.
+- **Up takes back before it recalls.** On an empty prompt, `up` pulls
+  the last queued message while the queue has any; after that it walks
+  the history as before. A pulled message queues again at the end.
+- **Commands.** A command marked `"mid_turn": true` in `commands.json`
+  (views and display changes: `/help`, `/color`, `/usage`, `/context`,
+  `/world`, `/agents`, `/diff`, `/update`) runs at once. Every other
+  command queues with the prompts and runs in order.
+- **Shell state only.** The queue is not written to the transcript
+  until each message is sent, and it does not survive a restart:
+  sessions are config plus the on-disk transcript, and a message that
+  was never sent is not part of either. Quitting drops it.
+- **Bounds.** At most `ui.queue.max` messages wait (a full queue keeps
+  the draft and says so); `ui.queue.rows` of them show.
+- **Keys.** `ctrl+enter` needs a terminal that reports it: Windows
+  Terminal and conhost do (Bubble Tea reads Windows console input
+  records), as do terminals with the kitty keyboard protocol. Others
+  send plain `enter` or `ctrl+j`; use `alt+enter` there (Windows
+  Terminal keeps `alt+enter` for full screen unless you unbind it).
+  `shift+enter` and `ctrl+j` still insert a new line; `alt+enter` moved
+  from new line to send-now.
+
 ## Adding a command
 
 1. Add its entry to `internal/assets/data/commands.json`: description,
    then args, each with a name, kind (`text`, `choice` or `number`),
-   `required`, and `choices` for the choice kind.
+   `required`, and `choices` for the choice kind. Set `"mid_turn": true`
+   if it is safe to run while a turn runs; otherwise it queues.
 2. Implement `commands.Command`. Its `Run` returns an `Outcome`:
    `Notice`, `Listing`, `Submit`, `Quit` or `None`. The shell applies
    the outcome; a command never draws.

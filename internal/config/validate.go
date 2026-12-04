@@ -49,6 +49,11 @@ func (c Config) Validate() error {
 	v.positive("ui.page.shades", c.UI.Page.Shades)
 	v.positive("ui.page.shot_width", c.UI.Page.ShotWidth)
 	v.positive("ui.swarm_rows", c.UI.SwarmRows)
+	v.positive("ui.queue.max", c.UI.Queue.Max)
+	v.positive("ui.queue.rows", c.UI.Queue.Rows)
+	if !c.UI.Queue.Drain.Valid() {
+		v.fail("ui.queue.drain", "unknown drain policy")
+	}
 
 	v.positive("runtime.workers", c.Runtime.Workers)
 	v.positive("runtime.queue", c.Runtime.Queue)

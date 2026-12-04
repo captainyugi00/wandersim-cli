@@ -96,15 +96,15 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 	if t == nil || msg.id != t.id {
 		return nil
 	}
+	var state turnState
 	switch {
 	case !msg.more:
 		m.endTurn(stateDone, "")
-		return m.afterLoopRun(stateDone)
+		state = stateDone
+	case msg.err != nil && t.interrupted && errors.Is(msg.err, context.Canceled):
+		m.endTurn(stateInterrupted, "")
+		state = stateInterrupted
 	case msg.err != nil:
-		if t.interrupted && errors.Is(msg.err, context.Canceled) {
-			m.endTurn(stateInterrupted, "")
-			return m.afterLoopRun(stateInterrupted)
-		}
 		// An API error is named by its card's title; the card below says
 		// what to do.
 		card, api := m.guidance(msg.err)
@@ -112,15 +112,17 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 		if api {
 			reason = card.Title
 		}
-		m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, reason, m.retryKey()))
+		m.endTurn(stateFailed, fmt.Sprintf(m.opts.Text.Failed, reason, m.keyName(ActRetry)))
 		if api {
 			m.transcript.Append(card)
 		}
 		m.failed = t.src
-		return m.afterLoopRun(stateFailed)
+		state = stateFailed
+	default:
+		t.entry.apply(msg.chunk, m.opts.now())
+		return t.pull()
 	}
-	t.entry.apply(msg.chunk, m.opts.now())
-	return t.pull()
+	return tea.Batch(m.afterLoopRun(state), m.drain(state))
 }
 
 func (m *Model) endTurn(state turnState, failure string) {
@@ -141,13 +143,6 @@ func (m *Model) interrupt() {
 		m.turn.interrupted = true
 		m.turn.cancel()
 	}
-}
-
-func (m *Model) retryKey() string {
-	if keys := m.opts.Keys.Keys(ActRetry); len(keys) > 0 {
-		return keys[0]
-	}
-	return ActRetry.String()
 }
 
 // animTick drives spinners and the rise motion while anything moves.

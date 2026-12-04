@@ -89,7 +89,7 @@ func (m *Model) paletteKey(act Action) (tea.Cmd, bool) {
 			m.complete(hits[cur.Sel].Spec)
 		}
 		return nil, true
-	case ActSubmit:
+	case ActSubmit, ActSendNow:
 		if len(hits) == 0 {
 			return nil, false // run as typed: the error names the command
 		}
@@ -99,7 +99,7 @@ func (m *Model) paletteKey(act Action) (tea.Cmd, bool) {
 			return nil, true
 		}
 		m.editor.SetValue(commands.Prefix + string(spec.Name))
-		return m.submit(), true
+		return m.send(act == ActSendNow), true
 	default:
 		return nil, false
 	}

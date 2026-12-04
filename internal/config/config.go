@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/enum"
 )
 
 //go:embed defaults.json
@@ -333,7 +334,39 @@ type UI struct {
 	SwarmRows int `json:"swarm_rows"`
 	// Page is the live page view beside the transcript.
 	Page PageView `json:"page"`
+	// Queue holds prompts sent while a turn runs.
+	Queue Queue `json:"queue"`
 }
+
+// Queue configures the prompts queued while a turn runs. The queue is
+// shell state only: a message reaches the transcript when it is sent,
+// and the queue does not outlive the process.
+type Queue struct {
+	// Max caps how many messages wait.
+	Max int `json:"max"`
+	// Rows caps how many queued messages show above the prompt.
+	Rows int `json:"rows"`
+	// Drain says which turn endings send the next queued message.
+	Drain QueueDrain `json:"drain"`
+}
+
+// QueueDrain is when the queue sends its next message.
+type QueueDrain uint8
+
+// Drain policies. DrainSuccess sends the next message only after a turn
+// that finished; a failed or interrupted turn keeps the rest queued.
+// DrainAlways sends it after any turn.
+const (
+	DrainSuccess QueueDrain = iota
+	DrainAlways
+)
+
+var queueDrains = enum.New[QueueDrain]("queue drain", "success", "always")
+
+func (d QueueDrain) String() string                { return queueDrains.Name(d) }
+func (d QueueDrain) Valid() bool                   { return queueDrains.Valid(d) }
+func (d QueueDrain) MarshalText() ([]byte, error)  { return []byte(d.String()), nil }
+func (d *QueueDrain) UnmarshalText(b []byte) error { return queueDrains.Unmarshal(d, b) }
 
 // PageView configures the live page view: what the browser tools see,
 // beside the transcript.
