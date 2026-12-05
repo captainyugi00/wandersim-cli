@@ -291,6 +291,10 @@ func TestErrorReplies(t *testing.T) {
 			if apiErr.Status != tt.status || apiErr.Code != tt.code || apiErr.Raw != tt.raw || apiErr.Message == "" {
 				t.Fatalf("got %+v", apiErr)
 			}
+			// An unreachable upstream is one model's: the error names it.
+			if apiErr.Model != ask.Model || !strings.Contains(d.err.Error(), string(ask.Model)) {
+				t.Fatalf("error %q does not name the model %s", d.err, ask.Model)
+			}
 			if ports.IsRetryable(d.err) != tt.retry {
 				t.Fatalf("retryable = %v", !tt.retry)
 			}
@@ -324,7 +328,7 @@ func TestMidStreamError(t *testing.T) {
 	tr := &fakeTransport{status: http.StatusOK, body: fixture(t, "midstream_error.sse")}
 	d := drain(newProvider(tr), ask)
 	var apiErr *domain.APIError
-	if !errors.As(d.err, &apiErr) || apiErr.Code != domain.APIUpstreamUnavailable || apiErr.Message != "upstream provider went away" {
+	if !errors.As(d.err, &apiErr) || apiErr.Code != domain.APIUpstreamUnavailable || apiErr.Message != "upstream provider went away" || apiErr.Model != ask.Model {
 		t.Fatalf("err = %v", d.err)
 	}
 	if !ports.IsRetryable(d.err) || d.acc.Message("m", time.Time{}).Text != "Partial" {

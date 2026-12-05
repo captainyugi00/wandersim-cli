@@ -117,6 +117,17 @@ func replyError(status int, retryAfter string, raw []byte) error {
 	return out
 }
 
+// forModel names model in err when err is an API error: a 502 or 503
+// is usually one model's upstream, and the API's message does not say
+// which.
+func forModel(err error, model domain.ModelID) error {
+	var api *domain.APIError
+	if errors.As(err, &api) && api.Model == "" {
+		api.Model = model
+	}
+	return err
+}
+
 // maxSnippet caps how much of a non-JSON error body becomes the message.
 const maxSnippet = 200
 

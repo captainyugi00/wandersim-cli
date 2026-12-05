@@ -185,6 +185,20 @@ func TestStormLongerThanTheBudget(t *testing.T) {
 	}
 }
 
+// TestUpstreamNoteNamesTheModel: when the API error names the model it
+// was for, the step's note does too, so an outage of one model is not
+// read as the API's (#224).
+func TestUpstreamNoteNamesTheModel(t *testing.T) {
+	api := &domain.APIError{
+		Status: http.StatusBadGateway, Code: domain.APIUpstreamUnavailable, Message: "The model server could not be reached.",
+		Model: "some-model",
+	}
+	err := errors.Join(ErrUpstream, api)
+	if got := (&Executor{o: Options{Text: text(t)}}).note(err); got != "upstream unavailable: some-model 502 upstream_unavailable" {
+		t.Fatalf("note %q", got)
+	}
+}
+
 // TestHaltModeStopsTheLayer: with on_step_failure halt, the storm's
 // failure cancels its siblings and no later layer starts.
 func TestHaltModeStopsTheLayer(t *testing.T) {

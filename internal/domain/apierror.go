@@ -60,9 +60,15 @@ type APIError struct {
 	// APIUnknown or APIInvalidRequest so nothing is lost.
 	Raw     string
 	Message string
+	// Model is the model the failed call asked for, when it named one:
+	// an unreachable upstream is usually one model's, not the API's.
+	Model ModelID
 }
 
 func (e *APIError) Error() string {
+	if e.Model != "" {
+		return fmt.Sprintf("wandersim api: %s: %d %s: %s", e.Model, e.Status, e.Code, e.Message)
+	}
 	return fmt.Sprintf("wandersim api: %d %s: %s", e.Status, e.Code, e.Message)
 }
 

@@ -11,6 +11,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/captainyugi00/wandersim-cli/internal/adapters/wandersim"
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
@@ -84,7 +85,10 @@ func newSwarmRigAt(t *testing.T, cfg config.Config, repo bool, files map[string]
 		}
 		t.Cleanup(closeTrees)
 	}
-	model, err := rt.model("")
+	// The configured model, as the shell's main agent has and its step
+	// agents inherit: a live run on WANDERSIM_MODEL__DEFAULT runs its
+	// steps on that model, not on the catalogue's first (#224).
+	model, err := rt.model(cfg.Model.Default)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -206,6 +210,32 @@ func TestSwarmRunsAPlan(t *testing.T) {
 	for _, k := range []string{"layer", "idle", "working", "verifying", "done", "said", "stream", "tool", "plan"} {
 		if !seen[k] {
 			t.Errorf("no %s event published", k)
+		}
+	}
+}
+
+// TestSwarmStepsRunOnTheConfiguredModel: step agents ask for the model
+// the config names, not the catalogue's first. When they did, a live
+// run on another model sent its steps to a model whose upstream was
+// down while its planner and main agent worked (#224).
+func TestSwarmStepsRunOnTheConfiguredModel(t *testing.T) {
+	catalogue, err := wandersim.LoadCatalogue(assets.FS())
+	if err != nil || len(catalogue) < 2 {
+		t.Fatalf("catalogue: %d models (%v)", len(catalogue), err)
+	}
+	cfg := mockConfig()
+	cfg.Model.Default = catalogue[len(catalogue)-1].ID
+	r := newSwarmRig(t, cfg, false)
+	if _, err := r.sw.labelled("main-session", "", "", nil).Run(context.Background(), r.plan(t, "fix the parser", 2)); err != nil {
+		t.Fatal(err)
+	}
+	sessions, err := r.sw.store.List(context.Background())
+	if err != nil || len(sessions) == 0 {
+		t.Fatalf("%d step sessions (%v)", len(sessions), err)
+	}
+	for _, s := range sessions {
+		if s.Model != cfg.Model.Default {
+			t.Errorf("step session %s on %s, want %s", s.ID, s.Model, cfg.Model.Default)
 		}
 	}
 }
