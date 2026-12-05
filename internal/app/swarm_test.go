@@ -239,8 +239,10 @@ func TestThousandAgentSwarmWithWorktrees(t *testing.T) {
 }
 
 // gitGoroutines is what one running git command adds: its stdout and
-// stderr copiers and its context watcher.
-const gitGoroutines = 3
+// stderr copiers, its context watcher, and about one more while it
+// exits. Measured on Linux CI with every worker busy and every CPU slot
+// running git, where three per command fell short.
+const gitGoroutines = 4
 
 func thousandAgentSwarm(t *testing.T, repo bool) {
 	t.Helper()
