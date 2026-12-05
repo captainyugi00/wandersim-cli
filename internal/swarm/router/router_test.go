@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"iter"
 	"runtime"
 	"strings"
@@ -308,6 +309,55 @@ func TestFailedRunReports(t *testing.T) {
 	}
 	if rep := decode(t, text); rep.Status != "failed" || !strings.Contains(rep.Summary, "layer-1") {
 		t.Fatalf("report %+v", rep)
+	}
+}
+
+// TestPartialRunReports: a run where some steps passed reports partial,
+// keeps the passing answers, names the failed steps and why, and the
+// call itself succeeds.
+func TestPartialRunReports(t *testing.T) {
+	upstream := fmt.Errorf("%w: wandersim api: 502 upstream_unavailable", executor.ErrUpstream)
+	r, _ := newRouter(t, nil, func(context.Context, plan.Plan, domain.RunID, Publisher) (executor.Result, error) {
+		return executor.Result{Layers: []executor.LayerResult{{Layer: "layer-1", Steps: []executor.StepResult{
+			{Step: plan.Step{ID: "naming", Category: plan.Explore}, Attempts: 3, Err: upstream, Note: "upstream unavailable: 502 upstream_unavailable"},
+			{Step: plan.Step{ID: "signals", Category: plan.Explore}, Attempts: 1, Answer: "signals map"},
+		}}}}, fmt.Errorf("%w: 1 of 2 steps failed", domain.ErrPartial)
+	})
+	r.AskFirst = false
+	_, text, err := collect(t, turn(context.Background(), r, swarmReq()))
+	if err != nil {
+		t.Fatalf("a partial run's call must succeed: %v", err)
+	}
+	rep := decode(t, text)
+	if rep.Status != "partial" || !strings.Contains(rep.Summary, "1 of 2") ||
+		!strings.Contains(rep.Summary, "naming (upstream unavailable: 502 upstream_unavailable)") {
+		t.Fatalf("report %+v", rep)
+	}
+	steps := rep.Layers[0].Steps
+	if steps[1].Answer != "signals map" || !steps[1].Passed || steps[0].Passed || !strings.Contains(steps[0].Error, "upstream unavailable") {
+		t.Fatalf("steps %+v", steps)
+	}
+}
+
+// TestCancelledRunSaysWhy: a run stopped because its turn was
+// interrupted reports the cause, not "context canceled".
+func TestCancelledRunSaysWhy(t *testing.T) {
+	started := make(chan struct{})
+	r, _ := newRouter(t, nil, func(ctx context.Context, p plan.Plan, _ domain.RunID, pub Publisher) (executor.Result, error) {
+		pub.Publish(domain.PlanReady{Layers: executor.Progress(p, "r")})
+		close(started)
+		<-ctx.Done()
+		return executor.Result{}, context.Cause(ctx)
+	})
+	r.AskFirst = false
+	ctx, cancel := context.WithCancelCause(context.Background())
+	go func() {
+		<-started
+		cancel(domain.ErrInterrupted)
+	}()
+	_, _, err := collect(t, turn(ctx, r, swarmReq()))
+	if !errors.Is(err, domain.ErrInterrupted) || err.Error() != "cancelled by the user" {
+		t.Fatalf("err %v", err)
 	}
 }
 

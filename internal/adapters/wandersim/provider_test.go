@@ -274,6 +274,10 @@ func TestErrorReplies(t *testing.T) {
 		{400, `{"error":{"message":"context too long","type":"invalid_request_error","code":"context_length_exceeded"}}`, domain.APIUnknown, "context_length_exceeded", false},
 		{400, `{"error":{"message":"The model refused the tool schema","type":"model_error"}}`, domain.APIModelError, "", false},
 		{500, `{"error":{"message":"odd","code":1234}}`, domain.APIUnknown, "1234", false},
+		// A rate limit under a code the client does not know: judged by
+		// its status, as the live API's per-key limit reply is.
+		{429, `{"error":{"message":"Too many requests. Retry shortly.","code":"rate_limited"}}`, domain.APIUnknown, "rate_limited", true},
+		{502, `{"error":{"message":"odd gateway","code":"gateway_gone"}}`, domain.APIUnknown, "gateway_gone", true},
 		{503, `<html>Service Unavailable</html>`, domain.APIModelUnavailable, "model_unavailable", true},
 	}
 	for _, tt := range tests {

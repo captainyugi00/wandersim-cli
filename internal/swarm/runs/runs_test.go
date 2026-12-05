@@ -3,6 +3,7 @@ package runs
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strconv"
 	"sync"
 	"sync/atomic"
@@ -184,6 +185,43 @@ func TestConcurrentRunsAndLimit(t *testing.T) {
 
 // TestCloseCancelsRuns: Close cancels live runs and waits for them, and
 // refuses new ones after.
+// TestEndStatuses: a run's error decides how it ended; a cancelled run
+// keeps its cause.
+func TestEndStatuses(t *testing.T) {
+	m := newManager(t, 4, nil)
+	for _, tt := range []struct {
+		err    error
+		cancel error
+		want   domain.RunStatus
+	}{
+		{nil, nil, domain.RunDone},
+		{fmt.Errorf("%w: 1 of 3 steps failed", domain.ErrPartial), nil, domain.RunPartial},
+		{errors.New("boom"), nil, domain.RunFailed},
+		{nil, domain.ErrTurnEnded, domain.RunCancelled},
+	} {
+		r, err := m.Start(context.Background(), "s1", "fix", nil, func(ctx context.Context, _ domain.RunID, _ Publisher) (string, error) {
+			if tt.cancel != nil {
+				<-ctx.Done()
+				return "", ctx.Err()
+			}
+			return "", tt.err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if tt.cancel != nil {
+			r.CancelWith(tt.cancel)
+		}
+		_, err = r.Result()
+		if r.Status() != tt.want {
+			t.Fatalf("%v: status %s, want %s", tt.err, r.Status(), tt.want)
+		}
+		if tt.cancel != nil && !errors.Is(err, tt.cancel) {
+			t.Fatalf("cancelled run err %v, want its cause", err)
+		}
+	}
+}
+
 func TestCloseCancelsRuns(t *testing.T) {
 	m := New(Options{Max: 2, Clock: clock{}, IDs: &ids{}, Labels: labels(t)})
 	progress := &sink{}
@@ -200,6 +238,9 @@ func TestCloseCancelsRuns(t *testing.T) {
 	}
 	if got := progress.statuses(r.ID); len(got) != 2 {
 		t.Fatalf("progress saw %v", got)
+	}
+	if _, err := r.Result(); !errors.Is(err, domain.ErrShutdown) {
+		t.Fatalf("a run the shell closed says so: %v", err)
 	}
 	if _, err := m.Start(context.Background(), "s1", "fix", nil, nil); !errors.Is(err, ErrClosed) {
 		t.Fatalf("err = %v", err)

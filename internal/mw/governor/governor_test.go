@@ -251,3 +251,35 @@ func BenchmarkPoolSubmit(b *testing.B) {
 	}
 	wg.Wait()
 }
+
+// A burst of long tasks runs side by side: a worker that has not yet
+// picked up a task must not count as idle and leave the rest queued.
+func TestPoolRunsABurstConcurrently(t *testing.T) {
+	pool := NewPool(context.Background(), PoolOptions{Max: testWorkers, Queue: 64, Idle: testIdle})
+	defer pool.Close()
+	var started sync.WaitGroup
+	started.Add(testWorkers)
+	all := make(chan struct{})
+	for range testWorkers {
+		if err := pool.Submit(context.Background(), func(ctx context.Context) {
+			started.Done()
+			select {
+			case <-all:
+			case <-ctx.Done():
+			}
+		}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ok := make(chan struct{})
+	go func() { started.Wait(); close(ok) }()
+	select {
+	case <-ok:
+		close(all)
+	case <-time.After(5 * time.Second):
+		workers := pool.Stats().Workers
+		close(all)
+		<-ok
+		t.Fatalf("burst ran on %d workers, want %d", workers, testWorkers)
+	}
+}

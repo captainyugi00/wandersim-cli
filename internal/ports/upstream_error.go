@@ -32,12 +32,33 @@ func (e *StatusError) Retryable() bool {
 		e.Status >= http.StatusInternalServerError
 }
 
+// Overloaded reports whether the upstream is overloaded or unreachable:
+// rate limited (429), bad gateway (502) or unavailable (503).
+func (e *StatusError) Overloaded() bool { return OverloadStatus(e.Status) }
+
+// OverloadStatus reports whether an HTTP status says the upstream is
+// overloaded or unreachable.
+func OverloadStatus(status int) bool {
+	return status == http.StatusTooManyRequests || status == http.StatusBadGateway || status == http.StatusServiceUnavailable
+}
+
 // Delay returns the wait the upstream asked for.
 func (e *StatusError) Delay() time.Duration { return e.RetryAfter }
 
 // Retryable is implemented by errors that know whether the failed call
 // may succeed if sent again.
 type Retryable interface{ Retryable() bool }
+
+// Overloaded is implemented by errors that know whether the upstream
+// was overloaded or unreachable, which the account gate backs off from.
+type Overloaded interface{ Overloaded() bool }
+
+// IsOverloaded reports whether any error in err's chain says the
+// upstream was overloaded or unreachable.
+func IsOverloaded(err error) bool {
+	var o Overloaded
+	return errors.As(err, &o) && o.Overloaded()
+}
 
 // Delayer is implemented by errors that carry a wait requested by the
 // upstream.

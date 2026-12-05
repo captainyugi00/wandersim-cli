@@ -129,6 +129,10 @@ func (c Config) Validate() error {
 	v.positive("swarm.planner.attempts", c.Swarm.Planner.Attempts)
 	v.positive("swarm.planner.proposed", c.Swarm.Planner.Proposed)
 	v.positive("swarm.commit_subject", c.Swarm.CommitSubject)
+	v.positiveDur("swarm.step_cooldown", c.Swarm.StepCooldown)
+	if !c.Swarm.OnStepFailure.Valid() {
+		v.fail("swarm.on_step_failure", "unknown step failure mode")
+	}
 	if !c.Swarm.Apply.Valid() {
 		v.fail("swarm.apply", "unknown apply mode")
 	}
@@ -243,7 +247,7 @@ func (c Config) Validate() error {
 	v.positiveSize("update.max_download", c.Update.MaxDownload)
 	v.positiveDur("update.download_timeout", c.Update.DownloadTimeout)
 
-	v.positive("retry.attempts", c.Retry.Attempts)
+	v.notNegative("retry.attempts", c.Retry.Attempts)
 	v.positiveDur("retry.base_delay", c.Retry.BaseDelay)
 	v.positiveDur("retry.max_delay", c.Retry.MaxDelay)
 	v.positiveDur("retry.max_elapsed", c.Retry.MaxElapsed)
@@ -292,6 +296,15 @@ func (a API) validate(v *validator) {
 	v.nonEmpty("api.key_env", a.KeyEnv)
 	v.notNegative("api.max_tokens", a.MaxTokens)
 	v.positive("api.max_concurrent", a.MaxConcurrent)
+	v.positive("api.adaptive.min", a.Adaptive.Min)
+	if a.Adaptive.Min > a.MaxConcurrent {
+		v.fail("api.adaptive.min", "must not exceed api.max_concurrent")
+	}
+	v.positive("api.adaptive.grow_after", a.Adaptive.GrowAfter)
+	if a.Adaptive.Shrink <= 0 || a.Adaptive.Shrink >= 1 {
+		v.fail("api.adaptive.shrink", "must be between 0 and 1, exclusive")
+	}
+	v.positiveDur("api.adaptive.shrink_every", a.Adaptive.ShrinkEvery)
 	if a.DefaultContext <= 0 {
 		v.fail("api.default_context", "must be > 0")
 	}

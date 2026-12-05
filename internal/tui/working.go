@@ -191,7 +191,11 @@ func (e *LiveEntry) workState() string {
 		return t.StatePermission
 	}
 	if e.state == stateReconnecting {
-		return fmt.Sprintf(t.StateRetrying, kit.Span(time.Duration(ceilSeconds(e.retryLeft()))*time.Second), e.reconnect.Attempt)
+		format := t.StateRetrying
+		if e.reconnect.Upstream {
+			format = t.StateUpstream
+		}
+		return fmt.Sprintf(format, kit.Span(time.Duration(ceilSeconds(e.retryLeft()))*time.Second), e.reconnect.Attempt)
 	}
 	running, name := 0, ""
 	for _, b := range e.blocks {

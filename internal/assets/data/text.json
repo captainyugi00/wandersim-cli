@@ -63,6 +63,7 @@
     "state_running": "running %s",
     "state_running_many": "running %d tools",
     "state_retrying": "retrying in %s, attempt %d",
+    "state_upstream": "upstream unavailable, retrying in %s, attempt %d",
     "state_permission": "waiting for permission"
   },
   "failed": "%s · %s to retry",

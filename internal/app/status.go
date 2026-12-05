@@ -5,10 +5,12 @@ import (
 	"path/filepath"
 	"slices"
 
+	"github.com/captainyugi00/wandersim-cli/internal/commands"
 	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/procs"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/roster"
+	"github.com/captainyugi00/wandersim-cli/internal/mw/upstream"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/worktree"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/tui"
@@ -20,6 +22,18 @@ type traced []config.Traced
 
 // Settings implements commands.StatusHost.
 func (t traced) Settings() []config.Traced { return t }
+
+// gatedStatus is /status's host with the account gate's live state.
+type gatedStatus struct {
+	traced
+	gate *upstream.Gate
+}
+
+// Gate implements commands.GateHost.
+func (s gatedStatus) Gate() commands.GateState {
+	g := s.gate.State()
+	return commands.GateState{Limit: g.Limit, Max: g.Max, InFlight: g.InFlight, Waiting: g.Waiting}
+}
 
 // backend reports which provider answers and the API key it uses.
 type backend interface {

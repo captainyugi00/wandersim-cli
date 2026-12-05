@@ -4,15 +4,19 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strconv"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/liveness"
+	"github.com/captainyugi00/wandersim-cli/internal/ports"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/plan"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/verify"
 )
 
-// ErrHalted is a step's error when its layer stopped before it passed.
+// ErrHalted is a step's error when its layer stopped before it passed;
+// the cause it wraps says why.
 var ErrHalted = errors.New("halted")
 
 // Leases tracks step agents' liveness, so a hung agent is reaped.
@@ -36,9 +40,11 @@ func (a attempt) hold() (release func()) {
 }
 
 // step runs one step to a verdict: spawn its agent, then work and verify
-// until the checks pass or the retry budget is spent. It runs on a pool
-// worker; it stops when the layer halts (layer), the pool closes
-// (poolCtx), or the liveness tracker reaps the agent.
+// until the checks pass or the retry budget is spent. A turn that lost
+// the upstream (its model calls' retries ran out) is tried again after
+// the cool-down, within the same budget. It runs on a pool worker; it
+// stops when the layer halts (layer), the pool closes (poolCtx), or the
+// liveness tracker reaps the agent.
 func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s plan.Step) (r StepResult) {
 	e := lr.e
 	r = StepResult{Step: s, Agent: id}
@@ -47,11 +53,7 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 	defer context.AfterFunc(poolCtx, stop)()
 	defer func() {
 		if r.Err != nil {
-			note := r.Err.Error()
-			if errors.Is(r.Err, ErrHalted) {
-				note = e.o.Text.Halted
-			}
-			e.status(id, domain.AgentFailed, note)
+			e.status(id, domain.AgentFailed, e.note(r.Err))
 		}
 		if e.o.Changes != nil {
 			e.o.Changes.Forget(id)
@@ -98,8 +100,21 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 		r.Attempts++
 		e.status(id, domain.AgentWorking, s.Brief)
 		if r.Answer, err = e.turn(at, agent, prompt); err != nil {
-			return fail(err)
+			if !lostUpstream(err) || at.ctx.Err() != nil {
+				return fail(err)
+			}
+			r.Err = fmt.Errorf("%w: %w", ErrUpstream, err)
+			if r.Attempts > e.o.RetryBudget {
+				return r
+			}
+			e.status(id, domain.AgentIdle, fmt.Sprintf(e.o.Text.Cooling, upstreamCause(err), e.o.Cooldown))
+			if err := e.cooldown(at); err != nil {
+				return fail(err)
+			}
+			prompt = e.o.Text.Resume
+			continue
 		}
+		r.Err = nil
 		e.status(id, domain.AgentVerifying, s.Brief)
 		if r.Report, err = e.verify(at, s, id, sp.dir); err != nil {
 			return fail(err)
@@ -119,6 +134,54 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 	}
 	r.Err = fmt.Errorf("%w: %s", ErrVerification, r.Report.Summary())
 	return r
+}
+
+// lostUpstream reports whether a turn failed because the upstream was
+// unavailable for longer than its model calls' retries ride out: the
+// error is one that may pass if the turn is tried again later.
+func lostUpstream(err error) bool { return ports.IsRetryable(err) }
+
+// upstreamCause names an upstream failure compactly: the API's status
+// and code, the HTTP status, or the transport's failure.
+func upstreamCause(err error) string {
+	var api *domain.APIError
+	var status *ports.StatusError
+	var tr *ports.TransportError
+	switch {
+	case errors.As(err, &api):
+		return strconv.Itoa(api.Status) + " " + api.Code.String()
+	case errors.As(err, &status):
+		return strconv.Itoa(status.Status)
+	case errors.As(err, &tr):
+		return tr.Kind.String()
+	}
+	return err.Error()
+}
+
+// note is the line a failed step's agent shows: compact for an upstream
+// outage, the error itself otherwise.
+func (e *Executor) note(err error) string {
+	if errors.Is(err, ErrUpstream) {
+		return fmt.Sprintf(e.o.Text.Upstream, upstreamCause(err))
+	}
+	return err.Error()
+}
+
+// cooldown waits Cooldown before a step that lost the upstream is tried
+// again; the wait does not count as silence.
+func (e *Executor) cooldown(at attempt) error {
+	if e.o.Cooldown <= 0 {
+		return nil
+	}
+	defer at.hold()()
+	t := time.NewTimer(e.o.Cooldown)
+	defer t.Stop()
+	select {
+	case <-at.ctx.Done():
+		return context.Cause(at.ctx)
+	case <-t.C:
+		return nil
+	}
 }
 
 // turn runs one agent turn while holding a model slot. Waiting for the

@@ -55,6 +55,26 @@ func TestDockSource(t *testing.T) {
 	}
 }
 
+// TestDockSaysWhyAnAgentFailed: a failed agent's line is its failure
+// note, such as the upstream that stayed down.
+func TestDockSaysWhyAnAgentFailed(t *testing.T) {
+	r := swarmRoster(t)
+	const why = "upstream unavailable: 502 upstream_unavailable"
+	r.Apply(domain.AgentStatusChanged{Meta: domain.Meta{Agent: "r1/a3", Run: "r1"}, Status: domain.AgentFailed, Note: why})
+	src, stop := newDockSource(r, procs.New(procs.OptionsFrom(config.Defaults().Processes)), &stepClock{now: time.Unix(1000, 0)}, config.Defaults().UI.Dock)
+	defer stop()
+	agents, _ := src.Agents("r1", 0, 3)
+	for _, a := range agents {
+		if a.ID == "r1/a3" {
+			if a.Activity != why {
+				t.Fatalf("failed agent's line %q", a.Activity)
+			}
+			return
+		}
+	}
+	t.Fatalf("agent missing: %+v", agents)
+}
+
 // TestDockLinger shows finished commands drop after ui.dock.linger and
 // failed ones after the longer ui.dock.linger_failed, on a fake clock.
 func TestDockLinger(t *testing.T) {

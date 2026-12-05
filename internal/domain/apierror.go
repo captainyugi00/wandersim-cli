@@ -2,6 +2,7 @@ package domain
 
 import (
 	"fmt"
+	"net/http"
 
 	"github.com/captainyugi00/wandersim-cli/internal/enum"
 )
@@ -66,4 +67,20 @@ func (e *APIError) Error() string {
 }
 
 // Retryable lets the resilience middleware retry the call.
-func (e *APIError) Retryable() bool { return e.Code.Retryable() }
+// An unrecognised code is judged by its status: an overloaded or
+// unreachable upstream (429, 502, 503) is worth trying again.
+func (e *APIError) Retryable() bool {
+	return e.Code.Retryable() || e.Code == APIUnknown && e.Overloaded()
+}
+
+// Overloaded reports whether the upstream was overloaded or unreachable
+// (429, 502, 503), which the account gate backs off from.
+func (e *APIError) Overloaded() bool {
+	switch e.Code {
+	case APITooManyRequests, APIUpstreamUnavailable, APIModelUnavailable:
+		return true
+	case APIUnknown, APIInvalidRequest, APIInvalidKey, APIInsufficientBalance,
+		APIAccountSuspended, APIModelNotFound, APIModelError:
+	}
+	return e.Status == http.StatusTooManyRequests || e.Status == http.StatusBadGateway || e.Status == http.StatusServiceUnavailable
+}

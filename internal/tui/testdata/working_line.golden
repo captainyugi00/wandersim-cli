@@ -8,6 +8,8 @@ running_three:
 ✢ Wandering… (5s · ↓ 13 out · running 3 tools)
 retrying:
 ✽ Wandering… (3s · ↓ 20 out · retrying in 1s, attempt 2)
+upstream_retrying:
+✽ Wandering… (3s · ↓ 20 out · upstream unavailable, retrying in 9s, attempt 4)
 full_breakdown:
 · Wandering… (1m 12s · ↑ 18.4k in (12.1k cached) · ↓ 1.2k out · ∴ 340 thinking · writing)
 narrow:

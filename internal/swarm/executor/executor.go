@@ -3,8 +3,14 @@
 // holds a model slot, so a thousand agents cost a bounded number of
 // goroutines and concurrent model calls. After its turn a step is
 // verified; a failed verification is fed back to the agent and retried
-// within the retry budget, and a step that still fails halts its layer:
-// the layer's other steps are cancelled and later layers never start.
+// within the retry budget, and so is a turn that lost the upstream for
+// longer than the model calls' own retries ride out, after a cool-down.
+//
+// What a step that still fails does to the run is swarm.on_step_failure:
+// with continue its siblings finish, the steps that depend on it are
+// skipped, independent later steps still run, and the run ends partial
+// when some steps passed (domain.ErrPartial); with halt the layer's
+// other steps are cancelled and later layers never start.
 //
 // Progress is published on the bus as it happens (see docs/architecture.md,
 // "Swarm events"): LayerChanged for layers, AgentStatusChanged for each
@@ -19,8 +25,10 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/assets"
+	"github.com/captainyugi00/wandersim-cli/internal/config"
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/mw/governor"
 	"github.com/captainyugi00/wandersim-cli/internal/ports"
@@ -96,8 +104,14 @@ type Options struct {
 	// swarm.commit_subject); 0 keeps it whole.
 	SubjectRunes int
 	// RetryBudget is how many times a step retries after failing
-	// verification (config swarm.retry_budget).
+	// verification or losing the upstream (config swarm.retry_budget).
 	RetryBudget int
+	// Cooldown is the pause before a step that lost the upstream is
+	// tried again (config swarm.step_cooldown).
+	Cooldown time.Duration
+	// OnStepFailure says what a step that fails for good does to the run
+	// (config swarm.on_step_failure).
+	OnStepFailure config.StepFailure
 	// MaxAlive caps step agents running at once (config
 	// swarm.max_agents); zero leaves it to the governor.
 	MaxAlive int
@@ -116,8 +130,17 @@ type Text struct {
 	Retry string `json:"retry"`
 	// Verified is the verdict an agent hears when its checks pass.
 	Verified string `json:"verified"`
-	// Halted notes a step stopped because its layer failed.
-	Halted string `json:"halted"`
+	// Resume asks an agent whose turn lost the upstream to carry on.
+	Resume string `json:"resume"`
+	// Cooling notes a step waiting to be tried again after it lost the
+	// upstream: %s is the upstream's error, then the wait.
+	Cooling string `json:"cooling"`
+	// Upstream notes a step that failed because the upstream stayed
+	// unavailable: %s is the upstream's error.
+	Upstream string `json:"upstream"`
+	// Skipped notes a step not run because a step it depends on failed:
+	// %s is that step.
+	Skipped string `json:"skipped"`
 	// Commit formats the commits a step's work is merged back with.
 	Commit CommitText `json:"commit"`
 	// Conflict is the verdict when merging back fails: %v is why.
@@ -125,7 +148,7 @@ type Text struct {
 }
 
 // ErrText is returned when the executor's copy is incomplete.
-var ErrText = fmt.Errorf("executor: %s needs step, retry, verified, halted, every commit format and conflict", TextFile)
+var ErrText = fmt.Errorf("executor: %s needs step, retry, verified, resume, cooling, upstream, skipped, every commit format and conflict", TextFile)
 
 // LoadText reads the executor's copy.
 func LoadText(fsys fs.FS) (Text, error) {
@@ -133,7 +156,12 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := assets.Decode(fsys, TextFile, &t); err != nil {
 		return Text{}, fmt.Errorf("executor: %w", err)
 	}
-	if t.Step == "" || t.Retry == "" || t.Verified == "" || t.Halted == "" || !t.Commit.complete() || t.Conflict == "" {
+	for _, s := range []string{t.Step, t.Retry, t.Verified, t.Resume, t.Cooling, t.Upstream, t.Skipped, t.Conflict} {
+		if s == "" {
+			return Text{}, ErrText
+		}
+	}
+	if !t.Commit.complete() {
 		return Text{}, ErrText
 	}
 	return t, nil
@@ -146,6 +174,13 @@ var (
 	// ErrVerification is a step's error when its last attempt failed
 	// verification.
 	ErrVerification = errors.New("verification failed")
+	// ErrUpstream is a step's error when its last attempt lost the
+	// upstream for longer than retry.max_elapsed.
+	ErrUpstream = errors.New("upstream unavailable")
+	// ErrSkipped is a step's error when a step it depends on failed.
+	ErrSkipped = errors.New("skipped")
+	// ErrNothingPassed is a run's error when every step failed.
+	ErrNothingPassed = errors.New("executor: no step passed")
 )
 
 // StepResult is how one step ended.
@@ -157,6 +192,9 @@ type StepResult struct {
 	Answer   string
 	Report   verify.Report
 	Err      error
+	// Note says compactly why the step failed, for summaries and the
+	// thread list: the upstream's status for an outage.
+	Note string
 	// Usage and Cost are what the step's agent spent, when it knows
 	// (Spender).
 	Usage domain.Usage
@@ -168,6 +206,9 @@ type LayerResult struct {
 	Layer domain.LayerID
 	Steps []StepResult
 }
+
+// Passed counts the steps that passed.
+func (l LayerResult) Passed() int { return len(l.Steps) - len(l.Failed()) }
 
 // Failed lists the steps that did not pass.
 func (l LayerResult) Failed() []StepResult {
@@ -233,11 +274,15 @@ func Progress(p plan.Plan, run string) []domain.LayerProgress {
 	return out
 }
 
-// Run executes p layer by layer and returns what ran. It stops at the
-// first layer that fails (ErrLayerFailed) or when ctx ends (ctx's
-// error); in both cases no step work is left running when it returns.
-// With Workspaces, each layer builds on the work earlier layers merged
-// into the run's checkout, which Run closes before it returns.
+// Run executes p layer by layer and returns what ran. When ctx ends it
+// returns ctx's cause. A step that fails for good, with OnStepFailure
+// halt, stops the run at its layer (ErrLayerFailed); with continue the
+// run goes on without the steps that depend on it, and ends with
+// domain.ErrPartial when some steps passed, or ErrNothingPassed when
+// none did. No step work is left running when Run returns. With
+// Workspaces, each layer builds on the work earlier layers merged into
+// the run's checkout (only passing steps merge), which Run closes
+// before it returns.
 func (e *Executor) Run(ctx context.Context, p plan.Plan) (res Result, err error) {
 	if e.o.Run == "" {
 		// Each run of an unnamed executor gets its own ID.
@@ -260,14 +305,42 @@ func (e *Executor) Run(ctx context.Context, p plan.Plan) (res Result, err error)
 		}()
 	}
 	e.publish(domain.PlanReady{Meta: e.meta(""), Task: p.Task, Layers: Progress(p, run)})
+	// failed holds the steps that did not pass, so their dependants are
+	// skipped.
+	failed := map[domain.StepID]bool{}
 	for _, l := range p.Layers {
-		lr, err := e.layer(ctx, rs, run, p.Task, l)
+		lr, err := e.layer(ctx, rs, run, p.Task, l, failed)
 		res.Layers = append(res.Layers, lr)
 		if err != nil {
 			return res, err
 		}
+		for _, s := range lr.Failed() {
+			failed[s.Step.ID] = true
+		}
 	}
-	return res, nil
+	return res, outcome(res)
+}
+
+// outcome is a finished run's error: nil when every step passed,
+// domain.ErrPartial when some did, ErrNothingPassed with the first
+// failure when none did.
+func outcome(res Result) error {
+	passed, total := 0, 0
+	var first error
+	for _, l := range res.Layers {
+		passed += l.Passed()
+		total += len(l.Steps)
+		if f := l.Failed(); first == nil && len(f) > 0 {
+			first = f[0].Err
+		}
+	}
+	switch passed {
+	case total:
+		return nil
+	case 0:
+		return fmt.Errorf("%w: %w", ErrNothingPassed, first)
+	}
+	return fmt.Errorf("%w: %d of %d steps failed", domain.ErrPartial, total-passed, total)
 }
 
 // layerRun is the shared state of one running layer.
@@ -287,10 +360,13 @@ type layerRun struct {
 	working   sync.WaitGroup
 }
 
-// layer runs l's steps in parallel and waits for them all.
-func (e *Executor) layer(parent context.Context, rs RunSpace, run, task string, l plan.Layer) (LayerResult, error) {
-	ctx, halt := context.WithCancel(parent)
-	defer halt()
+// layer runs l's steps in parallel and waits for them all. A step that
+// depends on one in failed is skipped. With OnStepFailure halt, the
+// first step to fail cancels the rest and fails the layer.
+func (e *Executor) layer(parent context.Context, rs RunSpace, run, task string, l plan.Layer, failed map[domain.StepID]bool) (LayerResult, error) {
+	ctx, halt := context.WithCancelCause(parent)
+	defer halt(nil)
+	halting := e.o.OnStepFailure == config.StepFailureHalt
 	total := len(l.Steps)
 	lr := &layerRun{e: e, task: task, layer: l.ID, total: total, rs: rs}
 	out := LayerResult{Layer: l.ID, Steps: make([]StepResult, len(l.Steps))}
@@ -299,32 +375,42 @@ func (e *Executor) layer(parent context.Context, rs RunSpace, run, task string, 
 	// Buffered for every step, so a step never blocks on reporting.
 	results := make(chan indexed, total)
 	alive := lr.limiter()
-	submitted := 0
-	var failed error
+	submitted, finished := 0, 0
+	var fatal error
 	for i, s := range l.Steps {
 		id := agentID(run, s.ID)
 		out.Steps[i] = StepResult{Step: s, Agent: id, Err: ErrHalted}
+		if dep, ok := failedDep(s, failed); ok {
+			out.Steps[i].Err = fmt.Errorf("%w: %s", ErrSkipped, fmt.Sprintf(e.o.Text.Skipped, dep))
+			e.status(id, domain.AgentFailed, out.Steps[i].Err.Error())
+			finished++
+			continue
+		}
 		if err := lr.submit(ctx, alive, results, i, id, s); err != nil {
 			if ctx.Err() == nil {
-				out.Steps[i].Err, failed = err, err
+				out.Steps[i].Err, fatal = err, err
 			}
 			break
 		}
 		submitted++
 	}
+	// Skipped steps count as finished, but are not waited for.
+	waiting := submitted + finished
 
-	finished := 0
+	var stepFailed error
 	collect := func(d indexed) {
 		finished++
 		lr.done.Store(int64(finished))
 		out.Steps[d.i] = d.r
-		if d.r.Err != nil && failed == nil && !errors.Is(d.r.Err, ErrHalted) {
-			failed = d.r.Err
-			halt()
+		if d.r.Err != nil && stepFailed == nil && !errors.Is(d.r.Err, ErrHalted) {
+			stepFailed = d.r.Err
+			if halting {
+				halt(domain.ErrStepFailed)
+			}
 		}
 		e.publishLayer(l.ID, domain.AgentWorking, finished, total)
 	}
-	for finished < submitted && failed == nil && ctx.Err() == nil {
+	for finished < waiting && fatal == nil && (!halting || stepFailed == nil) && ctx.Err() == nil {
 		select {
 		case d := <-results:
 			collect(d)
@@ -333,7 +419,7 @@ func (e *Executor) layer(parent context.Context, rs RunSpace, run, task string, 
 	}
 	// Stop steps that have not started and wait for running ones, so
 	// nothing of the layer outlives this call.
-	halt()
+	halt(nil)
 	lr.abandon()
 	for drained := false; !drained; {
 		select {
@@ -343,16 +429,37 @@ func (e *Executor) layer(parent context.Context, rs RunSpace, run, task string, 
 			drained = true
 		}
 	}
+	for i := range out.Steps {
+		if s := &out.Steps[i]; s.Err != nil && s.Note == "" {
+			s.Note = e.note(s.Err)
+		}
+	}
 	switch {
 	case parent.Err() != nil:
 		e.publishLayer(l.ID, domain.AgentFailed, finished, total)
 		return out, context.Cause(parent)
-	case failed != nil:
+	case fatal != nil:
 		e.publishLayer(l.ID, domain.AgentFailed, finished, total)
-		return out, fmt.Errorf("%w: %s: %w", ErrLayerFailed, l.ID, failed)
+		return out, fmt.Errorf("%w: %s: %w", ErrLayerFailed, l.ID, fatal)
+	case halting && stepFailed != nil:
+		e.publishLayer(l.ID, domain.AgentFailed, finished, total)
+		return out, fmt.Errorf("%w: %s: %w", ErrLayerFailed, l.ID, stepFailed)
+	case out.Passed() == 0 && total > 0:
+		e.publishLayer(l.ID, domain.AgentFailed, total, total)
+		return out, nil
 	}
 	e.publishLayer(l.ID, domain.AgentDone, total, total)
 	return out, nil
+}
+
+// failedDep returns the first step s depends on that failed.
+func failedDep(s plan.Step, failed map[domain.StepID]bool) (domain.StepID, bool) {
+	for _, d := range s.Deps {
+		if failed[d] {
+			return d, true
+		}
+	}
+	return "", false
 }
 
 // indexed is a step's result and its place in the layer.
@@ -383,7 +490,7 @@ func (lr *layerRun) submit(ctx context.Context, alive chan struct{}, results cha
 			defer func() { <-alive }()
 		}
 		if !lr.start() {
-			results <- indexed{i, StepResult{Step: s, Agent: id, Err: ErrHalted}}
+			results <- indexed{i, StepResult{Step: s, Agent: id, Err: fmt.Errorf("%w: %w", ErrHalted, context.Cause(ctx))}}
 			return
 		}
 		defer lr.working.Done()

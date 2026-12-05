@@ -18,6 +18,7 @@ import (
 	"fmt"
 	"io/fs"
 	"iter"
+	"strings"
 	"sync"
 	"time"
 
@@ -51,6 +52,13 @@ type Text struct {
 	Finished string `json:"finished"`
 	// Failed takes the layer that stopped and the error.
 	Failed string `json:"failed"`
+	// Partial is a run where some steps failed: it takes the agents that
+	// passed, all agents, then the failed steps.
+	Partial string `json:"partial"`
+	// FailedStep names one failed step: its ID, then why.
+	FailedStep string `json:"failed_step"`
+	// Join separates the failed steps.
+	Join string `json:"join"`
 	// Branch follows either when agents merged work: it takes the
 	// branch that holds it.
 	Branch string `json:"branch"`
@@ -87,7 +95,8 @@ func LoadText(fsys fs.FS) (Text, error) {
 	if err := assets.Decode(fsys, TextFile, &t); err != nil {
 		return Text{}, fmt.Errorf("router: %w", err)
 	}
-	if t.Finished == "" || t.Failed == "" || t.Branch == "" || t.Unchanged == "" ||
+	if t.Finished == "" || t.Failed == "" || t.Partial == "" || t.FailedStep == "" || t.Join == "" ||
+		t.Branch == "" || t.Unchanged == "" ||
 		t.Declined == "" || t.Background == "" || t.Letter == "" ||
 		t.Applied == "" || t.NotApplied == "" || t.Reviewing == "" || t.Kept == "" ||
 		t.Waited == "" || t.UserSpoke == "" {
@@ -362,10 +371,11 @@ func (r *Router) stop(ctx context.Context, run *runs.Run, j *job) (string, error
 		}
 		return r.finished(ctx, run, j)
 	}
-	run.Cancel()
+	cause := context.Cause(ctx)
+	run.CancelWith(cause)
 	<-run.Done()
-	if err := context.Cause(ctx); err != nil {
-		return "", err
+	if cause != nil {
+		return "", cause
 	}
 	return "", runs.ErrCancelled
 }
@@ -381,6 +391,11 @@ func (r *Router) finished(ctx context.Context, run *runs.Run, j *job) (string, e
 	}
 	res := j.result()
 	next := r.next(ctx, run.ID, run.Label, res, err)
+	if run.Status() == domain.RunPartial {
+		// Some steps passed: the report carries their answers and the
+		// failures, and the call itself succeeded.
+		err = nil
+	}
 	return r.report(run.ID, run.Label, run.Status(), summary, res, r.AnswerRunes, next), err
 }
 
@@ -418,8 +433,21 @@ func (r *Router) deliver(to domain.AgentID, run domain.RunID, label string, stat
 	}
 }
 
-// summary is a run's one-line outcome and where its work is.
+// summary is a run's one-line outcome and where its work is. A partial
+// run names its failed steps and why, compactly.
 func (r *Router) summary(res executor.Result, err error) string {
+	if errors.Is(err, domain.ErrPartial) {
+		passed, total := 0, 0
+		var failed []string
+		for _, l := range res.Layers {
+			passed += l.Passed()
+			total += len(l.Steps)
+			for _, s := range l.Failed() {
+				failed = append(failed, fmt.Sprintf(r.Text.FailedStep, s.Step.ID, s.Note))
+			}
+		}
+		return fmt.Sprintf(r.Text.Partial, passed, total, strings.Join(failed, r.Text.Join)) + r.work(res.Work)
+	}
 	if err != nil {
 		var layer domain.LayerID
 		if n := len(res.Layers); n > 0 {
@@ -471,6 +499,11 @@ type job struct {
 func (j *job) finish(status domain.RunStatus, summary string, res executor.Result, err error) (detached, held bool) {
 	j.mu.Lock()
 	defer j.mu.Unlock()
+	if status == domain.RunPartial {
+		// Some steps passed: the report carries them and the failures,
+		// and waiting on the run succeeds.
+		err = nil
+	}
 	j.done, j.status, j.summary, j.res, j.err = true, status, summary, res, err
 	return j.detached, j.held
 }

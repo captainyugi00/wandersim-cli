@@ -46,7 +46,7 @@ var (
 	// ErrClosed is returned by Start after Close.
 	ErrClosed = errors.New("runs: closed")
 	// ErrCancelled is a run's cause when the user cancelled it.
-	ErrCancelled = errors.New("swarm cancelled")
+	ErrCancelled = domain.CancelCause("swarm cancelled")
 )
 
 // Manager owns the session's runs. It is safe for concurrent use.
@@ -133,7 +133,7 @@ func (m *Manager) Close() {
 	live := slices.Clone(m.live)
 	m.mu.Unlock()
 	for _, r := range live {
-		r.cancel(context.Canceled)
+		r.cancel(domain.ErrShutdown)
 	}
 	m.wg.Wait()
 }
@@ -169,6 +169,15 @@ func (r *Run) Done() <-chan struct{} { return r.done }
 
 // Cancel stops the run; Done closes once nothing of it runs.
 func (r *Run) Cancel() { r.cancel(ErrCancelled) }
+
+// CancelWith stops the run for cause, which its report and agents
+// carry instead of a bare "context canceled"; nil means ErrCancelled.
+func (r *Run) CancelWith(cause error) {
+	if cause == nil {
+		cause = ErrCancelled
+	}
+	r.cancel(cause)
+}
 
 // Status is where the run stands.
 func (r *Run) Status() domain.RunStatus {
@@ -234,8 +243,14 @@ func (r *Run) end(ctx context.Context, summary string, err error) {
 	switch {
 	case err != nil && ctx.Err() != nil:
 		status = domain.RunCancelled
+	case errors.Is(err, domain.ErrPartial):
+		status = domain.RunPartial
 	case err != nil:
 		status = domain.RunFailed
+	}
+	if status == domain.RunCancelled {
+		// Say why: the user, the turn, or the shell closing.
+		err = context.Cause(ctx)
 	}
 	note := summary
 	if note == "" && err != nil {

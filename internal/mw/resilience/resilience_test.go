@@ -5,6 +5,7 @@ import (
 	"errors"
 	"iter"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -310,8 +311,138 @@ func TestMaxElapsedStopsRetrying(t *testing.T) {
 	p, clock := wrap(f, cfg)
 	r := drain(p, ask)
 	var gave *GaveUpError
-	if !errors.As(r.err, &gave) || gave.Attempts != 2 || len(clock.sleeps) != 1 {
+	// 100ms, then 200ms cut to the 150ms left: the last try lands on the
+	// budget, and the one after it would pass it.
+	want := []time.Duration{100 * time.Millisecond, 150 * time.Millisecond}
+	if !errors.As(r.err, &gave) || gave.Attempts != 3 || gave.Elapsed != 250*time.Millisecond || !slices.Equal(clock.sleeps, want) {
 		t.Fatalf("err %v sleeps %v", r.err, clock.sleeps)
+	}
+}
+
+// TestOutageIsRiddenOutByTime: with no attempt cap, a long burst of 502s
+// is retried until it ends, as long as it fits retry.max_elapsed.
+func TestOutageIsRiddenOutByTime(t *testing.T) {
+	cfg := testConfig()
+	cfg.Attempts = 0
+	cfg.MaxElapsed = config.Duration(3 * time.Minute)
+	script := make([][]step, 0, 31)
+	for range 30 {
+		script = append(script, []step{fail(&domain.APIError{Status: http.StatusBadGateway, Code: domain.APIUpstreamUnavailable})})
+	}
+	script = append(script, []step{text("back"), done()})
+	f := &fake{attempts: script}
+	p, clock := wrap(f, cfg)
+	r := drain(p, ask)
+	if r.err != nil || r.text != "back" || len(f.reqs) != 31 {
+		t.Fatalf("err %v text %q after %d tries", r.err, r.text, len(f.reqs))
+	}
+	if got := clock.Now().Sub(time.Unix(0, 0)); got > 3*time.Minute {
+		t.Fatalf("took %v", got)
+	}
+	last := r.reconnects[len(r.reconnects)-1]
+	if !last.Upstream || last.Max != 0 || last.Attempt != 31 {
+		t.Fatalf("notice %+v should name an upstream outage with no attempt cap", last)
+	}
+}
+
+// TestOutageLongerThanTheBudgetGivesUp: a 502 storm past
+// retry.max_elapsed fails with a GaveUpError that keeps the 502.
+func TestOutageLongerThanTheBudgetGivesUp(t *testing.T) {
+	cfg := testConfig()
+	cfg.Attempts = 0
+	cfg.MaxElapsed = config.Duration(10 * time.Second)
+	f := &fake{attempts: [][]step{{fail(&domain.APIError{Status: http.StatusBadGateway, Code: domain.APIUpstreamUnavailable})}}}
+	p, clock := wrap(f, cfg)
+	r := drain(p, ask)
+	var gave *GaveUpError
+	var api *domain.APIError
+	if !errors.As(r.err, &gave) || !errors.As(r.err, &api) || api.Code != domain.APIUpstreamUnavailable || !ports.IsOverloaded(r.err) {
+		t.Fatalf("err %v", r.err)
+	}
+	if got := clock.Now().Sub(time.Unix(0, 0)); got != 10*time.Second || gave.Elapsed != 10*time.Second {
+		t.Fatalf("gave up at %v (elapsed %v), want the 10s budget", got, gave.Elapsed)
+	}
+}
+
+// TestRetryAfterPastTheBudgetGivesUp: waiting less than the upstream
+// asked is pointless, so a Retry-After past the budget ends the call.
+func TestRetryAfterPastTheBudgetGivesUp(t *testing.T) {
+	cfg := testConfig()
+	cfg.MaxElapsed = config.Duration(5 * time.Second)
+	f := &fake{attempts: [][]step{{fail(&ports.StatusError{Status: http.StatusTooManyRequests, RetryAfter: time.Minute})}}}
+	p, clock := wrap(f, cfg)
+	r := drain(p, ask)
+	var gave *GaveUpError
+	if !errors.As(r.err, &gave) || len(f.reqs) != 1 || len(clock.sleeps) != 0 {
+		t.Fatalf("err %v after %d tries", r.err, len(f.reqs))
+	}
+}
+
+// TestAPIErrorsThatNeverPassFailAtOnce: the API's own 400-404 replies
+// are not retried.
+func TestAPIErrorsThatNeverPassFailAtOnce(t *testing.T) {
+	refusals := []*domain.APIError{
+		{Status: http.StatusBadRequest, Code: domain.APIInvalidRequest},
+		{Status: http.StatusUnauthorized, Code: domain.APIInvalidKey},
+		{Status: http.StatusPaymentRequired, Code: domain.APIInsufficientBalance},
+		{Status: http.StatusForbidden, Code: domain.APIAccountSuspended},
+		{Status: http.StatusNotFound, Code: domain.APIModelNotFound},
+	}
+	for _, e := range refusals {
+		f := &fake{attempts: [][]step{{fail(e)}}}
+		p, _ := wrap(f, testConfig())
+		r := drain(p, ask)
+		if !errors.Is(r.err, e) || len(f.reqs) != 1 || len(r.reconnects) != 0 {
+			t.Fatalf("%d: err %v after %d attempts", e.Status, r.err, len(f.reqs))
+		}
+	}
+}
+
+// TestGateHearsEachOutcome: every try's release learns how it ended, so
+// the account gate can adapt.
+func TestGateHearsEachOutcome(t *testing.T) {
+	f := &fake{attempts: [][]step{{fail(status(http.StatusBadGateway))}, {text("ok"), done()}}}
+	p, _ := wrap(f, testConfig())
+	var mu sync.Mutex
+	var outcomes []error
+	p.deps.Gate = func(context.Context) (func(error), error) {
+		return func(err error) {
+			mu.Lock()
+			outcomes = append(outcomes, err)
+			mu.Unlock()
+		}, nil
+	}
+	if r := drain(p, ask); r.err != nil {
+		t.Fatal(r.err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(outcomes) != 2 || !ports.IsOverloaded(outcomes[0]) || outcomes[1] != nil {
+		t.Fatalf("outcomes %v", outcomes)
+	}
+}
+
+// TestCancelCauseReachesTheCaller: a call cancelled while backing off
+// returns why it was cancelled, not a bare "context canceled".
+func TestCancelCauseReachesTheCaller(t *testing.T) {
+	why := errors.New("cancelled by the user")
+	ctx, cancel := context.WithCancelCause(context.Background())
+	f := &fake{attempts: [][]step{{fail(status(http.StatusBadGateway))}}}
+	p := Wrap(f, testConfig(), Deps{
+		Clock: ports.SystemClock{}, Jitter: func(c time.Duration) time.Duration { return c },
+		Sleep: func(ctx context.Context, d time.Duration) error {
+			cancel(why)
+			return sleep(ctx, d)
+		},
+	})
+	var err error
+	for _, e := range p.Stream(ctx, ask) {
+		if e != nil {
+			err = e
+		}
+	}
+	if !errors.Is(err, why) {
+		t.Fatalf("err %v, want the cause", err)
 	}
 }
 

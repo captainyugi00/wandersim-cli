@@ -29,7 +29,10 @@ type WorkingText struct {
 	StateRunning     string `json:"state_running"`
 	StateRunningMany string `json:"state_running_many"`
 	StateRetrying    string `json:"state_retrying"`
-	StatePermission  string `json:"state_permission"`
+	// StateUpstream is StateRetrying for an overloaded or unreachable
+	// upstream (429, 502, 503).
+	StateUpstream   string `json:"state_upstream"`
+	StatePermission string `json:"state_permission"`
 }
 
 // WorkingMotion paces the working line (ui.working).

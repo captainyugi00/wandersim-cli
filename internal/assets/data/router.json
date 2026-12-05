@@ -1,6 +1,9 @@
 {
   "finished": "Swarm finished: %d agents verified across %d layers.",
   "failed": "Swarm stopped in %s: %v",
+  "partial": "Swarm finished partially: %d of %d agents passed. Failed: %s. The passing agents' answers are in the report; work the failed steps yourself or start a smaller swarm for them.",
+  "failed_step": "%s (%s)",
+  "join": "; ",
   "branch": "\n\nThe merged work is on branch `%s`. The user decides whether to apply it to their checkout (/merge); do not merge it yourself.",
   "unchanged": "\n\nNo files changed.",
   "declined": "The user declined to start these agents. Carry on without them: do the work yourself, or ask the user how to proceed.",

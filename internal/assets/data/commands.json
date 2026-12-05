@@ -569,7 +569,8 @@
       "none": "no setting matches",
       "from": "%s · from %s",
       "from_file": "%s · from %s · %s",
-      "position": "%d/%d"
+      "position": "%d/%d",
+      "gate": "api requests: %d in flight · adaptive limit %d of %d · %d waiting"
     },
     "class": "instant"
   },

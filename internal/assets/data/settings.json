@@ -9,11 +9,13 @@
   {"key": "context.auto_compact_at", "kind": "value", "label": "auto-compact at", "description": "context fill, from 0 to 1, after which a turn compacts automatically"},
   {"key": "swarm.ask_first", "kind": "toggle", "label": "ask before a swarm", "description": "ask before the model starts a swarm or a sub-agent"},
   {"key": "swarm.apply", "kind": "choice", "label": "apply a swarm's work", "description": "after a run: ask, auto (merge when every check passed and the tree is clean) or never (/merge applies it)"},
+  {"key": "swarm.on_step_failure", "kind": "choice", "label": "when a step fails", "description": "continue (its siblings finish, its dependants are skipped, the run ends partial) or halt (stop the run)"},
   {"key": "swarm.delete_merged_branch", "kind": "toggle", "label": "delete merged branches", "description": "delete a run's branch and worktree once it is merged into your checkout"},
   {"key": "swarm.max_agents", "kind": "value", "label": "max agents", "description": "agents alive at once; 0 lets the governor decide"},
   {"key": "swarm.max_runs", "kind": "value", "label": "max swarms", "description": "swarms that may run at once; below worktree.max_active"},
   {"key": "swarm.max_steps", "kind": "value", "label": "max steps", "description": "model calls one turn may make before it stops"},
   {"key": "runtime.memory_budget", "kind": "value", "label": "memory budget", "description": "memory the middleware keeps the process under, like 256MiB"},
-  {"key": "retry.attempts", "kind": "value", "label": "retry attempts", "description": "tries per model call before an upstream error is shown"},
+  {"key": "retry.max_elapsed", "kind": "value", "label": "ride out outages for", "description": "how long a model call keeps retrying an unavailable upstream before it fails, like 3m"},
+  {"key": "retry.attempts", "kind": "value", "label": "retry attempts", "description": "caps tries per model call; 0 leaves the cap to retry.max_elapsed"},
   {"key": "tools.shell_timeout", "kind": "value", "label": "shell timeout", "description": "longest a shell tool call may run, like 2m"}
 ]

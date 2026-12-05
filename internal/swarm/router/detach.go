@@ -66,6 +66,8 @@ func outcome(ctx context.Context, err error) domain.RunStatus {
 	switch {
 	case err == nil:
 		return domain.RunDone
+	case errors.Is(err, domain.ErrPartial):
+		return domain.RunPartial
 	case ctx.Err() != nil:
 		return domain.RunCancelled
 	}

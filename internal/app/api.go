@@ -72,12 +72,12 @@ func wandersimAPI(cfg config.Config, catalogue []domain.Model, tr ports.Transpor
 // switch and retries, so /login checks the key it is given and a
 // refused key fails at once.
 func modelsWith(cfg config.Config, catalogue []domain.Model, tr ports.Transport, gate *upstream.Gate) func(context.Context, ports.KeySource) ([]domain.Model, error) {
-	return func(ctx context.Context, src ports.KeySource) ([]domain.Model, error) {
+	return func(ctx context.Context, src ports.KeySource) (models []domain.Model, err error) {
 		release, err := gate.Acquire(ctx)
 		if err != nil {
 			return nil, err
 		}
-		defer release()
+		defer func() { release(err) }()
 		return wandersimAPI(cfg, catalogue, tr, src).Models(ctx)
 	}
 }
