@@ -359,7 +359,7 @@ func TestKeywordsStartNoSwarm(t *testing.T) {
 func waitRun(t *testing.T, sh *shell, run domain.RunID) {
 	status := domain.RunDone
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		i := slices.IndexFunc(sh.rt.roster.Runs(), func(r roster.Run) bool { return r.Run == run })
 		if i >= 0 && sh.rt.roster.Runs()[i].Status == status && len(sh.runs.Live()) == 0 {

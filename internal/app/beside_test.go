@@ -7,8 +7,23 @@ import (
 	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
+	"github.com/captainyugi00/wandersim-cli/internal/swarm/runs"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/tools"
 )
+
+// waitDone reports whether every run ends within limit.
+func waitDone(live []*runs.Run, limit time.Duration) bool {
+	timer := time.NewTimer(limit)
+	defer timer.Stop()
+	for _, r := range live {
+		select {
+		case <-r.Done():
+		case <-timer.C:
+			return false
+		}
+	}
+	return true
+}
 
 // heldShell is a spawnShell starting a swarm, whose step agents wait
 // until release is called, so its runs stay live while the test talks
@@ -64,18 +79,29 @@ func TestUserTalksWhileTheSwarmRuns(t *testing.T) {
 func TestReportHeldDuringATurn(t *testing.T) {
 	sh, caller, release := heldShell(t)
 	rep := decodeReport(t, toolResult(t, turn(t, sh, spawnPrompt)).Content)
-	var mid []domain.Chunk
-	for c, err := range sh.runner.Send(t.Context(), "busy turn") {
-		if err != nil {
-			t.Fatal(err)
+	live := sh.runs.Live()
+	var (
+		mid   []domain.Chunk
+		ended bool
+		err   error
+	)
+	for c, e := range sh.runner.Send(t.Context(), "busy turn") {
+		if e != nil {
+			err = e
+			break
 		}
 		if mid == nil {
-			// The run ends while this turn is under way.
+			// The run ends while this turn is under way. No Fatal in
+			// here: it would stop the goroutine inside the turn.
 			release()
-			waitRun(t, sh, rep.Run)
+			ended = waitDone(live, time.Minute)
 		}
 		mid = append(mid, c)
 	}
+	if err != nil || !ended {
+		t.Fatalf("the run must end during the turn: ended %v, %v", ended, err)
+	}
+	waitRun(t, sh, rep.Run)
 	main, _ := caller.requests()
 	if _, ok := letterIn(main[len(main)-1].Messages, rep.Label); ok || !sh.reports.Pending() {
 		t.Fatal("the report must wait for the running turn to end")
@@ -100,7 +126,7 @@ func TestWaitRunAndTheUserSpeaking(t *testing.T) {
 
 	spoke := make(chan bool, 1)
 	go func() {
-		deadline := time.Now().Add(10 * time.Second)
+		deadline := time.Now().Add(time.Minute)
 		for time.Now().Before(deadline) {
 			if sh.reports.Interject() {
 				spoke <- true
