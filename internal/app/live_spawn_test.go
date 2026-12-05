@@ -40,6 +40,9 @@ func TestLiveModelChoosesASwarm(t *testing.T) {
 	cfg.UI.Animations = false
 	// No one is at the keyboard to answer the consent card.
 	cfg.Swarm.AskFirst = false
+	// Nor the permission prompts: a step agent that runs go test would
+	// wait on one until the test times out.
+	cfg.Permissions.Ask = nil
 
 	state, workspace := t.TempDir(), t.TempDir()
 	files := map[string]string{"README.md": "# calc\n\nA tiny calculator package.\n"}

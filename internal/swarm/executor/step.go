@@ -142,14 +142,19 @@ func (lr *layerRun) step(layer, poolCtx context.Context, id domain.AgentID, s pl
 func lostUpstream(err error) bool { return ports.IsRetryable(err) }
 
 // upstreamCause names an upstream failure compactly: the API's status
-// and code, the HTTP status, or the transport's failure.
+// and code (after the model, when the error names it), the HTTP status,
+// or the transport's failure.
 func upstreamCause(err error) string {
 	var api *domain.APIError
 	var status *ports.StatusError
 	var tr *ports.TransportError
 	switch {
 	case errors.As(err, &api):
-		return strconv.Itoa(api.Status) + " " + api.Code.String()
+		cause := strconv.Itoa(api.Status) + " " + api.Code.String()
+		if api.Model != "" {
+			cause = string(api.Model) + " " + cause
+		}
+		return cause
 	case errors.As(err, &status):
 		return strconv.Itoa(status.Status)
 	case errors.As(err, &tr):

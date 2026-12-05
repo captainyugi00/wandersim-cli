@@ -111,7 +111,7 @@ func (p *Provider) Stream(ctx context.Context, req domain.Request) iter.Seq2[dom
 		defer cancel()
 		resp, err := p.request(ctx, http.MethodPost, pathChat, body, typeEventStream)
 		if err != nil {
-			yield(nil, err)
+			yield(nil, forModel(err, req.Model))
 			return
 		}
 		defer resp.Body.Close()
@@ -185,7 +185,7 @@ func (d *decoder) event(data string) bool {
 		return false
 	}
 	if c.Error != nil {
-		d.yield(nil, c.Error.toDomain(d.status))
+		d.yield(nil, forModel(c.Error.toDomain(d.status), d.req.Model))
 		return false
 	}
 	for _, ch := range c.Choices {
