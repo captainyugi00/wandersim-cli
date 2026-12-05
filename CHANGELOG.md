@@ -5,6 +5,44 @@ All notable changes are documented here. Versions follow
 Conventional Commits by release-please when a release PR is merged; do
 not edit released sections by hand. See CONTRIBUTING.md, "Releases".
 
+## [0.2.0](https://github.com/captainyugi00/wandersim-cli/compare/v0.1.0...v0.2.0) (2026-12-05)
+
+
+### Features
+
+* **api:** add the shared contract for API keys and API errors ([#159](https://github.com/captainyugi00/wandersim-cli/issues/159)) ([e980ff7](https://github.com/captainyugi00/wandersim-cli/commit/e980ff782458eda8a91ea3fa5e965ca3e5c78929)), closes [#154](https://github.com/captainyugi00/wandersim-cli/issues/154)
+* **api:** fail loudly without an API key instead of using the mock ([#193](https://github.com/captainyugi00/wandersim-cli/issues/193)) ([cdd3312](https://github.com/captainyugi00/wandersim-cli/commit/cdd331263a4ba6fd0c05ebb583577e082283ca42))
+* **api:** sign in with /login and explain API errors ([#164](https://github.com/captainyugi00/wandersim-cli/issues/164)) ([544e3c7](https://github.com/captainyugi00/wandersim-cli/commit/544e3c7bf9138b166483158cd00162f86a1a1f00))
+* **api:** stream from the wandersim API through the wreq sidecar ([#169](https://github.com/captainyugi00/wandersim-cli/issues/169)) ([bf7ea90](https://github.com/captainyugi00/wandersim-cli/commit/bf7ea9046ccbe9524fd60ec2aea489749e81423e))
+* **brand:** show the site's animated ASCII wordmark ([#209](https://github.com/captainyugi00/wandersim-cli/issues/209)) ([df18510](https://github.com/captainyugi00/wandersim-cli/commit/df18510fa88411ee8a87e7c812c2c4c6d9f2b10f))
+* **browser:** provision obscura in setup and tell the model whether the browser works ([#211](https://github.com/captainyugi00/wandersim-cli/issues/211)) ([9c964a9](https://github.com/captainyugi00/wandersim-cli/commit/9c964a9b8a9d3ade9aa3c859761729031f23a064))
+* **install:** one-command install with sidecar setup and doctor ([#176](https://github.com/captainyugi00/wandersim-cli/issues/176)) ([e502266](https://github.com/captainyugi00/wandersim-cli/commit/e5022662345e203f751ffde2d18c6a9689d425a2))
+* **swarm:** apply a run's branch from the CLI and write readable commits ([#210](https://github.com/captainyugi00/wandersim-cli/issues/210)) ([d0dae61](https://github.com/captainyugi00/wandersim-cli/commit/d0dae61530bb397459faf649f7fc8545580445d2))
+* **swarm:** let the model start swarms itself with a tool ([#206](https://github.com/captainyugi00/wandersim-cli/issues/206)) ([ea35a9d](https://github.com/captainyugi00/wandersim-cli/commit/ea35a9d2718aaed6d577aed65a42ca8c7b58cb7f))
+* **swarm:** run several swarms at once with their own identity ([#179](https://github.com/captainyugi00/wandersim-cli/issues/179)) ([596f7d7](https://github.com/captainyugi00/wandersim-cli/commit/596f7d77a95f60871fbe34cebf5491d41a822f79))
+* **swarm:** run swarms beside the conversation and show their world live ([#221](https://github.com/captainyugi00/wandersim-cli/issues/221)) ([452a6a9](https://github.com/captainyugi00/wandersim-cli/commit/452a6a93926b47a45ae44aab330cf46931aaed02))
+* **tui:** add /workflows, a full screen of every swarm and its agents ([#180](https://github.com/captainyugi00/wandersim-cli/issues/180)) ([d69c4bd](https://github.com/captainyugi00/wandersim-cli/commit/d69c4bd32b110059188da177bfbf2868ba9ef31f))
+* **tui:** always show command output under shell calls ([#220](https://github.com/captainyugi00/wandersim-cli/issues/220)) ([1f3c458](https://github.com/captainyugi00/wandersim-cli/commit/1f3c458a6b677045064028e626085ae24ff33ba0))
+* **tui:** list running swarms, agents and commands in a dock under the prompt ([#185](https://github.com/captainyugi00/wandersim-cli/issues/185)) ([9208340](https://github.com/captainyugi00/wandersim-cli/commit/9208340fd028d13dafe689dbd7492d8ad5e79265))
+* **tui:** queue messages during a turn and send one instantly ([#177](https://github.com/captainyugi00/wandersim-cli/issues/177)) ([a983d3d](https://github.com/captainyugi00/wandersim-cli/commit/a983d3db70fe3978285dae8cc6dc207244b1b622))
+* **tui:** rebuild the dock as a plain thread list under the prompt ([#192](https://github.com/captainyugi00/wandersim-cli/issues/192)) ([fd832b2](https://github.com/captainyugi00/wandersim-cli/commit/fd832b2b2b22070027790919ca538bb1c439eb4b))
+* **tui:** run slash commands instantly while the model works ([#218](https://github.com/captainyugi00/wandersim-cli/issues/218)) ([204eacf](https://github.com/captainyugi00/wandersim-cli/commit/204eacf23c94a8cadf44aaa5ae5daf1e5c329662))
+* **tui:** show the current configuration in the status bar and /status ([#178](https://github.com/captainyugi00/wandersim-cli/issues/178)) ([532d900](https://github.com/captainyugi00/wandersim-cli/commit/532d9004b12383e6a32249f111ffb291fb34a038))
+
+
+### Bug Fixes
+
+* **api:** count streamed usage once when the API repeats it ([#188](https://github.com/captainyugi00/wandersim-cli/issues/188)) ([864b808](https://github.com/captainyugi00/wandersim-cli/commit/864b8088ccefd5433b0453d31e8030a8f8227ef8))
+* **chat:** ship a built-in system prompt with the environment ([#204](https://github.com/captainyugi00/wandersim-cli/issues/204)) ([137c4db](https://github.com/captainyugi00/wandersim-cli/commit/137c4dba8c3117b93d1b278f5b80e7eded031464))
+* close the gaps left after v0.1.0 ([#162](https://github.com/captainyugi00/wandersim-cli/issues/162)) ([a5582c0](https://github.com/captainyugi00/wandersim-cli/commit/a5582c017ebadac31c2e4185fec02af2b890157a))
+* **swarm:** plan with the real model and gate every scripted path to mock mode ([#196](https://github.com/captainyugi00/wandersim-cli/issues/196)) ([b52c787](https://github.com/captainyugi00/wandersim-cli/commit/b52c787136bd380f0df0476fe51a98398e9f24d9))
+* **swarm:** step agents send requests the upstream accepts ([#225](https://github.com/captainyugi00/wandersim-cli/issues/225)) ([63d7bbf](https://github.com/captainyugi00/wandersim-cli/commit/63d7bbfa081ca76268922130f99784399a60e889))
+* **swarm:** survive upstream outages instead of halting the whole layer ([#223](https://github.com/captainyugi00/wandersim-cli/issues/223)) ([0651902](https://github.com/captainyugi00/wandersim-cli/commit/06519026114dc2dfc5afee39e19c8e2e6c008823))
+* **tui:** a calm working line with elapsed time and live token count ([#219](https://github.com/captainyugi00/wandersim-cli/issues/219)) ([6c0e1fb](https://github.com/captainyugi00/wandersim-cli/commit/6c0e1fb5abd8341d0b745363906f92a1d843fec3))
+* **tui:** clean up the bottom of the screen ([#205](https://github.com/captainyugi00/wandersim-cli/issues/205)) ([9d4cf4d](https://github.com/captainyugi00/wandersim-cli/commit/9d4cf4d4f635da687f10a8a6084e301f63830e53))
+* **tui:** keep the working animation smooth on long turns ([#203](https://github.com/captainyugi00/wandersim-cli/issues/203)) ([ef9190c](https://github.com/captainyugi00/wandersim-cli/commit/ef9190cd7d0884d3acd9738b4953ae1025f01078))
+* **tui:** scroll the command palette to every command ([#175](https://github.com/captainyugi00/wandersim-cli/issues/175)) ([5aeb1b0](https://github.com/captainyugi00/wandersim-cli/commit/5aeb1b08bf4ddb69ef70668af6ea731ad226b34d))
+
 ## 0.1.0 (2026-12-03)
 
 
