@@ -15,6 +15,7 @@ Targets the middleware must hold. Measured results are below.
 | live page view, one browser action on the update loop | < 1 ms (decoding the screenshot happens off the loop) |
 | swarm world frame, 1 000 agents, 120×40 | < 1 ms (the frame budget at `world.fps` 12 is 83 ms) |
 | welcome hero frame, 200×12 | < 1 ms (the frame budget at `ui.fps` 30 is 33 ms) |
+| shell frame with a live run's world panel above the prompt, 160×48 | < 1 ms (the frame budget at `ui.fps` 30 is 33 ms) |
 | 1 000 queued agents, mock provider | goroutines bounded by config, heap < 64 MB |
 | 1 000-agent swarm with a worktree per writing agent | same, and no worktree left behind |
 | concurrent reads of one file | one disk read (single-flight) |
@@ -101,6 +102,7 @@ would take minutes. Numbers are from the CI budget job (ubuntu-latest).
 | `markdown.BenchmarkStreamToken`: append one streamed word to a long markdown answer (headings, lists, a table, a quote, a highlighted code window) and re-render it, width 48 | 22 µs and 108 allocs per token at 5 KB; 31 µs and 110 allocs at 20 KB | #140 |
 | `wordmark.BenchmarkFrame`: one hero frame on a 200×12 grid (field, words, glitch) painted into 12 row strings in theme shades | 63 µs, 12 allocs (one per row) | #9, #207 |
 | `tui.BenchmarkHeroTick`: one hero tick on the welcome screen, 200×50, and the whole screen drawn | 0.28 ms, 425 allocs | #207 |
+| `tui.BenchmarkWorldPanelFrame`: one frame of the shell with a run's world in the panel above the prompt (`ui.world_panel.rows` 10): step the world, draw its rows, then the whole screen, 160×48 | 0.37 ms, 1 089 allocs | #214 |
 | `tui.BenchmarkPagePane`: add one browser frame, render the page pane in theme shades and draw the screen, 120×40 | 0.17 ms, 321 allocs | #59 |
 | `tui.BenchmarkPrepareShot`: decode a 320×200 PNG screenshot and reduce it, off the update loop | 1.4 ms, 20 allocs | #59 |
 | `pixel.BenchmarkReduceScreenshot`: reduce a 1280×800 screenshot to 240×150 luminance pixels | 7.1 ms, 2 allocs | #59 |

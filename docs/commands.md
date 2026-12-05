@@ -188,8 +188,23 @@ under it.
 | digits, `left` / `right` | set how many; a different count re-plans |
 | `up` / `down` | pick start or decline |
 | `esc` on the consent card | decline: the agent is told and carries on alone |
-| `ctrl+g` while it runs | send the run to the background; its report reaches the agent's next turn as a message |
-| `esc` while it runs | cancel the run with the turn |
+| `ctrl+g` while a turn follows a run | send it to the background (a step's run, or a `wait_run`); its report reaches the agent as a message |
+| `esc` while a turn follows a run | cancel the run with the turn |
+| `alt+w` | hide or show the world panel above the prompt |
+
+The main agent's runs go on beside the conversation: the tool returns
+once the run starts and the turn ends, so you can keep talking to the
+agent. When a run ends its outcome shows in the transcript and its
+report wakes the agent (`swarm.wake_on_report`), at once if it is idle
+or as soon as its turn ends. Ask it to wait for a run and it calls
+`wait_run`; typing a message ends the wait, and the agent answers you
+while the run goes on.
+
+While a run is active its world shows between the transcript and the
+prompt (`ui.world_panel.rows` tall, `ui.world_panel.show` to start it
+hidden): the newest run, or the one whose agent you select in the
+thread list. It hides on short terminals and closes when the runs end.
+`/workflows` opens the same world full screen.
 
 `/workflows`, `/agents`, `/world` and the dock follow every run,
 however it started; `/diff` shows the branch with its merged work.
@@ -197,8 +212,8 @@ however it started; `/diff` shows the branch with its merged work.
 ### Applying a run: the offer card and `/merge`
 
 A run's verified work lands on its own branch; your checkout is not
-touched until you apply it. When a run the agent followed (not one sent
-to the background) ends with changes, `swarm.apply` decides what comes
+touched until you apply it. When a run ends with changes (in the turn
+that settles its report), `swarm.apply` decides what comes
 next:
 
 | `swarm.apply` | after a run with changes |

@@ -269,6 +269,13 @@ func (e *LiveEntry) apply(c domain.Chunk, now time.Time) {
 		if len(c.Layers) > 0 {
 			e.swarmBlock(c.Call).swarm = c
 		}
+	case domain.RunReported:
+		// The summary's first line: where the work is follows in the
+		// report the agent reads.
+		summary, _, _ := strings.Cut(c.Summary, "\n")
+		b := &block{kind: blockNote}
+		fmt.Fprintf(&b.text, e.text.RunReported, c.Label, c.Status, summary)
+		e.blocks = append(e.blocks, b)
 	case domain.UsageChunk, domain.DoneChunk, domain.Resumed:
 	}
 	e.touch()

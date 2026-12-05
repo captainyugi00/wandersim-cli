@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/captainyugi00/wandersim-cli/internal/domain"
 	"github.com/captainyugi00/wandersim-cli/internal/swarm/chat"
@@ -11,18 +12,25 @@ import (
 
 // The spawn tools let the model start other agents: a planned swarm, or
 // one sub-agent with no planning. The model decides when; the Spawner
-// (the swarm router) plans, asks the user when swarm.ask_first is set,
-// runs the plan and returns the run's report as the tool's result.
+// (the swarm router) plans, asks the user when swarm.ask_first is set
+// and starts the plan. The main agent's runs go on beside the
+// conversation: the tool returns once the run has started, and the
+// report arrives as a message when it ends; wait_run waits for one on
+// purpose. A step agent allowed to spawn follows its run to the end.
 
-// Names of the tools that start other agents.
+// Names of the tools that start other agents and wait for them.
 const (
-	SwarmTool domain.ToolName = "swarm"
-	AgentTool domain.ToolName = "agent"
+	SwarmTool   domain.ToolName = "swarm"
+	AgentTool   domain.ToolName = "agent"
+	WaitRunTool domain.ToolName = "wait_run"
 )
 
-// Spawning reports whether name starts other agents. Step agents see
-// these only while swarm.nesting allows them a level more.
-func Spawning(name domain.ToolName) bool { return name == SwarmTool || name == AgentTool }
+// Spawning reports whether name starts other agents or waits for them.
+// Step agents see these only while swarm.nesting allows them a level
+// more.
+func Spawning(name domain.ToolName) bool {
+	return name == SwarmTool || name == AgentTool || name == WaitRunTool
+}
 
 // SpawnRequest is a swarm or sub-agent the model asked for.
 type SpawnRequest struct {
@@ -34,8 +42,6 @@ type SpawnRequest struct {
 	Task string
 	// Agents is the swarm size asked for; 0 lets the planner decide.
 	Agents int
-	// Background returns at once; the report arrives as a letter.
-	Background bool
 	// Single runs one agent on Task with no planning, as Category,
 	// changing only Scope.
 	Single   bool
@@ -43,23 +49,36 @@ type SpawnRequest struct {
 	Scope    []string
 }
 
-// Spawner starts what the spawn tools ask for and returns the report
-// the model reads. A refusal (nesting, limits, a declined card) is an
-// error or a report saying so, never a crash.
-type Spawner interface {
-	Spawn(ctx context.Context, r SpawnRequest) (string, error)
+// WaitRequest is a wait on a run the caller started.
+type WaitRequest struct {
+	Caller domain.AgentID
+	// Call is the tool call, so the turn shows the run on its line.
+	Call domain.ToolCallID
+	// Run is the run to wait for; empty is the caller's newest run
+	// whose report has not reached it yet.
+	Run domain.RunID
+	// Timeout bounds the wait; 0 is the configured one.
+	Timeout time.Duration
 }
 
-// Spawn returns the swarm and agent tools over s.
+// Spawner starts what the spawn tools ask for and returns what the
+// model reads: a started run's id, label and plan, or a followed run's
+// report. Wait blocks on a run until it ends, the timeout passes or the
+// user speaks. A refusal (nesting, limits, a declined card) is an error
+// or a report saying so, never a crash.
+type Spawner interface {
+	Spawn(ctx context.Context, r SpawnRequest) (string, error)
+	Wait(ctx context.Context, r WaitRequest) (string, error)
+}
+
+// Spawn returns the swarm, agent and wait_run tools over s.
 func Spawn(s Spawner) []Tool {
 	return []Tool{
 		callTool[swarmArgs]{SwarmTool, func(ctx context.Context, c Call, a swarmArgs) (string, error) {
 			if a.Task == "" {
 				return "", errMissing("task")
 			}
-			return s.Spawn(ctx, SpawnRequest{
-				Caller: c.Agent, Call: c.ID, Task: a.Task, Agents: max(a.Agents, 0), Background: a.Background,
-			})
+			return s.Spawn(ctx, SpawnRequest{Caller: c.Agent, Call: c.ID, Task: a.Task, Agents: max(a.Agents, 0)})
 		}},
 		callTool[agentArgs]{AgentTool, func(ctx context.Context, c Call, a agentArgs) (string, error) {
 			if a.Brief == "" {
@@ -70,23 +89,30 @@ func Spawn(s Spawner) []Tool {
 			}
 			return s.Spawn(ctx, SpawnRequest{
 				Caller: c.Agent, Call: c.ID, Task: a.Brief, Single: true, Category: a.Category, Scope: a.Scope,
-				Background: a.Background,
+			})
+		}},
+		callTool[waitArgs]{WaitRunTool, func(ctx context.Context, c Call, a waitArgs) (string, error) {
+			return s.Wait(ctx, WaitRequest{
+				Caller: c.Agent, Call: c.ID, Run: domain.RunID(a.Run), Timeout: time.Duration(max(a.Seconds, 0)) * time.Second,
 			})
 		}},
 	}
 }
 
 type swarmArgs struct {
-	Task       string `json:"task"`
-	Agents     int    `json:"agents"`
-	Background bool   `json:"background"`
+	Task   string `json:"task"`
+	Agents int    `json:"agents"`
 }
 
 type agentArgs struct {
-	Brief      string   `json:"brief"`
-	Category   string   `json:"category"`
-	Scope      []string `json:"scope"`
-	Background bool     `json:"background"`
+	Brief    string   `json:"brief"`
+	Category string   `json:"category"`
+	Scope    []string `json:"scope"`
+}
+
+type waitArgs struct {
+	Run     string `json:"run"`
+	Seconds int    `json:"seconds"`
 }
 
 // Hide returns t without the tools hide names: they are not offered,

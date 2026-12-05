@@ -87,6 +87,10 @@
       "max_lines": 5000,
       "max_bytes": "64KiB",
       "max_line_runes": 500
+    },
+    "world_panel": {
+      "show": true,
+      "rows": 10
     }
   },
   "runtime": {
@@ -161,7 +165,9 @@
     },
     "apply": "ask",
     "delete_merged_branch": true,
-    "commit_subject": 60
+    "commit_subject": 60,
+    "wake_on_report": true,
+    "wait_timeout": "10m"
   },
   "mock": {
     "token_delay": "25ms"

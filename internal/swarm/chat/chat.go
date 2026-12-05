@@ -186,35 +186,58 @@ func (c *Conversation) Send(ctx context.Context, s Settings, text string) iter.S
 			yield(nil, err)
 			return
 		}
-		msgs := append(slices.Clip(domain.Context(history)), user)
-		mail := c.take()
-		for range s.MaxSteps {
-			if msgs, err = c.deliver(ctx, s, msgs, mail); err != nil {
-				yield(nil, err)
-				return
-			}
-			reply, stop, ok := c.step(ctx, s, msgs, yield)
-			if !ok {
-				return
-			}
-			msgs = append(msgs, reply)
-			if stop != domain.StopToolUse || len(reply.ToolCalls) == 0 {
-				// Letters that arrived during the answer get one of their
-				// own: the turn goes on.
-				if mail = c.take(); len(mail) == 0 {
-					return
-				}
-				continue
-			}
-			results, ok := c.runTools(ctx, s, reply.ToolCalls, yield)
-			if !ok {
-				return
-			}
-			msgs = append(msgs, results...)
-			mail = c.take()
-		}
-		yield(nil, ErrStepLimit)
+		c.loop(ctx, s, append(slices.Clip(domain.Context(history)), user), c.take(), yield)
 	}
+}
+
+// Wake runs a turn with no message from the user: the letters waiting
+// in the agent's mailbox, such as a run's report, join the conversation
+// and the model answers them. With none waiting it does nothing.
+func (c *Conversation) Wake(ctx context.Context, s Settings) iter.Seq2[domain.Chunk, error] {
+	return func(yield func(domain.Chunk, error) bool) {
+		s = c.current(ctx, s)
+		_, history, err := c.Session.Transcript(ctx)
+		if err != nil {
+			yield(nil, err)
+			return
+		}
+		if mail := c.take(); len(mail) > 0 {
+			c.loop(ctx, s, slices.Clip(domain.Context(history)), mail, yield)
+		}
+	}
+}
+
+// loop runs a turn's model calls over msgs, delivering mail first, and
+// the tool calls they make, until the model stops or s.MaxSteps runs
+// out.
+func (c *Conversation) loop(ctx context.Context, s Settings, msgs []domain.Message, mail []domain.Letter, yield func(domain.Chunk, error) bool) {
+	var err error
+	for range s.MaxSteps {
+		if msgs, err = c.deliver(ctx, s, msgs, mail); err != nil {
+			yield(nil, err)
+			return
+		}
+		reply, stop, ok := c.step(ctx, s, msgs, yield)
+		if !ok {
+			return
+		}
+		msgs = append(msgs, reply)
+		if stop != domain.StopToolUse || len(reply.ToolCalls) == 0 {
+			// Letters that arrived during the answer get one of their
+			// own: the turn goes on.
+			if mail = c.take(); len(mail) == 0 {
+				return
+			}
+			continue
+		}
+		results, ok := c.runTools(ctx, s, reply.ToolCalls, yield)
+		if !ok {
+			return
+		}
+		msgs = append(msgs, results...)
+		mail = c.take()
+	}
+	yield(nil, ErrStepLimit)
 }
 
 // take empties the agent's mailbox, if it has one.

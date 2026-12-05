@@ -132,13 +132,12 @@
   },
   "swarm": {
     "effect": "read",
-    "description": "Start a swarm of agents on a task: it is planned into layers of parallel steps (explore, design, implement, test, verify, document), each step run by its own agent and checked by verifiers. Writing agents work in git worktrees and their passing work is merged onto one branch; the user's checkout is not touched, and only the user applies the branch (never merge it yourself). Returns the plan, each step's answer, the checks, the branch and what the user chose to do with it. Use it for broad exploration, independent subtasks or large changes; answer small questions yourself.",
+    "description": "Start a swarm of agents on a task: it is planned into layers of parallel steps (explore, design, implement, test, verify, document), each step run by its own agent and checked by verifiers. Writing agents work in git worktrees and their passing work is merged onto one branch; the user's checkout is not touched, and only the user applies the branch (never merge it yourself). The run goes on beside the conversation: this returns as soon as it has started, with the run's id, label and plan, and you and the user can keep talking. Its report (each step's answer, the checks, the branch and what the user chose to do with it) arrives as a message when it ends, and you get a turn to act on it. To wait for it on purpose, call wait_run. Use it for broad exploration, independent subtasks or large changes; answer small questions yourself.",
     "schema": {
       "type": "object",
       "properties": {
         "task": {"type": "string", "description": "The whole task, self-contained: the agents do not see this conversation."},
-        "agents": {"type": "integer", "minimum": 0, "description": "How many agents; 0 lets the planner decide."},
-        "background": {"type": "boolean", "description": "Return at once with the run's id; its report arrives later as a message."}
+        "agents": {"type": "integer", "minimum": 0, "description": "How many agents; 0 lets the planner decide."}
       },
       "required": ["task"],
       "additionalProperties": false
@@ -146,16 +145,27 @@
   },
   "agent": {
     "effect": "read",
-    "description": "Start one sub-agent on a side task, with no planning: cheaper than a swarm. It gets its own context and your tools, is checked by its category's verifiers, and works in a worktree when it writes. Returns its answer, the checks and the branch.",
+    "description": "Start one sub-agent on a side task, with no planning: cheaper than a swarm. It gets its own context and your tools, is checked by its category's verifiers, and works in a worktree when it writes. Like swarm, it returns once the agent has started; its report (answer, checks, branch) arrives as a message when it ends, and wait_run waits for it.",
     "schema": {
       "type": "object",
       "properties": {
         "brief": {"type": "string", "description": "What to do, self-contained: the agent does not see this conversation."},
         "category": {"type": "string", "enum": ["explore", "design", "implement", "test", "verify", "document"], "description": "The kind of work; it picks the verifiers."},
-        "scope": {"type": "array", "items": {"type": "string"}, "description": "Path globs the agent may change."},
-        "background": {"type": "boolean", "description": "Return at once; the report arrives later as a message."}
+        "scope": {"type": "array", "items": {"type": "string"}, "description": "Path globs the agent may change."}
       },
       "required": ["brief", "category"],
+      "additionalProperties": false
+    }
+  },
+  "wait_run": {
+    "effect": "read",
+    "description": "Wait for a run you started with swarm or agent, only when the user asks you to wait for it (\"wait for it and summarise\"): it blocks your turn until the run ends and returns its report, or until the timeout passes or the user sends a message, and then says the run is still going. Otherwise do not wait: the report arrives by itself.",
+    "schema": {
+      "type": "object",
+      "properties": {
+        "run": {"type": "string", "description": "The run's id from the swarm or agent result; empty waits for your newest run still going."},
+        "seconds": {"type": "integer", "minimum": 0, "description": "How long to wait at most; 0 uses the configured timeout, which also caps it."}
+      },
       "additionalProperties": false
     }
   },

@@ -30,7 +30,7 @@ func (l *mailLog) Publish(e domain.Event) int {
 	return 1
 }
 
-var mailPrompts = Prompts{MailUser: "user says: %s", MailPeer: "%s says: %s"}
+var mailPrompts = Prompts{MailUser: "user says: %s", MailPeer: "%s says: %s", MailRun: "run says: %s"}
 
 func TestMailJoinsTheTurn(t *testing.T) {
 	user := domain.Letter{From: domain.You, Text: "use tabs"}

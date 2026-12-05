@@ -195,7 +195,7 @@ func (m *Model) onChunk(msg chunkMsg) tea.Cmd {
 		t.entry.apply(msg.chunk, m.opts.now())
 		return t.pull()
 	}
-	return tea.Batch(m.afterLoopRun(state), m.drain(state))
+	return tea.Batch(m.afterLoopRun(state), m.drain(state), m.woken(state))
 }
 
 // flushChunks applies the chunks held for the next frame.
@@ -248,7 +248,7 @@ func (m *Model) background() tea.Cmd {
 	}
 	t.cause(domain.ErrBackground)
 	m.endTurn(stateBackground, "")
-	return tea.Batch(m.afterLoopRun(stateBackground), m.drain(stateBackground))
+	return tea.Batch(m.afterLoopRun(stateBackground), m.drain(stateBackground), m.woken(stateBackground))
 }
 
 // animTick drives spinners and the rise motion while anything moves.
@@ -295,10 +295,11 @@ func (m *Model) onAnim(msg animTick) tea.Cmd {
 	m.animated = live
 	livePanel := m.tickPanel(now)
 	liveHero := m.tickHero(now)
-	if len(live) == 0 && !livePanel && !liveHero {
+	liveWorld := m.tickWorld(now)
+	if len(live) == 0 && !livePanel && !liveHero && !liveWorld {
 		m.ticking = false
 		m.animGen++
-		return m.waitPanel()
+		return tea.Batch(m.waitPanel(), m.waitWorld())
 	}
 	return m.animTick()
 }

@@ -114,6 +114,14 @@ type Options struct {
 	Editor []string
 	// Dock feeds the thread list under the mode line; nil hides it.
 	Dock DockSource
+	// World opens the world panel's scenes for the runs the dock lists;
+	// nil shows no panel.
+	World WorldSource
+	// Reports bring the reports of runs the main agent did not wait
+	// for; with WakeOnReport (swarm.wake_on_report) an idle agent gets a
+	// turn on one as soon as it waits.
+	Reports      Reports
+	WakeOnReport bool
 	// Hero makes the site's animated wordmark shown above the welcome
 	// lines of an empty session; nil shows none.
 	Hero func() *wordmark.Hero
@@ -196,6 +204,8 @@ type Model struct {
 	animGen  int
 	// dock is the thread list under the mode line.
 	dock dock
+	// world is the running swarm's world above the prompt.
+	world worldPanel
 	// page is the live page view.
 	page pageView
 	// hero is the welcome screen's wordmark, if any.
@@ -211,6 +221,7 @@ const headerGap = 4
 // New returns a shell model.
 func New(opts Options) *Model {
 	m := &Model{opts: opts, caretOn: true, showThinking: opts.UI.ShowThinking}
+	m.world.hidden = !opts.UI.WorldPanel.Show
 	m.transcript.gap = opts.UI.Layout.EntryGap
 	if opts.Info != nil {
 		m.info = opts.Info()
@@ -239,7 +250,7 @@ type caretTick struct{ gen int }
 
 // Init starts the caret blink and the hero's ticks.
 func (m *Model) Init() tea.Cmd {
-	return tea.Batch(m.tick(), m.listenPages(), m.watchDock(), m.heroTicks())
+	return tea.Batch(m.tick(), m.listenPages(), m.watchDock(), m.heroTicks(), m.watchReports())
 }
 
 // heroTicks starts the animation ticks for a moving hero.
@@ -277,8 +288,12 @@ func (m *Model) resetCaret() tea.Cmd {
 // Update handles one message.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	model, cmd := m.handle(msg)
+	if world := m.syncWorld(); world != nil {
+		cmd = tea.Batch(cmd, world)
+	}
 	m.layoutDock()
 	m.layoutPage()
+	m.layoutWorld()
 	if hero := m.layoutHero(); hero != nil {
 		cmd = tea.Batch(cmd, hero)
 	}
@@ -333,6 +348,10 @@ func (m *Model) handle(msg tea.Msg) (tea.Model, tea.Cmd) {
 		return m, m.onDockTick(msg)
 	case dockWake:
 		return m, m.onDockWake(msg)
+	case worldWake:
+		return m, m.onWorldWake(msg)
+	case reportMsg:
+		return m, m.onReport()
 	case pageMsg:
 		m.page.add(msg.frames, m.opts.UI.Page.History)
 		return m, m.listenPages()
@@ -456,6 +475,8 @@ func (m *Model) key(msg tea.KeyPressMsg) tea.Cmd {
 		return m.background()
 	case ActPermissions:
 		return m.openCommand(commands.PermissionsName)
+	case ActWorld:
+		return m.toggleWorld()
 	case ActDockKill:
 		return nil
 	case ActPagePrev:
@@ -636,7 +657,7 @@ func (m *Model) footerLines() []string {
 }
 
 func (m *Model) transcriptHeight() int {
-	return max(0, m.height-chromeRows-len(m.footerLines())-m.belowRows()-m.gap())
+	return max(0, m.height-chromeRows-len(m.footerLines())-m.belowRows()-m.gap()-m.worldRows())
 }
 
 // belowRows are the rows under the prompt but the status bar: the
@@ -655,7 +676,7 @@ func (m *Model) gap() int {
 		return 0
 	}
 	// What the screen holds without gaps, and how many gaps it has.
-	rows := chromeRows + len(m.footerLines()) + 1 + lay.MinTranscriptRows
+	rows := chromeRows + len(m.footerLines()) + 1 + lay.MinTranscriptRows + m.worldRows()
 	gaps := 2
 	if m.modeLine() != "" {
 		rows++
@@ -731,6 +752,7 @@ func (m *Model) render() string {
 	lines = append(lines, m.header(), k.Rule(m.width))
 	gap := blanks(m.gap())
 	lines = append(lines, body...)
+	lines = append(lines, m.world.lines...)
 	lines = append(lines, gap...)
 	lines = append(lines, rule)
 	lines = append(lines, prompt...)

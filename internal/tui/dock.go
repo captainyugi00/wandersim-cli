@@ -357,7 +357,7 @@ func (m *Model) dockRows() int {
 	if m.opts.Dock == nil {
 		return 0
 	}
-	room := m.height - chromeRows - len(m.footerLines()) - len(m.modeLines()) - minTranscriptRows - dockGaps*m.gap()
+	room := m.height - chromeRows - len(m.footerLines()) - len(m.modeLines()) - minTranscriptRows - dockGaps*m.gap() - m.worldRows()
 	return max(0, min(m.rowCount(), m.opts.UI.Dock.MaxRows, room))
 }
 

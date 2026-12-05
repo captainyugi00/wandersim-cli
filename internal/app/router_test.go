@@ -28,6 +28,10 @@ type spawnCaller struct {
 	next ports.Provider
 	tool domain.ToolName
 	args string
+	// calls are more prompts on which the main agent calls a tool.
+	calls map[string]domain.ToolCall
+	// hold, when set, keeps step agents from answering until closed.
+	hold chan struct{}
 
 	mu    sync.Mutex
 	main  []domain.Request
@@ -41,12 +45,27 @@ func (p *spawnCaller) Stream(ctx context.Context, req domain.Request) iter.Seq2[
 	defer p.mu.Unlock()
 	if !strings.Contains(req.System, "agent `"+string(mainAgent)+"`") {
 		p.steps = append(p.steps, req)
-		return p.next.Stream(ctx, req)
+		next, hold := p.next.Stream(ctx, req), p.hold
+		return func(yield func(domain.Chunk, error) bool) {
+			if hold != nil {
+				select {
+				case <-hold:
+				case <-ctx.Done():
+					yield(nil, ctx.Err())
+					return
+				}
+			}
+			next(yield)
+		}
 	}
 	p.main = append(p.main, req)
 	chunks := []domain.Chunk{domain.TextDelta{Text: "noted"}, domain.DoneChunk{Reason: domain.StopEnd}}
-	if last := req.Messages[len(req.Messages)-1]; last.Role == domain.RoleUser && last.Text == spawnPrompt {
-		call := domain.ToolCall{ID: "call-1", Name: p.tool, Args: json.RawMessage(p.args)}
+	last := req.Messages[len(req.Messages)-1]
+	call, ok := p.calls[last.Text]
+	if last.Role == domain.RoleUser && last.Text == spawnPrompt {
+		call, ok = domain.ToolCall{ID: "call-1", Name: p.tool, Args: json.RawMessage(p.args)}, true
+	}
+	if ok && last.Role == domain.RoleUser {
 		chunks = []domain.Chunk{domain.ToolCallChunk{Call: call}, domain.DoneChunk{Reason: domain.StopToolUse}}
 	}
 	return func(yield func(domain.Chunk, error) bool) {
@@ -120,7 +139,12 @@ type spawnReport struct {
 	Status  string       `json:"status"`
 	Summary string       `json:"summary"`
 	Note    string       `json:"note"`
-	Layers  []struct {
+	Plan    []struct {
+		Steps []struct {
+			Category string `json:"category"`
+		} `json:"steps"`
+	} `json:"plan"`
+	Layers []struct {
 		Steps []struct {
 			Category string `json:"category"`
 			Passed   bool   `json:"passed"`
@@ -142,10 +166,40 @@ func offers(req domain.Request, name domain.ToolName) bool {
 	return slices.ContainsFunc(req.Tools, func(s domain.ToolSpec) bool { return s.Name == name })
 }
 
+// wake runs the main agent's turn on the waiting reports, as the shell
+// does when it is idle.
+func wake(t *testing.T, sh *shell) []domain.Chunk {
+	t.Helper()
+	if !sh.reports.Pending() {
+		t.Fatal("no report waits")
+	}
+	var out []domain.Chunk
+	for c, err := range sh.reports.Wake(context.Background()) {
+		if err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// letterIn is the report letter for label among msgs, if any.
+func letterIn(msgs []domain.Message, label string) (domain.Message, bool) {
+	i := slices.IndexFunc(msgs, func(m domain.Message) bool {
+		return m.Role == domain.RoleUser && strings.Contains(m.Text, label) && strings.Contains(m.Text, `"status":"done"`)
+	})
+	if i < 0 {
+		return domain.Message{}, false
+	}
+	return msgs[i], true
+}
+
 // TestModelStartsASwarm: the model calls the swarm tool on its own; the
-// plan runs as a real swarm under the run manager, the tool result is
-// the run's report, the model's next call sees it, and so does the next
-// turn. Step agents get no spawn tools at swarm.nesting 0.
+// plan runs as a real swarm under the run manager, beside the turn: the
+// tool returns at once with the run's id, label and plan, and the turn
+// ends. When the run ends its report waits; the woken turn shows its
+// outcome and delivers the report, and the model answers it. Step
+// agents get no spawn tools at swarm.nesting 0.
 func TestModelStartsASwarm(t *testing.T) {
 	sh, caller := spawnShell(t, tools.SwarmTool, `{"task":"map this repository","agents":3}`)
 	chunks := turn(t, sh, spawnPrompt)
@@ -154,88 +208,98 @@ func TestModelStartsASwarm(t *testing.T) {
 		t.Fatalf("swarm call failed: %s", res.Content)
 	}
 	rep := decodeReport(t, res.Content)
-	steps := 0
-	for _, l := range rep.Layers {
-		for _, s := range l.Steps {
-			steps++
-			if !s.Passed {
-				t.Fatalf("step failed: %+v", rep)
-			}
-		}
-	}
-	if rep.Status != "done" || steps != 3 || !strings.Contains(rep.Summary, "3 agents verified") || rep.Label == "" {
-		t.Fatalf("report %+v", rep)
+	if rep.Run == "" || rep.Label == "" || rep.Note == "" || len(rep.Plan) == 0 || len(rep.Layers) != 0 {
+		t.Fatalf("the tool must return once the run started: %s", res.Content)
 	}
 	labelled := slices.ContainsFunc(chunks, func(c domain.Chunk) bool {
 		p, ok := c.(domain.SwarmProgress)
-		return ok && p.Call == "call-1" && p.Label == rep.Label && len(p.Layers) > 0
+		return ok && p.Call == "call-1" && p.Label == rep.Label
 	})
 	if !labelled {
-		t.Fatal("the turn must show the run's progress on the call's line")
+		t.Fatal("the turn must name the run on the call's line")
+	}
+	main, _ := caller.requests()
+	if len(main) != 2 || main[1].Messages[len(main[1].Messages)-1].ToolResult.Content != res.Content {
+		t.Fatalf("the model's next call must carry the started report: %d calls", len(main))
+	}
+	if !offers(main[0], tools.SwarmTool) || !offers(main[0], tools.AgentTool) || !offers(main[0], tools.WaitRunTool) ||
+		!strings.Contains(main[0].System, "Other agents you can start") {
+		t.Fatal("the main agent is offered the spawn tools and told about them")
+	}
+	waitRun(t, sh, rep.Run)
+	woken := wake(t, sh)
+	if !slices.ContainsFunc(woken, func(c domain.Chunk) bool {
+		r, ok := c.(domain.RunReported)
+		return ok && r.Run == rep.Run && r.Status == domain.RunDone && strings.Contains(r.Summary, "3 agents verified")
+	}) {
+		t.Fatalf("the woken turn must show the run's outcome: %v", woken)
 	}
 	main, stepReqs := caller.requests()
-	if len(main) != 2 || main[1].Messages[len(main[1].Messages)-1].ToolResult.Content != res.Content {
-		t.Fatalf("the model's next call must carry the report: %d calls", len(main))
+	if len(main) != 3 {
+		t.Fatalf("the woken turn must call the model once: %d calls", len(main))
 	}
-	if !offers(main[0], tools.SwarmTool) || !offers(main[0], tools.AgentTool) || !strings.Contains(main[0].System, "Other agents you can start") {
-		t.Fatal("the main agent is offered the spawn tools and told about them")
+	letter, ok := letterIn(main[2].Messages, rep.Label)
+	if !ok || strings.Count(letter.Text, `"agent":`) != 3 || strings.Contains(letter.Text, `"passed":false`) {
+		t.Fatalf("the model must read the run's report: %+v", main[2].Messages[len(main[2].Messages)-1])
+	}
+	if sh.reports.Pending() {
+		t.Fatal("the report is delivered once")
 	}
 	if len(stepReqs) == 0 {
 		t.Fatal("no step agent ran")
 	}
 	for _, req := range stepReqs {
-		if offers(req, tools.SwarmTool) || offers(req, tools.AgentTool) || strings.Contains(req.System, "Other agents you can start") {
+		if offers(req, tools.SwarmTool) || offers(req, tools.AgentTool) || offers(req, tools.WaitRunTool) ||
+			strings.Contains(req.System, "Other agents you can start") {
 			t.Fatal("step agents must not be offered the spawn tools at swarm.nesting 0")
 		}
 	}
-	// The run is the session's like any other: the roster has it.
-	waitRun(t, sh, rep.Run, domain.RunDone)
-
 	turn(t, sh, "what did they find?")
 	main, _ = caller.requests()
-	seen := slices.ContainsFunc(main[len(main)-1].Messages, func(m domain.Message) bool {
-		return m.ToolResult != nil && m.ToolResult.Content == res.Content
-	})
-	if !seen {
+	if _, ok := letterIn(main[len(main)-1].Messages, rep.Label); !ok {
 		t.Fatal("the follow-up turn must see the report")
 	}
 }
 
 // TestOneSubAgent: the agent tool runs one step of its category.
 func TestOneSubAgent(t *testing.T) {
-	sh, _ := spawnShell(t, tools.AgentTool, `{"brief":"list the files in the workspace","category":"explore"}`)
+	sh, caller := spawnShell(t, tools.AgentTool, `{"brief":"list the files in the workspace","category":"explore"}`)
 	res := toolResult(t, turn(t, sh, spawnPrompt))
 	rep := decodeReport(t, res.Content)
-	if res.IsError || len(rep.Layers) != 1 || len(rep.Layers[0].Steps) != 1 || rep.Layers[0].Steps[0].Category != "explore" {
+	if res.IsError || len(rep.Plan) != 1 || len(rep.Plan[0].Steps) != 1 || rep.Plan[0].Steps[0].Category != "explore" {
 		t.Fatalf("report %s", res.Content)
+	}
+	waitRun(t, sh, rep.Run)
+	wake(t, sh)
+	main, _ := caller.requests()
+	if letter, ok := letterIn(main[len(main)-1].Messages, rep.Label); !ok || !strings.Contains(letter.Text, `"category":"explore"`) {
+		t.Fatalf("the sub-agent's report must reach the model: %+v", main[len(main)-1].Messages)
 	}
 }
 
-// TestBackgroundSwarmReportArrives: background returns at once with the
-// run's id and label; the report arrives as a letter the next turn
-// reads.
-func TestBackgroundSwarmReportArrives(t *testing.T) {
-	sh, caller := spawnShell(t, tools.SwarmTool, `{"task":"map this repository","background":true}`)
-	res := toolResult(t, turn(t, sh, spawnPrompt))
-	rep := decodeReport(t, res.Content)
-	if res.IsError || rep.Run == "" || rep.Label == "" || rep.Note == "" || len(rep.Layers) != 0 {
-		t.Fatalf("background report %s", res.Content)
+// TestReportJoinsTheUsersTurn: with nothing woken (swarm.wake_on_report
+// off, or the user typing first), a run's report joins the user's next
+// turn, after their message.
+func TestReportJoinsTheUsersTurn(t *testing.T) {
+	sh, caller := spawnShell(t, tools.SwarmTool, `{"task":"map this repository"}`)
+	rep := decodeReport(t, toolResult(t, turn(t, sh, spawnPrompt)).Content)
+	waitRun(t, sh, rep.Run)
+	chunks := turn(t, sh, "anything new?")
+	if !slices.ContainsFunc(chunks, func(c domain.Chunk) bool { _, ok := c.(domain.RunReported); return ok }) {
+		t.Fatal("the user's turn must show the run's outcome")
 	}
-	waitRun(t, sh, rep.Run, domain.RunDone)
-	turn(t, sh, "anything new?")
 	main, _ := caller.requests()
 	got := main[len(main)-1].Messages
-	letter := slices.ContainsFunc(got, func(m domain.Message) bool {
-		return m.Role == domain.RoleUser && strings.Contains(m.Text, rep.Label) && strings.Contains(m.Text, `"status":"done"`)
-	})
-	if !letter {
-		t.Fatalf("the run's report must reach the next turn: %+v", got)
+	letter, ok := letterIn(got, rep.Label)
+	if !ok || got[len(got)-1].Text != letter.Text || got[len(got)-2].Text != "anything new?" {
+		t.Fatalf("the run's report must follow the user's message: %+v", got)
 	}
 }
 
 // TestMockDemosASwarm: without a key, the scripted mock still shows a
 // swarm: its swarm scene calls the tool, which plans with the scripted
-// planner and runs real step agents.
+// planner and runs real step agents beside the conversation; the woken
+// turn on the report gets the mock's answer to it.
 func TestMockDemosASwarm(t *testing.T) {
 	cfg := mockConfig()
 	cfg.UI.Animations = false
@@ -249,18 +313,31 @@ func TestMockDemosASwarm(t *testing.T) {
 	t.Cleanup(sh.close)
 	chunks := turn(t, sh, "use a swarm on this repo")
 	res := toolResult(t, chunks)
-	if rep := decodeReport(t, res.Content); res.IsError || rep.Status != "done" || len(rep.Layers) == 0 {
+	rep := decodeReport(t, res.Content)
+	if res.IsError || len(rep.Plan) == 0 {
 		t.Fatalf("mock swarm: %s", res.Content)
 	}
+	if text := textOf(chunks); !strings.Contains(text, "beside our conversation") {
+		t.Fatalf("the mock answers after the tool: %q", text)
+	}
+	waitRun(t, sh, rep.Run)
+	if text := textOf(wake(t, sh)); !strings.Contains(text, "reported back") {
+		t.Fatalf("the mock answers the report: %q", text)
+	}
+	if len(sh.runs.Live()) != 0 {
+		t.Fatal("the report must not start another swarm")
+	}
+}
+
+// textOf is the answer text in chunks.
+func textOf(chunks []domain.Chunk) string {
 	var text strings.Builder
 	for _, c := range chunks {
 		if d, ok := c.(domain.TextDelta); ok {
 			text.WriteString(d.Text)
 		}
 	}
-	if !strings.Contains(text.String(), "reported back") {
-		t.Fatalf("the mock answers after the tool: %q", text.String())
-	}
+	return text.String()
 }
 
 // TestKeywordsStartNoSwarm: a prompt full of the words that used to
@@ -278,10 +355,11 @@ func TestKeywordsStartNoSwarm(t *testing.T) {
 	}
 }
 
-// waitRun waits until the roster shows run with status.
-func waitRun(t *testing.T, sh *shell, run domain.RunID, status domain.RunStatus) {
+// waitRun waits until the roster shows run done.
+func waitRun(t *testing.T, sh *shell, run domain.RunID) {
+	status := domain.RunDone
 	t.Helper()
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(time.Minute)
 	for {
 		i := slices.IndexFunc(sh.rt.roster.Runs(), func(r roster.Run) bool { return r.Run == run })
 		if i >= 0 && sh.rt.roster.Runs()[i].Status == status && len(sh.runs.Live()) == 0 {

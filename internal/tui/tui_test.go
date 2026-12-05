@@ -81,7 +81,7 @@ func keyMsg(k string) tea.KeyPressMsg {
 		"home": {Code: tea.KeyHome}, "esc": {Code: tea.KeyEscape},
 		"ctrl+enter": {Code: tea.KeyEnter, Mod: tea.ModCtrl}, "alt+enter": {Code: tea.KeyEnter, Mod: tea.ModAlt},
 		"ctrl+x": {Code: 'x', Mod: tea.ModCtrl}, "alt+x": {Code: 'x', Mod: tea.ModAlt},
-		"ctrl+g": {Code: 'g', Mod: tea.ModCtrl},
+		"ctrl+g": {Code: 'g', Mod: tea.ModCtrl}, "alt+w": {Code: 'w', Mod: tea.ModAlt},
 		"ctrl+k": {Code: 'k', Mod: tea.ModCtrl}, "shift+tab": {Code: tea.KeyTab, Mod: tea.ModShift},
 		"ctrl+o": {Code: 'o', Mod: tea.ModCtrl}, "alt+p": {Code: 'p', Mod: tea.ModAlt},
 	}

@@ -228,7 +228,8 @@ Run `wandersim` to open the shell. Type a prompt and press `enter`; use
 | `ctrl+pgup` / `ctrl+pgdown` | step back and forward through the pages they saw |
 | `ctrl+a` | open `/agents`: every agent live; watch one and talk to it (`home` moves to the line's start) |
 | `ctrl+s` | open `/status`: every setting in effect and where it came from |
-| `ctrl+g` | send a running swarm to the background: the turn ends, the swarm goes on and its report reaches the agent's next turn; `/workflows` follows it |
+| `ctrl+g` | send a turn that follows a run (a `wait_run`, or a sub-agent's swarm) to the background: the turn ends, the run goes on and its report reaches the agent as a message |
+| `alt+w` | hide or show the running swarm's world above the prompt |
 | `s` (in `/workflows`) | open the swarm selector when several swarms run |
 | `shift+tab` | open `/permissions`, which changes the permission mode the mode line shows |
 | `up` / `down` / `enter` in the thread list | move through `main`, the agents and their commands; `enter` opens one; `esc` or typing returns to the prompt |
@@ -254,7 +255,13 @@ anything. The agent gets the run's report back (each step's answer, the
 checks, the branch, what you chose) and can sum it up or follow up. `swarm.max_runs`,
 `swarm.max_agents` and `api.max_concurrent` bound the work;
 `swarm.nesting` (default 0) lets sub-agents start agents of their own.
-Watch them with the dock, `/workflows`, `/agents` and `/world`.
+Runs go on beside the conversation: the tool returns once the run
+starts, so you keep talking to the agent while it works. When a run
+ends, its report wakes the agent (`swarm.wake_on_report`), which tells
+you what came of it; ask it to wait and it calls `wait_run`, which your
+next message interrupts. While a run is active its world shows above
+the prompt (`alt+w` hides it; `ui.world_panel`). Watch them with the
+dock, `/workflows`, `/agents` and `/world`.
 
 Bindings live in `internal/assets/data/keymap.json`. Settings go in
 `~/.wandersim/config.json`, or `WANDERSIM_<SECTION>__<KEY>` environment

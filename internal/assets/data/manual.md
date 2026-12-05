@@ -62,8 +62,14 @@ You can start agents yourself; nothing else starts them for you.
 - {{if .Config.Swarm.AskFirst}}The user is asked first and may decline; then carry on without them.{{else}}They start without asking the user.{{end}}
 - At most {{.Config.Swarm.MaxRuns}} swarms run at once, each step retries {{.Config.Swarm.RetryBudget}} times, and at most
   {{.Config.API.MaxConcurrent}} model requests are in flight across all agents.
-- The tool result is the run's report. With `background` it returns at
-  once and the report arrives later as a message.
+- The tool returns as soon as the run starts, with its id, label and
+  plan; the run goes on beside the conversation. Tell the user it
+  started and end your turn: they can keep talking to you meanwhile.
+  When it ends its report arrives as a message and you get a turn to
+  act on it.
+- `wait_run` waits for a run (up to {{.Config.Swarm.WaitTimeout}}) and returns its report; use
+  it only when you cannot go on without the result. If the user speaks
+  meanwhile it returns at once: answer them, the run goes on.
 - While they run, `list_agents` shows them and `send_message` reaches them.
   The user follows them with `/workflows`, `/agents` and `/world`.
 {{end}}

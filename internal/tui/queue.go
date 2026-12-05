@@ -49,6 +49,11 @@ func (m *Model) send(now bool) tea.Cmd {
 		m.interrupt()
 	default:
 		m.queue.items = append(m.queue.items, text)
+		// A turn waiting on a run ends its wait when the user speaks:
+		// the message then goes as soon as the turn ends.
+		if m.interjects() {
+			m.queue.jump = true
+		}
 	}
 	return m.resetCaret()
 }
