@@ -37,6 +37,8 @@ type Pool struct {
 	wg      sync.WaitGroup
 	workers atomic.Int64
 	busy    atomic.Int64
+	// queued counts tasks submitted but not yet picked up by a worker.
+	queued  atomic.Int64
 	done    atomic.Uint64
 	panics  atomic.Uint64
 	closeMu sync.RWMutex
@@ -57,22 +59,29 @@ func (p *Pool) Submit(ctx context.Context, t Task) error {
 	if p.closed {
 		return ErrPoolClosed
 	}
+	p.queued.Add(1)
 	select {
 	case p.queue <- t:
 		p.spawnIfNeeded()
 		return nil
 	case <-ctx.Done():
+		p.queued.Add(-1)
 		return ctx.Err()
 	case <-p.ctx.Done():
+		p.queued.Add(-1)
 		return ErrPoolClosed
 	}
 }
 
-// spawnIfNeeded starts a worker when none is idle and the cap allows.
+// spawnIfNeeded starts a worker while the tasks waiting outnumber the
+// idle workers and the cap allows. Idle is counted from tasks queued
+// rather than from busy workers alone: a worker that has not yet picked
+// up the last task looks idle, and trusting it would leave a burst of
+// tasks queued behind one long-running worker.
 func (p *Pool) spawnIfNeeded() {
 	for {
 		w := p.workers.Load()
-		if w >= int64(p.opts.Max) || p.busy.Load() < w {
+		if w >= int64(p.opts.Max) || p.busy.Load()+p.queued.Load() <= w {
 			return
 		}
 		if p.workers.CompareAndSwap(w, w+1) {
@@ -108,7 +117,10 @@ func (p *Pool) work() {
 }
 
 func (p *Pool) run(t Task) {
+	// Busy before no longer queued: the pair never undercounts, so a
+	// concurrent Submit never skips a spawn it needs.
 	p.busy.Add(1)
+	p.queued.Add(-1)
 	defer func() {
 		p.busy.Add(-1)
 		p.done.Add(1)
